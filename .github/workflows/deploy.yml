@@ -15,26 +15,34 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Prepare SSH key
+      - name: Setup SSH and deploy
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
         run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.VPS_SSH_KEY_B64 }}" | base64 -d > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
+          # Decode SSH key
+          mkdir -p $HOME/.ssh
+          echo "$SSH_KEY_B64" | base64 -d > $HOME/.ssh/deploy_key
+          chmod 600 $HOME/.ssh/deploy_key
+          chmod 700 $HOME/.ssh
 
-      - name: Deploy to VPS via SSH
-        uses: appleboy/ssh-action@v1.2.2
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key_path: ~/.ssh/deploy_key
-          port: 22
-          script: |
-            set -e
-            echo "Deploy Frontend len /opt/hotel-frontend..."
-            cd /opt/hotel-frontend
-            git pull origin main
-            systemctl restart hotel-frontend
-            sleep 3
-            systemctl is-active hotel-frontend
-            echo "Frontend deploy thanh cong! Port 2902"
+          # Verify key loaded
+          ssh-keygen -l -f $HOME/.ssh/deploy_key
+
+          # Add host to known_hosts
+          ssh-keyscan -H "$VPS_HOST" >> $HOME/.ssh/known_hosts 2>/dev/null
+
+          # Deploy via SSH
+          ssh -i $HOME/.ssh/deploy_key \
+              -o StrictHostKeyChecking=no \
+              -o BatchMode=yes \
+              "$VPS_USER@$VPS_HOST" \
+              'set -e
+               echo "Deploy Frontend len /opt/hotel-frontend..."
+               cd /opt/hotel-frontend
+               git pull origin main
+               systemctl restart hotel-frontend
+               sleep 3
+               systemctl is-active hotel-frontend
+               echo "Frontend deploy thanh cong! Port 2902"'
