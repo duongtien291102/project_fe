@@ -24,10 +24,10 @@ jobs:
           port: 22
           script: |
             set -e
-            echo "🚀 Deploy Frontend lên /opt/hotel-frontend..."
+            echo "Deploy Frontend len /opt/hotel-frontend..."
             cd /opt/hotel-frontend
             git pull origin main
             systemctl restart hotel-frontend
             sleep 3
             systemctl is-active hotel-frontend
-            echo "✅ Frontend deploy thành công! http://${{ secrets.VPS_HOST }}:2902"
+            echo "Frontend deploy thanh cong! Port 2902"
