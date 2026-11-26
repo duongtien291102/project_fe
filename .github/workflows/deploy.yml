@@ -1,0 +1,33 @@
+name: Deploy Frontend to VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hotel-frontend
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to VPS via SSH
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: 22
+          script: |
+            set -e
+            echo "🚀 Deploy Frontend lên /opt/hotel-frontend..."
+            cd /opt/hotel-frontend
+            git pull origin main
+            systemctl restart hotel-frontend
+            sleep 3
+            systemctl is-active hotel-frontend
+            echo "✅ Frontend deploy thành công! http://${{ secrets.VPS_HOST }}:2902"
