@@ -7,6 +7,7 @@
  */
 
 import React, { useState } from 'react';
+import { normalizeRoleId } from '../../models/UserModel.js';
 
 export default function StaffView({
     staffUsers,
@@ -26,11 +27,11 @@ export default function StaffView({
         const sName = (s.name || s.fullName || s.username || '').toLowerCase();
         const sEmail = (s.email || '').toLowerCase();
         const sId = (s.id || '').toLowerCase();
-        const sRoleId = s.roleId || (Array.isArray(s.roles) && s.roles[0]) || '';
+        const sRoleId = normalizeRoleId(s.roleId || (Array.isArray(s.roles) && s.roles[0]) || '');
         const matchSearch = sName.includes(searchVal.toLowerCase()) ||
                             sEmail.includes(searchVal.toLowerCase()) ||
                             sId.includes(searchVal.toLowerCase());
-        const matchRole = filterRoleId === 'ALL' || sRoleId === filterRoleId;
+        const matchRole = filterRoleId === 'ALL' || sRoleId === normalizeRoleId(filterRoleId);
         return matchSearch && matchRole;
     });
 
@@ -86,8 +87,9 @@ export default function StaffView({
                         <tbody>
                             {filteredStaff.map(s => {
                                 const sName = s.name || s.fullName || s.username || s.id || 'Nhân sự';
-                                const sRoleId = s.roleId || (Array.isArray(s.roles) && s.roles[0]) || '';
-                                const role = rolesConfig.find(r => r.id === sRoleId || (Array.isArray(s.roles) && s.roles.includes(r.id))) || { name: sRoleId || 'Nhân sự', badgeColor: '#64748b' };
+                                const sRoleId = normalizeRoleId(s.roleId || (Array.isArray(s.roles) && s.roles[0]) || '');
+                                const normRoles = Array.isArray(s.roles) ? s.roles.map(normalizeRoleId).filter(Boolean) : [];
+                                const role = rolesConfig.find(r => normalizeRoleId(r.id) === sRoleId || normRoles.includes(normalizeRoleId(r.id))) || { name: sRoleId || 'Nhân sự', badgeColor: '#64748b' };
                                 const isLocked = s.status === 'locked';
 
                                 return (

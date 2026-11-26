@@ -63,6 +63,7 @@ export function buildStandalone() {
 
     const viewsCode = [
         cleanSource('src/views/common/ToastView.jsx'),
+        cleanSource('src/views/common/PaginationView.jsx'),
         cleanSource('src/views/landing/NavbarView.jsx'),
         cleanSource('src/views/landing/HeroView.jsx'),
         cleanSource('src/views/landing/LandingRoomsView.jsx'),

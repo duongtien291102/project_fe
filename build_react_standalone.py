@@ -47,6 +47,7 @@ controller_code = clean_source('src/controllers/useHotelController.js')
 # Read View layer
 views_code = '\n\n'.join([
     clean_source('src/views/common/ToastView.jsx'),
+    clean_source('src/views/common/PaginationView.jsx'),
     clean_source('src/views/landing/NavbarView.jsx'),
     clean_source('src/views/landing/HeroView.jsx'),
     clean_source('src/views/landing/LandingRoomsView.jsx'),

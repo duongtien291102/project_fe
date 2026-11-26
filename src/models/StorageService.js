@@ -14,7 +14,8 @@ export const STORAGE_KEYS = {
     ROLES_CONFIG: 'grand_hotel_roles_config_db_v1',
     ACTIVE_STAFF_ID: 'grand_hotel_active_staff_id_db_v1',
     TRANSACTIONS: 'grand_hotel_financial_transactions_db_v1',
-    HISTORICAL_REVENUE: 'grand_hotel_historical_revenue_db_v1'
+    HISTORICAL_REVENUE: 'grand_hotel_historical_revenue_db_v1',
+    READ_NOTIFICATIONS: 'grand_hotel_read_notifications_v1'
 };
 
 export const StorageService = {

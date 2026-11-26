@@ -8,6 +8,7 @@
 import React, { useState } from 'react';
 import { ADDON_PRICES } from '../../models/BookingModel.js';
 import { HOTEL_BANK_CONFIG, formatVND, generateVietQRUrl } from '../../models/TransactionModel.js';
+import { normalizeRoleId } from '../../models/UserModel.js';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_CCCD_FILE_BYTES = 2 * 1024 * 1024; // 2MB
@@ -943,7 +944,10 @@ function CheckoutModal({ room, booking, onClose, onFinalizeCheckout }) {
     const roomTotal = room.price * nights;
     const minibar = Number(booking?.minibar) || 0;
     const grandTotal = (booking?.totalAmount ? booking.totalAmount : roomTotal) + minibar;
-    const depositPaid = booking?.depositAmount || 0;
+    const depositPaid = booking
+        ? (booking.paidAmount !== undefined && booking.paidAmount !== null ? Number(booking.paidAmount) : (booking.depositAmount || 0))
+        : 0;
+    const pendingDeposit = booking && (booking.depositAmount || 0) > depositPaid ? (booking.depositAmount - depositPaid) : 0;
     const remaining = Math.max(0, grandTotal - depositPaid);
 
     const change = Math.max(0, (parseFloat(cashGiven) || 0) - remaining);
@@ -1035,7 +1039,14 @@ function CheckoutModal({ room, booking, onClose, onFinalizeCheckout }) {
                             </div>
                             <div className="summary-row" style={{ color: 'var(--purple)' }}>
                                 <span><i className="fa-solid fa-hand-holding-dollar"></i> Đã Đặt Cọc Trước Đó:</span>
-                                <strong>- {formatVND(depositPaid)} ({booking?.depositMethod || 'Đã cọc'})</strong>
+                                <strong>
+                                    - {formatVND(depositPaid)} ({booking?.depositMethod || 'Đã cọc'})
+                                    {pendingDeposit > 0 && (
+                                        <span style={{ display: 'block', fontSize: '0.75rem', color: '#b45309', fontWeight: 600 }}>
+                                            (Có {formatVND(pendingDeposit)} tiền cọc chưa xác nhận thu)
+                                        </span>
+                                    )}
+                                </strong>
                             </div>
                             <div className="summary-total" style={{ fontSize: '1.3rem', borderTop: '2px solid var(--gold-primary)', paddingTop: '12px', marginTop: '10px' }}>
                                 <span>SỐ TIỀN CÒN PHẢI THU:</span>
@@ -1338,7 +1349,7 @@ function NewRoomModal({ onClose, onCreateRoom }) {
 
 // 10. STAFF MODAL
 function StaffModal({ staffToEdit, rolesConfig, onClose, onSaveStaff }) {
-    const initialRoleId = staffToEdit?.roleId || (Array.isArray(staffToEdit?.roles) && staffToEdit.roles[0]) || rolesConfig[0]?.id || 'receptionist';
+    const initialRoleId = normalizeRoleId(staffToEdit?.roleId || (Array.isArray(staffToEdit?.roles) && staffToEdit.roles[0]) || rolesConfig[0]?.id || 'ROLE_RECEPTIONIST');
     const [name, setName] = useState(staffToEdit?.name || staffToEdit?.fullName || '');
     const [username, setUsername] = useState(staffToEdit?.username || '');
     const [password, setPassword] = useState('');
@@ -1438,7 +1449,7 @@ function NewRoleModal({ onClose, onCreateRole }) {
     const handleSubmit = e => {
         e.preventDefault();
         onCreateRole({
-            id: id.toLowerCase().replace(/\s+/g, '_'),
+            id: normalizeRoleId(id),
             name,
             badgeColor: color,
             description: desc || name
@@ -1461,7 +1472,7 @@ function NewRoleModal({ onClose, onCreateRole }) {
                         <div className="form-row">
                             <div className="form-group">
                                 <label>Mã Vai Trò (ID không dấu)</label>
-                                <input type="text" placeholder="VD: fnb_manager" required value={id} onChange={e => setId(e.target.value)} />
+                                <input type="text" placeholder="VD: fnb_manager (tự chuẩn hóa ROLE_FNB_MANAGER)" required value={id} onChange={e => setId(e.target.value)} />
                             </div>
                             <div className="form-group">
                                 <label>Màu Sắc Nhận Diện</label>

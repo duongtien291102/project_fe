@@ -228,6 +228,28 @@ export const ApiService = {
         }
     },
 
+    async confirmTransaction(txId) {
+        try {
+            const res = await fetch(`${API_BASE_URL}/public/transactions/${encodeURIComponent(txId)}/confirm`, {
+                method: 'PUT',
+                headers: getAuthHeaders()
+            });
+            const json = await res.json().catch(() => ({}));
+            return {
+                ok: res.ok && json.success !== false,
+                data: json.data || null,
+                message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
+            };
+        } catch (err) {
+            console.warn('[ApiService] Lỗi xác nhận transaction:', err);
+            return {
+                ok: false,
+                data: null,
+                message: 'Không thể kết nối tới máy chủ Backend.'
+            };
+        }
+    },
+
     async deleteRoom(roomId) {
         try {
             const res = await fetch(`${API_BASE_URL}/public/rooms/${encodeURIComponent(roomId)}`, {
@@ -339,6 +361,73 @@ export const ApiService = {
         } catch (err) {
             console.warn('[ApiService] Lỗi xóa nhân sự lên BE:', err);
             return false;
+        }
+    },
+
+    async subscribeNotifications(token, { onEvent, onOpen, onError, signal } = {}) {
+        try {
+            const headers = {
+                Accept: 'text/event-stream',
+                ...(token ? { Authorization: `Bearer ${token}` } : getAuthHeaders())
+            };
+            const res = await fetch(`${API_BASE_URL}/public/notifications/stream`, {
+                method: 'GET',
+                headers,
+                signal
+            });
+            if (!res.ok || !res.body) {
+                if (onError) onError(new Error(`HTTP ${res.status}`));
+                return;
+            }
+            if (onOpen) onOpen();
+
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            let buffer = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+                let sepIdx = buffer.indexOf('\n\n');
+                while (sepIdx !== -1) {
+                    const rawEvent = buffer.slice(0, sepIdx);
+                    buffer = buffer.slice(sepIdx + 2);
+                    sepIdx = buffer.indexOf('\n\n');
+
+                    let eventName = 'message';
+                    const dataLines = [];
+                    rawEvent.split('\n').forEach(line => {
+                        if (line.startsWith('event:')) {
+                            eventName = line.slice(6).trim();
+                        } else if (line.startsWith('data:')) {
+                            dataLines.push(line.slice(5).trim());
+                        }
+                    });
+
+                    if (dataLines.length > 0 && eventName !== 'ping' && eventName !== 'connected') {
+                        const rawData = dataLines.join('\n');
+                        try {
+                            const parsed = JSON.parse(rawData);
+                            if (parsed && onEvent) {
+                                onEvent(parsed);
+                            }
+                        } catch {
+                            // Ignore non-JSON SSE chunks
+                        }
+                    }
+                }
+            }
+
+            if (!signal?.aborted && onError) {
+                onError(new Error('SSE stream closed'));
+            }
+        } catch (err) {
+            if (err?.name === 'AbortError' || signal?.aborted) {
+                return;
+            }
+            if (onError) onError(err);
         }
     }
 };

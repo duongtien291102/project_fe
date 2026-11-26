@@ -6,21 +6,32 @@
  */
 
 import React, { useState } from 'react';
-import { formatVND } from '../../models/TransactionModel.js';
+import { formatVND, isConfirmedTransaction } from '../../models/TransactionModel.js';
 
 export default function LedgerView({
     transactions,
     bookings,
-    onOpenManualTxModal
+    checkPermission,
+    onOpenManualTxModal,
+    onConfirmTransaction
 }) {
     const [searchVal, setSearchVal] = useState('');
     const [methodFilter, setMethodFilter] = useState('ALL');
+    const [statusFilter, setStatusFilter] = useState('ALL');
 
-    const totalCollected = transactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
-    const vietQrTxs = transactions.filter(t => t.method === 'VietQR');
-    const cashTxs = transactions.filter(t => t.method === 'Tiền mặt');
-    const totalDepositHolding = bookings.filter(b => b.status === 'Chờ check-in' || b.status === 'Đã check-in')
-                                        .reduce((sum, b) => sum + (b.depositAmount || 0), 0);
+    const canConfirmPayment = checkPermission
+        ? (checkPermission('manage_finances') || checkPermission('room_checkin_checkout'))
+        : true;
+
+    const confirmedTxs = transactions.filter(isConfirmedTransaction);
+    const pendingTxs = transactions.filter(t => t.status === 'Chờ xác nhận');
+
+    const totalCollected = confirmedTxs.reduce((sum, tx) => sum + (tx.amount || 0), 0);
+    const vietQrTxs = confirmedTxs.filter(t => t.method === 'VietQR');
+    const cashTxs = confirmedTxs.filter(t => t.method === 'Tiền mặt');
+    const totalDepositHolding = bookings
+        .filter(b => b.status === 'Chờ check-in' || b.status === 'Đã check-in')
+        .reduce((sum, b) => sum + (b.paidAmount !== undefined && b.paidAmount !== null ? Number(b.paidAmount) : 0), 0);
 
     const filtered = transactions.filter(t => {
         const q = searchVal.toLowerCase();
@@ -28,7 +39,10 @@ export default function LedgerView({
                             (t.bookingId || '').toLowerCase().includes(q) ||
                             (t.customerName || '').toLowerCase().includes(q);
         const matchMethod = methodFilter === 'ALL' || t.method === methodFilter;
-        return matchSearch && matchMethod;
+        const txStatus = t.status || 'Đã hoàn tất';
+        const matchStatus = statusFilter === 'ALL' ||
+                            (statusFilter === 'Đã hoàn tất' ? isConfirmedTransaction(t) : txStatus === statusFilter);
+        return matchSearch && matchMethod && matchStatus;
     });
 
     return (
@@ -52,7 +66,10 @@ export default function LedgerView({
                         <div className="kpi-val" style={{ color: '#0284c7' }}>
                             {formatVND(vietQrTxs.reduce((s, t) => s + t.amount, 0))}
                         </div>
-                        <div className="kpi-sub">{vietQrTxs.length} giao dịch QR thành công</div>
+                        <div className="kpi-sub">
+                            {vietQrTxs.length} đã duyệt
+                            {pendingTxs.length > 0 ? ` • ${pendingTxs.length} chờ xác nhận` : ''}
+                        </div>
                     </div>
                     <div className="kpi-icon-box" style={{ background: '#e0f2fe', color: '#0284c7' }}>
                         <i className="fa-solid fa-qrcode"></i>
@@ -111,6 +128,17 @@ export default function LedgerView({
                             <option value="Tiền mặt">Tiền mặt tại quầy</option>
                             <option value="Thẻ tín dụng">Thẻ tín dụng / POS</option>
                         </select>
+                        <select
+                            className="search-input"
+                            style={{ width: '175px' }}
+                            value={statusFilter}
+                            onChange={e => setStatusFilter(e.target.value)}
+                        >
+                            <option value="ALL">Tất cả trạng thái</option>
+                            <option value="Chờ xác nhận">Chờ xác nhận ({pendingTxs.length})</option>
+                            <option value="Đã hoàn tất">Đã hoàn tất</option>
+                            <option value="Đã hủy">Đã hủy</option>
+                        </select>
                         <button className="btn btn-sm btn-gold" onClick={onOpenManualTxModal}>
                             <i className="fa-solid fa-plus"></i> Thu Tiền Trực Tiếp
                         </button>
@@ -128,6 +156,8 @@ export default function LedgerView({
                                 <th>Số Tiền Thu</th>
                                 <th>Thời Gian Ghi Nhận</th>
                                 <th>Nhân Viên Thu</th>
+                                <th>Trạng Thái</th>
+                                {canConfirmPayment && <th>Xử Lý</th>}
                             </tr>
                         </thead>
                         <tbody>
@@ -151,6 +181,22 @@ export default function LedgerView({
                                     );
                                 }
 
+                                const isPendingTx = t.status === 'Chờ xác nhận';
+                                const isCancelledTx = t.status === 'Đã hủy';
+                                const statusBadge = isPendingTx ? (
+                                    <span className="status-badge badge-reserved">
+                                        <span className="status-dot"></span> Chờ xác nhận
+                                    </span>
+                                ) : isCancelledTx ? (
+                                    <span className="status-badge badge-occupied">
+                                        <span className="status-dot"></span> Đã hủy
+                                    </span>
+                                ) : (
+                                    <span className="status-badge badge-paid">
+                                        <span className="status-dot"></span> Đã hoàn tất
+                                    </span>
+                                );
+
                                 return (
                                     <tr key={t.id}>
                                         <td><strong>{t.id}</strong></td>
@@ -161,12 +207,29 @@ export default function LedgerView({
                                         <td>{t.type}</td>
                                         <td>{methodBadge}</td>
                                         <td>
-                                            <strong style={{ color: 'var(--success)', fontSize: '1rem' }}>
-                                                + {formatVND(t.amount)}
+                                            <strong style={{ color: isPendingTx ? '#b45309' : isCancelledTx ? 'var(--text-muted)' : 'var(--success)', fontSize: '1rem' }}>
+                                                {isCancelledTx ? '' : '+ '}{formatVND(t.amount)}
                                             </strong>
                                         </td>
                                         <td><small style={{ color: 'var(--text-secondary)' }}>{t.date}</small></td>
                                         <td><small style={{ fontWeight: 600, color: 'var(--navy-dark)' }}>{t.staff}</small></td>
+                                        <td>{statusBadge}</td>
+                                        {canConfirmPayment && (
+                                            <td>
+                                                {isPendingTx ? (
+                                                    <button
+                                                        className="btn btn-sm btn-emerald"
+                                                        onClick={() => onConfirmTransaction && onConfirmTransaction(t.id)}
+                                                    >
+                                                        <i className="fa-solid fa-check-double"></i> Xác Nhận Đã Thu
+                                                    </button>
+                                                ) : (
+                                                    <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                                                        {isCancelledTx ? 'Đã hủy' : 'Đã duyệt'}
+                                                    </span>
+                                                )}
+                                            </td>
+                                        )}
                                     </tr>
                                 );
                             })}

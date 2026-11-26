@@ -35,6 +35,9 @@ export default function App() {
     const ctrl = useHotelController();
     const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
 
+    const pendingBookingsCount = ctrl.bookings.filter(b => b.status === 'Chờ check-in').length;
+    const pendingTransactionsCount = ctrl.transactions.filter(t => t.status === 'Chờ xác nhận').length;
+
     return (
         <div className="grand-hotel-react-app">
             <ToastView toasts={ctrl.toasts} />
@@ -82,6 +85,8 @@ export default function App() {
                             onResetDemoData={ctrl.handleResetDemoData}
                             checkPermission={ctrl.checkPermission}
                             onLogout={ctrl.handleLogout}
+                            pendingBookingsCount={pendingBookingsCount}
+                            pendingTransactionsCount={pendingTransactionsCount}
                         />
 
                         <main className="admin-content">
@@ -93,6 +98,15 @@ export default function App() {
                                 currentUser={ctrl.currentUser}
                                 isSysAdminUser={ctrl.isSysAdminUser}
                                 onNavigateTab={ctrl.handleTabChange}
+                                lastSyncedAt={ctrl.lastSyncedAt}
+                                isSyncing={ctrl.isSyncing}
+                                onManualRefresh={ctrl.handleManualRefresh}
+                                notifications={ctrl.notifications}
+                                unreadNotificationsCount={ctrl.unreadNotificationsCount}
+                                isRealtimeConnected={ctrl.isRealtimeConnected}
+                                bellShakeTick={ctrl.bellShakeTick}
+                                onNotificationClick={ctrl.handleNotificationClick}
+                                onMarkAllNotificationsRead={ctrl.handleMarkAllNotificationsRead}
                                 onSwitchActiveStaff={id => {
                                     if (!ctrl.isSysAdminUser) return;
                                     ctrl.setActiveStaffId(id);
@@ -148,6 +162,7 @@ export default function App() {
                                         bookings={ctrl.bookings}
                                         checkPermission={ctrl.checkPermission}
                                         onOpenManualTxModal={() => ctrl.openModal('manualTx')}
+                                        onConfirmTransaction={ctrl.handleConfirmTransaction}
                                     />
                                 )}
 

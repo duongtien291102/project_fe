@@ -19,6 +19,10 @@ export function formatVND(amount) {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
 }
 
+export function isConfirmedTransaction(tx) {
+    return Boolean(tx && tx.status !== 'Chờ xác nhận' && tx.status !== 'Đã hủy');
+}
+
 export function generateVietQRUrl(amount, content) {
     const cleanContent = encodeURIComponent(String(content || '').replace(/[^a-zA-Z0-9 ]/g, ''));
     return `https://img.vietqr.io/image/${HOTEL_BANK_CONFIG.bankId}-${HOTEL_BANK_CONFIG.accountNo}-${HOTEL_BANK_CONFIG.template}.png?amount=${amount}&addInfo=${cleanContent}&accountName=${encodeURIComponent(HOTEL_BANK_CONFIG.accountName)}`;

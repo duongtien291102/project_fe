@@ -5,7 +5,18 @@
  * Thanh công cụ phía trên của trang quản trị: Tiêu đề, chọn nhanh vai trò & đăng xuất
  */
 
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { normalizeRoleId } from '../../models/UserModel.js';
+
+function formatNotificationTime(ts) {
+    if (!ts) return 'Vừa xong';
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return String(ts);
+    const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+    if (diffSec < 60 && diffSec >= 0) return 'Vừa xong';
+    if (diffSec < 3600 && diffSec >= 0) return `${Math.floor(diffSec / 60)} phút trước`;
+    return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+}
 
 export default function AdminTopbarView({
     title,
@@ -16,8 +27,50 @@ export default function AdminTopbarView({
     isSysAdminUser,
     onNavigateTab,
     onSwitchActiveStaff,
-    onToggleSidebar
+    onToggleSidebar,
+    lastSyncedAt,
+    isSyncing,
+    onManualRefresh,
+    notifications = [],
+    unreadNotificationsCount = 0,
+    isRealtimeConnected = false,
+    bellShakeTick = 0,
+    onNotificationClick,
+    onMarkAllNotificationsRead
 }) {
+    const [isNotifOpen, setIsNotifOpen] = useState(false);
+    const [notifFilter, setNotifFilter] = useState('all');
+    const [isRinging, setIsRinging] = useState(false);
+    const notifWrapRef = useRef(null);
+
+    useEffect(() => {
+        if (bellShakeTick <= 0) return;
+        setIsRinging(true);
+        const timer = setTimeout(() => setIsRinging(false), 900);
+        return () => clearTimeout(timer);
+    }, [bellShakeTick]);
+
+    useEffect(() => {
+        if (!isNotifOpen) return;
+        const handleOutside = e => {
+            if (notifWrapRef.current && !notifWrapRef.current.contains(e.target)) {
+                setIsNotifOpen(false);
+            }
+        };
+        const handleEsc = e => {
+            if (e.key === 'Escape') setIsNotifOpen(false);
+        };
+        document.addEventListener('mousedown', handleOutside);
+        document.addEventListener('keydown', handleEsc);
+        return () => {
+            document.removeEventListener('mousedown', handleOutside);
+            document.removeEventListener('keydown', handleEsc);
+        };
+    }, [isNotifOpen]);
+
+    const visibleNotifications = notifFilter === 'unread'
+        ? notifications.filter(n => !n.isRead)
+        : notifications;
     const canSwitchRoles = Boolean(
         isSysAdminUser ||
         currentUser?.roleId === 'ROLE_SYSADMIN' ||
@@ -25,8 +78,9 @@ export default function AdminTopbarView({
     );
     const activeStaff = (canSwitchRoles && staffUsers.find(s => s.id === activeStaffId)) || currentUser || staffUsers[0];
     const activeStaffName = activeStaff?.name || activeStaff?.fullName || activeStaff?.username || '';
-    const activeStaffRoleId = activeStaff?.roleId || (Array.isArray(activeStaff?.roles) && activeStaff.roles[0]) || '';
-    const activeRole = rolesConfig.find(role => role.id === activeStaffRoleId || (Array.isArray(activeStaff?.roles) && activeStaff.roles.includes(role.id)));
+    const activeStaffRoleId = normalizeRoleId(activeStaff?.roleId || (Array.isArray(activeStaff?.roles) && activeStaff.roles[0]) || '');
+    const activeStaffRoles = Array.isArray(activeStaff?.roles) ? activeStaff.roles.map(normalizeRoleId).filter(Boolean) : [];
+    const activeRole = rolesConfig.find(role => normalizeRoleId(role.id) === activeStaffRoleId || activeStaffRoles.includes(normalizeRoleId(role.id)));
 
     return (
         <header className="admin-topbar">
@@ -43,6 +97,24 @@ export default function AdminTopbarView({
             </div>
 
             <div className="topbar-actions">
+                <button
+                    type="button"
+                    className="btn-sync-live"
+                    onClick={onManualRefresh}
+                    disabled={isSyncing}
+                    title="Tự động cập nhật đơn mới mỗi 8 giây. Bấm để tải mới ngay."
+                >
+                    <span className="sync-live-dot"></span>
+                    <i className={`fa-solid fa-arrows-rotate ${isSyncing ? 'fa-spin' : ''}`}></i>
+                    <span>
+                        {isSyncing
+                            ? 'Đang đồng bộ...'
+                            : lastSyncedAt
+                                ? `Đồng bộ ${lastSyncedAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+                                : 'Đồng bộ'}
+                    </span>
+                </button>
+
                 {/* Thẻ định danh tài khoản Quản trị / Sysadmin */}
                 <div
                     className="admin-user-pill"
@@ -96,8 +168,9 @@ export default function AdminTopbarView({
                             onChange={e => onSwitchActiveStaff(e.target.value)}
                         >
                             {staffUsers.map(s => {
-                                const sRoleId = s.roleId || (Array.isArray(s.roles) && s.roles[0]) || '';
-                                const r = rolesConfig.find(role => role.id === sRoleId || (Array.isArray(s.roles) && s.roles.includes(role.id)));
+                                const sRoleId = normalizeRoleId(s.roleId || (Array.isArray(s.roles) && s.roles[0]) || '');
+                                const sRoles = Array.isArray(s.roles) ? s.roles.map(normalizeRoleId).filter(Boolean) : [];
+                                const r = rolesConfig.find(role => normalizeRoleId(role.id) === sRoleId || sRoles.includes(normalizeRoleId(role.id)));
                                 const sName = s.name || s.fullName || s.username || s.id;
                                 return (
                                     <option key={s.id} value={s.id}>
@@ -115,6 +188,118 @@ export default function AdminTopbarView({
                         </span>
                     </div>
                 )}
+
+                {/* Nút Chuông Thông Báo Realtime bên phải Header */}
+                <div className="notification-bell-wrap" ref={notifWrapRef}>
+                    <button
+                        type="button"
+                        className={`notification-bell-btn ${isNotifOpen ? 'active' : ''} ${isRinging ? 'ringing' : ''}`}
+                        onClick={() => setIsNotifOpen(prev => !prev)}
+                        title={isRealtimeConnected ? 'Thông báo realtime (Đang kết nối trực tiếp)' : 'Thông báo (Tự động đồng bộ)'}
+                        aria-label="Thông báo"
+                    >
+                        <i className="fa-solid fa-bell"></i>
+                        {unreadNotificationsCount > 0 && (
+                            <span className="notification-bell-badge">
+                                {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
+                            </span>
+                        )}
+                        {isRealtimeConnected && <span className="notification-live-dot"></span>}
+                    </button>
+
+                    {isNotifOpen && (
+                        <div className="notification-dropdown">
+                            <div className="notification-dropdown-header">
+                                <div className="notification-dropdown-title">
+                                    <i className="fa-solid fa-bell" style={{ color: 'var(--gold-dark)' }}></i>
+                                    <span>Thông Báo Realtime</span>
+                                    <span className={`notification-status-pill ${isRealtimeConnected ? '' : 'polling'}`}>
+                                        {isRealtimeConnected ? '● Trực tuyến' : '● Đồng bộ 8s'}
+                                    </span>
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <button
+                                        type="button"
+                                        onClick={onManualRefresh}
+                                        disabled={isSyncing}
+                                        title="Làm mới ngay"
+                                        style={{
+                                            border: 'none',
+                                            background: 'transparent',
+                                            color: 'var(--text-secondary)',
+                                            cursor: isSyncing ? 'wait' : 'pointer',
+                                            padding: '4px'
+                                        }}
+                                    >
+                                        <i className={`fa-solid fa-arrows-rotate ${isSyncing ? 'fa-spin' : ''}`}></i>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={onMarkAllNotificationsRead}
+                                        disabled={unreadNotificationsCount === 0}
+                                        style={{
+                                            border: 'none',
+                                            background: 'transparent',
+                                            color: unreadNotificationsCount > 0 ? 'var(--gold-dark)' : 'var(--text-muted)',
+                                            fontSize: '0.76rem',
+                                            fontWeight: 700,
+                                            cursor: unreadNotificationsCount > 0 ? 'pointer' : 'default'
+                                        }}
+                                    >
+                                        Đọc tất cả
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="notification-tabs">
+                                <button
+                                    type="button"
+                                    className={`notification-tab-btn ${notifFilter === 'all' ? 'active' : ''}`}
+                                    onClick={() => setNotifFilter('all')}
+                                >
+                                    Tất cả ({notifications.length})
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`notification-tab-btn ${notifFilter === 'unread' ? 'active' : ''}`}
+                                    onClick={() => setNotifFilter('unread')}
+                                >
+                                    Chưa đọc ({unreadNotificationsCount})
+                                </button>
+                            </div>
+
+                            <div className="notification-list">
+                                {visibleNotifications.length === 0 ? (
+                                    <div className="notification-empty">
+                                        <i className="fa-regular fa-bell-slash" style={{ fontSize: '1.5rem', marginBottom: '8px', display: 'block' }}></i>
+                                        {notifFilter === 'unread' ? 'Không có thông báo chưa đọc.' : 'Chưa có thông báo mới nào.'}
+                                    </div>
+                                ) : (
+                                    visibleNotifications.map(notif => (
+                                        <div
+                                            key={notif.id}
+                                            className={`notification-item ${notif.isRead ? '' : 'unread'}`}
+                                            onClick={() => {
+                                                if (onNotificationClick) onNotificationClick(notif);
+                                                setIsNotifOpen(false);
+                                            }}
+                                        >
+                                            <div className={`notification-item-icon ${notif.category === 'payment' ? 'payment' : 'booking'}`}>
+                                                <i className={`fa-solid ${notif.icon || 'fa-bell'}`}></i>
+                                            </div>
+                                            <div className="notification-item-body">
+                                                <div className="notification-item-title">{notif.title}</div>
+                                                <div className="notification-item-msg">{notif.message}</div>
+                                                <div className="notification-item-time">{formatNotificationTime(notif.timestamp)}</div>
+                                            </div>
+                                            {!notif.isRead && <span className="notification-unread-dot" title="Chưa đọc"></span>}
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
             </div>
         </header>
     );

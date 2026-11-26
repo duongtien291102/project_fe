@@ -16,7 +16,9 @@ export default function AdminSidebarView({
     onViewCustomerLanding,
     onResetDemoData,
     checkPermission,
-    onLogout
+    onLogout,
+    pendingBookingsCount = 0,
+    pendingTransactionsCount = 0
 }) {
     const canAccessTab = item => {
         if (!checkPermission) return true;
@@ -81,6 +83,16 @@ export default function AdminSidebarView({
                         >
                             <i className={`fa-solid ${item.icon}`}></i>
                             <span>{item.label}</span>
+                            {item.id === 'bookings-management' && pendingBookingsCount > 0 && (
+                                <span className="nav-badge nav-badge-gold" title="Đơn đang chờ check-in">
+                                    {pendingBookingsCount}
+                                </span>
+                            )}
+                            {item.id === 'financial-ledger' && pendingTransactionsCount > 0 && (
+                                <span className="nav-badge nav-badge-danger" title="Giao dịch VietQR chờ xác nhận">
+                                    {pendingTransactionsCount}
+                                </span>
+                            )}
                         </li>
                     );
                 })}

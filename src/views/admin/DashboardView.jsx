@@ -6,7 +6,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { formatVND } from '../../models/TransactionModel.js';
+import { formatVND, isConfirmedTransaction } from '../../models/TransactionModel.js';
 
 export default function DashboardView({
     rooms,
@@ -116,9 +116,10 @@ export default function DashboardView({
     const availableRooms = rooms.filter(r => r.status === 'Trống').length;
     const occupiedRooms = rooms.filter(r => r.status === 'Đang thuê').length;
     const reservedRooms = rooms.filter(r => r.status === 'Đã đặt').length;
-    const totalCollected = transactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
+    const confirmedTransactions = (transactions || []).filter(isConfirmedTransaction);
+    const totalCollected = confirmedTransactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
     const totalDepositHolding = bookings.filter(b => b.status === 'Chờ check-in' || b.status === 'Đã check-in')
-                                        .reduce((sum, b) => sum + (b.depositAmount || 0), 0);
+                                        .reduce((sum, b) => sum + (b.paidAmount !== undefined && b.paidAmount !== null ? Number(b.paidAmount) : 0), 0);
     const occRate = totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0;
 
     // Charts Initialization
@@ -235,7 +236,7 @@ export default function DashboardView({
                 dColors = ['#d4af37', '#0284c7', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899'];
             } else {
                 const methodAmounts = {};
-                (transactions || []).forEach(t => {
+                confirmedTransactions.forEach(t => {
                     const m = t.method || 'VietQR';
                     methodAmounts[m] = (methodAmounts[m] || 0) + (Number(t.amount) || 0);
                 });
@@ -787,7 +788,16 @@ export default function DashboardView({
                                             <td>{b.customerName} <br /><small style={{ color: 'var(--text-muted)' }}>CCCD: {b.cccd || '---'}</small></td>
                                             <td>Phòng {b.roomId}</td>
                                             {canViewRev && <td><strong>{formatVND(b.totalAmount)}</strong></td>}
-                                            {canViewRev && <td><span className="status-badge badge-deposit">{formatVND(b.depositAmount)}</span></td>}
+                                            {canViewRev && (
+                                                <td>
+                                                    <span className="status-badge badge-deposit">{formatVND(b.paidAmount ?? 0)}</span>
+                                                    {(Number(b.depositAmount) || 0) > (Number(b.paidAmount) || 0) && b.status === 'Chờ check-in' && (
+                                                        <div style={{ fontSize: '0.7rem', color: '#b45309', marginTop: '3px', fontWeight: 600 }}>
+                                                            Chờ duyệt {formatVND(b.depositAmount)}
+                                                        </div>
+                                                    )}
+                                                </td>
+                                            )}
                                             <td><span className={`status-badge ${badgeClass}`}><span className="status-dot"></span> {b.status}</span></td>
                                             <td>
                                                 <button className="btn btn-sm btn-outline-gold" onClick={() => onNavigateTab('bookings-management')}>

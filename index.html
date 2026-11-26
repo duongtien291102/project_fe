@@ -476,6 +476,22 @@
         .nav-item:hover { color: #ffffff; background: rgba(255, 255, 255, 0.06); }
         .nav-item.active { color: #ffffff; background: linear-gradient(90deg, rgba(212, 175, 55, 0.18) 0%, rgba(212, 175, 55, 0.04) 100%); border-left-color: var(--gold-primary); font-weight: 600; }
         .nav-item.active i { color: var(--gold-primary); }
+        .nav-badge {
+            margin-left: auto;
+            min-width: 22px;
+            height: 20px;
+            padding: 0 7px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+        .nav-badge-gold { background: var(--gold-primary); color: var(--navy-dark); }
+        .nav-badge-danger { background: var(--danger); color: #ffffff; }
         .sidebar-bottom { padding: 18px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 
         .admin-content {
@@ -521,6 +537,241 @@
             flex-wrap: wrap;
             justify-content: flex-end;
             max-width: 100%;
+        }
+        .btn-sync-live {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 13px;
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--navy-dark);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .btn-sync-live:hover:not(:disabled) {
+            border-color: var(--gold-primary);
+            background: #fffbeb;
+        }
+        .btn-sync-live:disabled {
+            opacity: 0.75;
+            cursor: wait;
+        }
+        .sync-live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+            flex-shrink: 0;
+        }
+        .notification-bell-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+        .notification-bell-btn {
+            position: relative;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: #f8fafc;
+            border: 1.5px solid var(--gold-primary);
+            color: var(--navy-dark);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.05rem;
+            cursor: pointer;
+            transition: var(--transition);
+            box-shadow: 0 2px 8px rgba(212, 175, 55, 0.15);
+        }
+        .notification-bell-btn:hover,
+        .notification-bell-btn.active {
+            background: #fffbeb;
+            box-shadow: 0 4px 12px rgba(212, 175, 55, 0.28);
+            transform: translateY(-1px);
+        }
+        @keyframes bellRing {
+            0%, 100% { transform: rotate(0deg); }
+            15% { transform: rotate(16deg); }
+            30% { transform: rotate(-14deg); }
+            45% { transform: rotate(12deg); }
+            60% { transform: rotate(-10deg); }
+            75% { transform: rotate(6deg); }
+        }
+        .notification-bell-btn.ringing i {
+            animation: bellRing 0.85s ease-in-out;
+            color: var(--gold-dark);
+        }
+        .notification-bell-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: var(--danger);
+            color: #ffffff;
+            font-size: 0.68rem;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #ffffff;
+            line-height: 1;
+        }
+        .notification-live-dot {
+            position: absolute;
+            bottom: 1px;
+            right: 1px;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--success);
+            border: 2px solid #ffffff;
+        }
+        .notification-dropdown {
+            position: absolute;
+            top: calc(100% + 10px);
+            right: 0;
+            width: min(390px, calc(100vw - 24px));
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            box-shadow: var(--shadow-xl);
+            z-index: 250;
+            overflow: hidden;
+        }
+        .notification-dropdown-header {
+            padding: 14px 16px 10px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: #f8fafc;
+        }
+        .notification-dropdown-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: var(--navy-dark);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .notification-status-pill {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #d1fae5;
+            color: #065f46;
+        }
+        .notification-status-pill.polling {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        .notification-tabs {
+            display: flex;
+            gap: 6px;
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--border-color);
+            background: #ffffff;
+        }
+        .notification-tab-btn {
+            border: none;
+            background: #f1f5f9;
+            color: var(--text-secondary);
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 5px 11px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .notification-tab-btn.active {
+            background: var(--navy-dark);
+            color: var(--gold-light);
+        }
+        .notification-list {
+            max-height: 360px;
+            overflow-y: auto;
+        }
+        .notification-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px 16px;
+            border-bottom: 1px solid #f1f5f9;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .notification-item:hover {
+            background: #f8fafc;
+        }
+        .notification-item.unread {
+            background: #fffbeb;
+        }
+        .notification-item.unread:hover {
+            background: #fef3c7;
+        }
+        .notification-item-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 0.9rem;
+        }
+        .notification-item-icon.booking {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+        .notification-item-icon.payment {
+            background: #fef3c7;
+            color: #b45309;
+        }
+        .notification-item-body {
+            flex: 1;
+            min-width: 0;
+        }
+        .notification-item-title {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: var(--navy-dark);
+            margin-bottom: 2px;
+        }
+        .notification-item-msg {
+            font-size: 0.79rem;
+            color: var(--text-secondary);
+            line-height: 1.35;
+            word-break: break-word;
+        }
+        .notification-item-time {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+        .notification-unread-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--danger);
+            flex-shrink: 0;
+            margin-top: 6px;
+        }
+        .notification-empty {
+            padding: 34px 16px;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.85rem;
         }
 
         .quick-role-switcher {
@@ -624,6 +875,146 @@
         .room-filter-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; max-width: 100%; }
         .search-input { padding: 9px 12px; border: 1.5px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.88rem; outline: none; min-width: 160px; max-width: 100%; flex: 1 1 auto; transition: var(--transition); }
         .search-input:focus { border-color: var(--gold-primary); }
+
+        /* ================= PHÂN TRANG & LAZY LOADING 5 SAO ================= */
+        .pagination-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 20px;
+            background: #ffffff;
+            border-top: 1px solid var(--border-color);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .pagination-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .pagination-info {
+            font-size: 0.86rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .pagination-info strong {
+            color: var(--navy-dark);
+            font-weight: 700;
+        }
+        .view-mode-toggle {
+            display: inline-flex;
+            background: #f1f5f9;
+            border-radius: 9999px;
+            padding: 3px;
+            border: 1px solid #e2e8f0;
+            gap: 2px;
+        }
+        .view-mode-btn {
+            border: none;
+            background: transparent;
+            padding: 5px 12px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            border-radius: 9999px;
+            cursor: pointer;
+            color: var(--text-secondary);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: var(--transition);
+        }
+        .view-mode-btn:hover {
+            color: var(--navy-dark);
+        }
+        .view-mode-btn.active {
+            background: #ffffff;
+            color: var(--gold-dark);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            font-weight: 700;
+        }
+        .pagination-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .pagination-nav {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .page-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 34px;
+            height: 34px;
+            padding: 0 10px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: #ffffff;
+            color: var(--text-main);
+            cursor: pointer;
+            transition: var(--transition);
+            user-select: none;
+            gap: 4px;
+        }
+        .page-btn:hover:not(:disabled) {
+            border-color: var(--gold-primary);
+            color: var(--gold-dark);
+            background: #fdfaf0;
+            transform: translateY(-1px);
+        }
+        .page-btn.active {
+            background: var(--gold-gradient);
+            color: #0b111e;
+            border-color: var(--gold-primary);
+            font-weight: 700;
+            box-shadow: 0 2px 8px rgba(212, 175, 55, 0.35);
+        }
+        .page-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            background: #f8fafc;
+        }
+        .page-dots {
+            padding: 0 6px;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            font-weight: 600;
+            user-select: none;
+        }
+        .lazy-load-action {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .lazy-sentinel {
+            width: 100%;
+            height: 8px;
+            pointer-events: none;
+            opacity: 0;
+        }
+        .lazy-skeleton-row td {
+            padding: 16px 18px;
+            background: #f8fafc;
+        }
+        .skeleton-shimmer {
+            height: 18px;
+            background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+            background-size: 200% 100%;
+            animation: skeletonShimmer 1.5s infinite;
+            border-radius: 6px;
+        }
+        @keyframes skeletonShimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
 
         .matrix-table { width: 100%; border-collapse: collapse; }
         .matrix-table th { padding: 14px; background: #f8fafc; border-bottom: 2px solid var(--border-color); font-size: 0.82rem; text-transform: uppercase; color: var(--navy-dark); text-align: center; white-space: nowrap; }
@@ -1153,7 +1544,8 @@ const STORAGE_KEYS = {
     ROLES_CONFIG: 'grand_hotel_roles_config_db_v1',
     ACTIVE_STAFF_ID: 'grand_hotel_active_staff_id_db_v1',
     TRANSACTIONS: 'grand_hotel_financial_transactions_db_v1',
-    HISTORICAL_REVENUE: 'grand_hotel_historical_revenue_db_v1'
+    HISTORICAL_REVENUE: 'grand_hotel_historical_revenue_db_v1',
+    READ_NOTIFICATIONS: 'grand_hotel_read_notifications_v1'
 };
 
 const StorageService = {
@@ -1418,6 +1810,28 @@ const ApiService = {
         }
     },
 
+    async confirmTransaction(txId) {
+        try {
+            const res = await fetch(`${API_BASE_URL}/public/transactions/${encodeURIComponent(txId)}/confirm`, {
+                method: 'PUT',
+                headers: getAuthHeaders()
+            });
+            const json = await res.json().catch(() => ({}));
+            return {
+                ok: res.ok && json.success !== false,
+                data: json.data || null,
+                message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
+            };
+        } catch (err) {
+            console.warn('[ApiService] Lỗi xác nhận transaction:', err);
+            return {
+                ok: false,
+                data: null,
+                message: 'Không thể kết nối tới máy chủ Backend.'
+            };
+        }
+    },
+
     async deleteRoom(roomId) {
         try {
             const res = await fetch(`${API_BASE_URL}/public/rooms/${encodeURIComponent(roomId)}`, {
@@ -1529,6 +1943,73 @@ const ApiService = {
         } catch (err) {
             console.warn('[ApiService] Lỗi xóa nhân sự lên BE:', err);
             return false;
+        }
+    },
+
+    async subscribeNotifications(token, { onEvent, onOpen, onError, signal } = {}) {
+        try {
+            const headers = {
+                Accept: 'text/event-stream',
+                ...(token ? { Authorization: `Bearer ${token}` } : getAuthHeaders())
+            };
+            const res = await fetch(`${API_BASE_URL}/public/notifications/stream`, {
+                method: 'GET',
+                headers,
+                signal
+            });
+            if (!res.ok || !res.body) {
+                if (onError) onError(new Error(`HTTP ${res.status}`));
+                return;
+            }
+            if (onOpen) onOpen();
+
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            let buffer = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+                let sepIdx = buffer.indexOf('\n\n');
+                while (sepIdx !== -1) {
+                    const rawEvent = buffer.slice(0, sepIdx);
+                    buffer = buffer.slice(sepIdx + 2);
+                    sepIdx = buffer.indexOf('\n\n');
+
+                    let eventName = 'message';
+                    const dataLines = [];
+                    rawEvent.split('\n').forEach(line => {
+                        if (line.startsWith('event:')) {
+                            eventName = line.slice(6).trim();
+                        } else if (line.startsWith('data:')) {
+                            dataLines.push(line.slice(5).trim());
+                        }
+                    });
+
+                    if (dataLines.length > 0 && eventName !== 'ping' && eventName !== 'connected') {
+                        const rawData = dataLines.join('\n');
+                        try {
+                            const parsed = JSON.parse(rawData);
+                            if (parsed && onEvent) {
+                                onEvent(parsed);
+                            }
+                        } catch {
+                            // Ignore non-JSON SSE chunks
+                        }
+                    }
+                }
+            }
+
+            if (!signal?.aborted && onError) {
+                onError(new Error('SSE stream closed'));
+            }
+        } catch (err) {
+            if (err?.name === 'AbortError' || signal?.aborted) {
+                return;
+            }
+            if (onError) onError(err);
         }
     }
 };
@@ -1673,10 +2154,83 @@ const INITIAL_ROLES = [];
 
 const INITIAL_STAFF_USERS = [];
 
+const CANONICAL_ROLE_ORDER = [
+    'ROLE_SYSADMIN',
+    'ROLE_ADMIN',
+    'ROLE_MANAGER',
+    'ROLE_RECEPTIONIST',
+    'ROLE_CASHIER',
+    'ROLE_HOUSEKEEPING',
+    'ROLE_USER'
+];
+
+function normalizeRoleId(roleId) {
+    if (!roleId) return '';
+    const cleaned = String(roleId)
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    if (!cleaned) return '';
+    return cleaned.startsWith('ROLE_') ? cleaned : `ROLE_${cleaned}`;
+}
+
+function dedupeRoles(roles) {
+    if (!Array.isArray(roles)) return [];
+    const byCanonicalId = new Map();
+
+    roles.forEach((role, idx) => {
+        if (!role || !role.id) return;
+        const rawId = String(role.id);
+        const canonicalId = normalizeRoleId(rawId);
+        if (!canonicalId) return;
+
+        const existing = byCanonicalId.get(canonicalId);
+        if (!existing) {
+            byCanonicalId.set(canonicalId, {
+                role: { ...role, id: canonicalId, permissions: { ...(role.permissions || {}) } },
+                isPrefixed: rawId.startsWith('ROLE_'),
+                order: idx
+            });
+            return;
+        }
+
+        const mergedPermissions = { ...(role.permissions || {}), ...(existing.role.permissions || {}) };
+        if (!existing.isPrefixed && rawId.startsWith('ROLE_')) {
+            byCanonicalId.set(canonicalId, {
+                role: {
+                    ...role,
+                    id: canonicalId,
+                    permissions: { ...(existing.role.permissions || {}), ...(role.permissions || {}) }
+                },
+                isPrefixed: true,
+                order: existing.order
+            });
+        } else {
+            existing.role.permissions = mergedPermissions;
+        }
+    });
+
+    return Array.from(byCanonicalId.values())
+        .sort((a, b) => {
+            const idxA = CANONICAL_ROLE_ORDER.indexOf(a.role.id);
+            const idxB = CANONICAL_ROLE_ORDER.indexOf(b.role.id);
+            if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+            if (idxA !== -1) return -1;
+            if (idxB !== -1) return 1;
+            return a.order - b.order;
+        })
+        .map(item => item.role);
+}
+
 function hasPermission(staffUser, rolesConfig, permKey) {
     if (!staffUser) return false;
-    const role = rolesConfig.find(r => r.id === staffUser.roleId)
-        || rolesConfig.find(r => Array.isArray(staffUser.roles) && staffUser.roles.includes(r.id));
+    const normStaffRoleId = normalizeRoleId(staffUser.roleId);
+    const normStaffRoles = Array.isArray(staffUser.roles)
+        ? staffUser.roles.map(normalizeRoleId).filter(Boolean)
+        : [];
+    const role = rolesConfig.find(r => normalizeRoleId(r.id) === normStaffRoleId)
+        || rolesConfig.find(r => normStaffRoles.includes(normalizeRoleId(r.id)));
     if (role && role.permissions && role.permissions[permKey] !== undefined) {
         return !!role.permissions[permKey];
     }
@@ -1694,8 +2248,12 @@ function hasAdminAccess(user, staffUsers, rolesConfig) {
         s.status === 'active'
     );
     if (!staff) return false;
-    const role = rolesConfig.find(r => r.id === staff.roleId)
-        || rolesConfig.find(r => Array.isArray(staff.roles) && staff.roles.includes(r.id));
+    const normStaffRoleId = normalizeRoleId(staff.roleId);
+    const normStaffRoles = Array.isArray(staff.roles)
+        ? staff.roles.map(normalizeRoleId).filter(Boolean)
+        : [];
+    const role = rolesConfig.find(r => normalizeRoleId(r.id) === normStaffRoleId)
+        || rolesConfig.find(r => normStaffRoles.includes(normalizeRoleId(r.id)));
     return !!(role && role.permissions && Object.values(role.permissions).some(Boolean));
 }
 
@@ -1721,6 +2279,10 @@ function formatVND(amount) {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
 }
 
+function isConfirmedTransaction(tx) {
+    return Boolean(tx && tx.status !== 'Chờ xác nhận' && tx.status !== 'Đã hủy');
+}
+
 function generateVietQRUrl(amount, content) {
     const cleanContent = encodeURIComponent(String(content || '').replace(/[^a-zA-Z0-9 ]/g, ''));
     return `https://img.vietqr.io/image/${HOTEL_BANK_CONFIG.bankId}-${HOTEL_BANK_CONFIG.accountNo}-${HOTEL_BANK_CONFIG.template}.png?amount=${amount}&addInfo=${cleanContent}&accountName=${encodeURIComponent(HOTEL_BANK_CONFIG.accountName)}`;
@@ -1736,6 +2298,7 @@ function generateVietQRUrl(amount, content) {
  * được tính toán trực tiếp từ các giao dịch (Transactions) và đơn đặt phòng (Bookings) trong MongoDB Atlas.
  */
 
+
 /**
  * Trả về khung rỗng mặc định khi chưa nạp xong dữ liệu từ MongoDB
  */
@@ -1750,7 +2313,8 @@ function generateDefaultHistoricalRevenue() {
  * Tổng hợp số liệu tài chính trực tiếp từ danh sách giao dịch & đơn đặt phòng từ MongoDB
  */
 function buildDynamicHistoricalRevenue(transactions = [], bookings = [], rooms = []) {
-    if (!transactions || transactions.length === 0) {
+    const confirmedTxs = (transactions || []).filter(isConfirmedTransaction);
+    if (confirmedTxs.length === 0) {
         return generateDefaultHistoricalRevenue();
     }
 
@@ -1758,7 +2322,7 @@ function buildDynamicHistoricalRevenue(transactions = [], bookings = [], rooms =
     const monthlyMap = new Map();
 
     // Duyệt qua tất cả giao dịch thực tế lấy từ MongoDB Atlas
-    transactions.forEach(t => {
+    confirmedTxs.forEach(t => {
         let year = t.year;
         let month = t.month;
 
@@ -1877,7 +2441,7 @@ function buildDynamicHistoricalRevenue(transactions = [], bookings = [], rooms =
 
     return {
         monthly: fullMonthly,
-        sampleTransactions: transactions
+        sampleTransactions: confirmedTxs
     };
 }
 
@@ -1913,9 +2477,11 @@ function generateUniqueId(prefix) {
 
 function normalizeAuthUser(authData) {
     if (!authData) return null;
-    const roles = Array.isArray(authData.roles) ? authData.roles : [];
+    const roles = Array.isArray(authData.roles)
+        ? [...new Set(authData.roles.map(normalizeRoleId).filter(Boolean))]
+        : [];
     const isStaffOrAdmin = roles.some(r => r && r !== 'ROLE_USER');
-    const resolvedRoleId = authData.roleId || (roles.includes('ROLE_SYSADMIN') ? 'ROLE_SYSADMIN' : (roles[0] || 'ROLE_USER'));
+    const resolvedRoleId = normalizeRoleId(authData.roleId) || (roles.includes('ROLE_SYSADMIN') ? 'ROLE_SYSADMIN' : (roles[0] || 'ROLE_USER'));
     const displayName = authData.name || authData.fullName || authData.username || '';
     return {
         id: authData.id,
@@ -1989,11 +2555,55 @@ function useHotelController() {
     });
     const [isBackendConnected, setIsBackendConnected] = useState(false);
     const isSysAdminUser = checkIsSysAdmin(currentUser);
+    const [lastSyncedAt, setLastSyncedAt] = useState(null);
+    const [isSyncing, setIsSyncing] = useState(false);
+    const knownBookingIdsRef = useRef(new Set());
+    const hasLoadedBookingsRef = useRef(false);
+    const knownTxIdsRef = useRef(new Set());
+    const hasLoadedTxsRef = useRef(false);
+    const hasSeededInitialNotifsRef = useRef(false);
+    const isSyncInFlightRef = useRef(false);
+    const pendingSyncAfterFlightRef = useRef(false);
+    const currentUserRef = useRef(currentUser);
+    const authTokenRef = useRef(authToken);
+    const [notifications, setNotifications] = useState([]);
+    const [readNotificationIds, setReadNotificationIds] = useState(() => StorageService.get(STORAGE_KEYS.READ_NOTIFICATIONS, []));
+    const readNotificationIdsRef = useRef(readNotificationIds);
+    const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
+    const [bellShakeTick, setBellShakeTick] = useState(0);
+
+    useEffect(() => { currentUserRef.current = currentUser; }, [currentUser]);
+    useEffect(() => { authTokenRef.current = authToken; }, [authToken]);
+    useEffect(() => {
+        readNotificationIdsRef.current = readNotificationIds;
+        StorageService.set(STORAGE_KEYS.READ_NOTIFICATIONS, readNotificationIds.slice(-200));
+    }, [readNotificationIds]);
+
+    const pushNotification = notif => {
+        if (!notif || !notif.id) return;
+        setNotifications(prev => {
+            const exists = prev.some(item => item.id === notif.id);
+            if (exists) {
+                return prev.map(item => (item.id === notif.id ? { ...item, ...notif } : item));
+            }
+            return [notif, ...prev].slice(0, 50);
+        });
+        if (!readNotificationIdsRef.current.includes(notif.id)) {
+            setBellShakeTick(t => t + 1);
+        }
+    };
 
     // -------------------------------------------------------------
     // Live Sync with Backend Spring Boot & MongoDB Atlas (Auth-Aware)
     // -------------------------------------------------------------
-    async function syncAtlasData(knownUser = null, tokenOverride = null) {
+    async function syncAtlasData(knownUser = null, tokenOverride = null, options = {}) {
+        const { notifyNewBookings = false, lightSync = false, forceFollowUp = false } = options;
+        if (isSyncInFlightRef.current) {
+            if (forceFollowUp) pendingSyncAfterFlightRef.current = true;
+            return;
+        }
+        isSyncInFlightRef.current = true;
+        setIsSyncing(true);
         try {
             const token = tokenOverride || StorageService.get(STORAGE_KEYS.AUTH_TOKEN, null);
             const dbRoomsPromise = ApiService.getRooms();
@@ -2003,6 +2613,7 @@ function useHotelController() {
                 if (Array.isArray(dbRooms)) {
                     setRooms(dbRooms);
                     setIsBackendConnected(true);
+                    setLastSyncedAt(new Date());
                 }
                 setBookings([]);
                 setTransactions([]);
@@ -2041,17 +2652,123 @@ function useHotelController() {
             const [dbRooms, dbBookings, dbRoles, dbTransactions, dbStaff] = await Promise.all([
                 dbRoomsPromise,
                 ApiService.getBookings().catch(() => null),
-                ApiService.getRoles().catch(() => null),
+                lightSync ? Promise.resolve(null) : ApiService.getRoles().catch(() => null),
                 hasStaffAccess ? ApiService.getTransactions().catch(() => null) : Promise.resolve([]),
-                hasStaffAccess ? ApiService.getStaff().catch(() => null) : Promise.resolve([])
+                (hasStaffAccess && !lightSync) ? ApiService.getStaff().catch(() => null) : Promise.resolve(null)
             ]);
 
             if (Array.isArray(dbRooms)) setRooms(dbRooms);
-            if (Array.isArray(dbBookings)) setBookings(dbBookings);
-            if (Array.isArray(dbRoles)) setRolesConfig(dbRoles);
+            if (Array.isArray(dbBookings)) {
+                if (notifyNewBookings && hasLoadedBookingsRef.current && hasStaffAccess) {
+                    const newPending = dbBookings.filter(
+                        b => b && b.id && !knownBookingIdsRef.current.has(b.id) && b.status === 'Chờ check-in'
+                    );
+                    newPending.forEach(b => {
+                        pushNotification({
+                            id: `bk-pending-${b.id}`,
+                            type: 'BOOKING_CREATED',
+                            title: 'Đơn đặt phòng mới',
+                            message: `Khách ${b.customerName} đặt Phòng ${b.roomId} (${b.id}) • ${formatVND(b.totalAmount)}`,
+                            category: 'booking',
+                            targetTab: 'bookings-management',
+                            icon: 'fa-calendar-check',
+                            timestamp: b.createdAtInstant || b.createdAt || new Date().toISOString()
+                        });
+                    });
+                    if (newPending.length === 1) {
+                        addToast(
+                            'Có đơn đặt phòng mới!',
+                            `Khách ${newPending[0].customerName} vừa đặt Phòng ${newPending[0].roomId} (${newPending[0].id}).`,
+                            'info'
+                        );
+                    } else if (newPending.length > 1) {
+                        addToast(
+                            'Có đơn đặt phòng mới!',
+                            `Có ${newPending.length} đơn đặt phòng mới đang chờ check-in.`,
+                            'info'
+                        );
+                    }
+                }
+                knownBookingIdsRef.current = new Set(dbBookings.map(b => b.id).filter(Boolean));
+                hasLoadedBookingsRef.current = true;
+                setBookings(dbBookings);
+            }
+            if (Array.isArray(dbRoles)) setRolesConfig(dedupeRoles(dbRoles));
             if (Array.isArray(dbTransactions)) {
+                if (notifyNewBookings && hasLoadedTxsRef.current && hasStaffAccess) {
+                    const newPendingTxs = dbTransactions.filter(
+                        t => t && t.id && !knownTxIdsRef.current.has(t.id) && t.status === 'Chờ xác nhận'
+                    );
+                    newPendingTxs.forEach(t => {
+                        pushNotification({
+                            id: `tx-pending-${t.id}`,
+                            type: 'TRANSACTION_CREATED',
+                            title: 'Chuyển khoản VietQR chờ duyệt',
+                            message: `${t.customerName} • ${formatVND(t.amount)} (${t.bookingId || t.id})`,
+                            category: 'payment',
+                            targetTab: 'financial-ledger',
+                            icon: 'fa-qrcode',
+                            timestamp: t.createdAtInstant || new Date().toISOString()
+                        });
+                    });
+                    if (newPendingTxs.length === 1) {
+                        addToast(
+                            'Có giao dịch VietQR chờ duyệt!',
+                            `${newPendingTxs[0].customerName} vừa báo chuyển ${formatVND(newPendingTxs[0].amount)}.`,
+                            'info'
+                        );
+                    } else if (newPendingTxs.length > 1) {
+                        addToast(
+                            'Có giao dịch VietQR chờ duyệt!',
+                            `Có ${newPendingTxs.length} giao dịch VietQR mới đang chờ xác nhận.`,
+                            'info'
+                        );
+                    }
+                }
+                knownTxIdsRef.current = new Set(dbTransactions.map(t => t.id).filter(Boolean));
+                hasLoadedTxsRef.current = true;
                 setTransactions(dbTransactions);
                 setHistoricalRevenue(buildDynamicHistoricalRevenue(dbTransactions, dbBookings || [], dbRooms || []));
+            }
+            if (!hasSeededInitialNotifsRef.current && hasStaffAccess && (Array.isArray(dbBookings) || Array.isArray(dbTransactions))) {
+                hasSeededInitialNotifsRef.current = true;
+                const initialNotifs = [];
+                (dbTransactions || [])
+                    .filter(t => t && t.id && t.status === 'Chờ xác nhận')
+                    .slice(0, 15)
+                    .forEach(t => {
+                        initialNotifs.push({
+                            id: `tx-pending-${t.id}`,
+                            type: 'TRANSACTION_CREATED',
+                            title: 'Chuyển khoản VietQR chờ duyệt',
+                            message: `${t.customerName} • ${formatVND(t.amount)} (${t.bookingId || t.id})`,
+                            category: 'payment',
+                            targetTab: 'financial-ledger',
+                            icon: 'fa-qrcode',
+                            timestamp: t.createdAtInstant || new Date().toISOString()
+                        });
+                    });
+                (dbBookings || [])
+                    .filter(b => b && b.id && b.status === 'Chờ check-in')
+                    .slice(0, 20)
+                    .forEach(b => {
+                        initialNotifs.push({
+                            id: `bk-pending-${b.id}`,
+                            type: 'BOOKING_CREATED',
+                            title: 'Đơn đang chờ check-in',
+                            message: `${b.customerName} • Phòng ${b.roomId} (${b.id}) • ${formatVND(b.totalAmount)}`,
+                            category: 'booking',
+                            targetTab: 'bookings-management',
+                            icon: 'fa-calendar-check',
+                            timestamp: b.createdAtInstant || b.createdAt || new Date().toISOString()
+                        });
+                    });
+                if (initialNotifs.length > 0) {
+                    setNotifications(prev => {
+                        const existingIds = new Set(prev.map(x => x.id));
+                        return [...prev, ...initialNotifs.filter(x => !existingIds.has(x.id))].slice(0, 50);
+                    });
+                }
             }
             if (Array.isArray(dbStaff)) {
                 setStaffUsers(dbStaff);
@@ -2062,9 +2779,17 @@ function useHotelController() {
 
             if (dbRooms || dbBookings || dbTransactions || dbStaff || dbRoles) {
                 setIsBackendConnected(true);
+                setLastSyncedAt(new Date());
             }
         } catch (err) {
             console.warn('[useHotelController] Lỗi nạp dữ liệu từ Atlas:', err);
+        } finally {
+            setIsSyncing(false);
+            isSyncInFlightRef.current = false;
+            if (pendingSyncAfterFlightRef.current) {
+                pendingSyncAfterFlightRef.current = false;
+                syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: false, lightSync: true });
+            }
         }
     }
 
@@ -2099,6 +2824,153 @@ function useHotelController() {
     const [adminTab, setAdminTab] = useState('dashboard');
     const [currentFilter, setCurrentFilter] = useState('ALL');
     const [toasts, setToasts] = useState([]);
+
+    // Tự động đồng bộ đơn đặt phòng & giao dịch mới theo thời gian thực khi ở trang quản trị
+    useEffect(() => {
+        if (viewMode !== 'admin' || !currentUser?.hasAdminAccess || !authToken) return;
+
+        if (hasLoadedBookingsRef.current) {
+            syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: true });
+        }
+
+        const intervalId = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: true });
+        }, 8000);
+
+        const handleFocusOrVisible = () => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: true });
+        };
+
+        if (typeof window !== 'undefined') {
+            window.addEventListener('focus', handleFocusOrVisible);
+        }
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', handleFocusOrVisible);
+        }
+
+        return () => {
+            clearInterval(intervalId);
+            if (typeof window !== 'undefined') {
+                window.removeEventListener('focus', handleFocusOrVisible);
+            }
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', handleFocusOrVisible);
+            }
+        };
+    }, [viewMode, currentUser?.hasAdminAccess, authToken]);
+
+    // Kết nối SSE realtime nhận thông báo tức thì từ Backend khi có đơn/giao dịch mới
+    useEffect(() => {
+        if (viewMode !== 'admin' || !currentUser?.hasAdminAccess || !authToken) {
+            setIsRealtimeConnected(false);
+            return;
+        }
+
+        let cancelled = false;
+        let reconnectTimer = null;
+        let activeAbort = null;
+
+        const connectSse = () => {
+            if (cancelled) return;
+            activeAbort = new AbortController();
+            ApiService.subscribeNotifications(authTokenRef.current || authToken, {
+                signal: activeAbort.signal,
+                onOpen: () => {
+                    if (!cancelled) setIsRealtimeConnected(true);
+                },
+                onEvent: evt => {
+                    if (cancelled) return;
+                    const type = evt?.type;
+                    const d = evt?.data || {};
+                    const ts = evt?.timestamp || new Date().toISOString();
+
+                    if (type === 'BOOKING_CREATED' && d.id) {
+                        knownBookingIdsRef.current.add(d.id);
+                        pushNotification({
+                            id: `bk-pending-${d.id}`,
+                            type,
+                            title: 'Đơn đặt phòng mới',
+                            message: `Khách ${d.customerName || 'Khách'} đặt Phòng ${d.roomId} (${d.id}) • ${formatVND(d.totalAmount)}`,
+                            category: 'booking',
+                            targetTab: 'bookings-management',
+                            icon: 'fa-calendar-check',
+                            timestamp: ts
+                        });
+                        addToast(
+                            'Có đơn đặt phòng mới!',
+                            `Khách ${d.customerName || ''} vừa đặt Phòng ${d.roomId} (${d.id}).`,
+                            'info'
+                        );
+                    } else if (type === 'TRANSACTION_CREATED' && d.id) {
+                        knownTxIdsRef.current.add(d.id);
+                        const isPending = d.status === 'Chờ xác nhận';
+                        pushNotification({
+                            id: isPending ? `tx-pending-${d.id}` : `tx-new-${d.id}`,
+                            type,
+                            title: isPending ? 'Chuyển khoản VietQR chờ duyệt' : 'Giao dịch thu tiền mới',
+                            message: `${d.customerName || 'Khách'} • ${formatVND(d.amount)} (${d.method || 'VietQR'})`,
+                            category: 'payment',
+                            targetTab: 'financial-ledger',
+                            icon: isPending ? 'fa-qrcode' : 'fa-money-bill-wave',
+                            timestamp: ts
+                        });
+                        if (isPending) {
+                            addToast(
+                                'Có giao dịch VietQR chờ duyệt!',
+                                `${d.customerName || 'Khách'} vừa báo chuyển ${formatVND(d.amount)}.`,
+                                'info'
+                            );
+                        }
+                    } else if (type === 'BOOKING_UPDATED' && d.id) {
+                        pushNotification({
+                            id: `bk-upd-${d.id}-${d.status}-${evt.eventId || Date.now()}`,
+                            type,
+                            title: 'Cập nhật trạng thái đơn',
+                            message: `Đơn ${d.id} (Phòng ${d.roomId} - ${d.customerName || ''}) → ${d.status}`,
+                            category: 'booking',
+                            targetTab: 'bookings-management',
+                            icon: 'fa-bell',
+                            timestamp: ts
+                        });
+                    } else if (type === 'TRANSACTION_CONFIRMED' && d.id) {
+                        pushNotification({
+                            id: `tx-conf-${d.id}`,
+                            type,
+                            title: 'Đã xác nhận nhận tiền cọc',
+                            message: `Giao dịch ${d.id} (${d.customerName || ''} • ${formatVND(d.amount)}) đã hoàn tất.`,
+                            category: 'payment',
+                            targetTab: 'financial-ledger',
+                            icon: 'fa-circle-check',
+                            timestamp: ts
+                        });
+                    }
+
+                    syncAtlasData(currentUserRef.current, authTokenRef.current, {
+                        notifyNewBookings: false,
+                        lightSync: true,
+                        forceFollowUp: true
+                    });
+                },
+                onError: () => {
+                    if (cancelled) return;
+                    setIsRealtimeConnected(false);
+                    clearTimeout(reconnectTimer);
+                    reconnectTimer = setTimeout(connectSse, 3500);
+                }
+            });
+        };
+
+        connectSse();
+
+        return () => {
+            cancelled = true;
+            clearTimeout(reconnectTimer);
+            if (activeAbort) activeAbort.abort();
+            setIsRealtimeConnected(false);
+        };
+    }, [viewMode, currentUser?.hasAdminAccess, authToken]);
 
     // -------------------------------------------------------------
     // Modal Interaction State
@@ -2305,6 +3177,14 @@ function useHotelController() {
         setStaffUsers([]);
         setRolesConfig([]);
         setPendingBookingPayment(null);
+        knownBookingIdsRef.current = new Set();
+        hasLoadedBookingsRef.current = false;
+        knownTxIdsRef.current = new Set();
+        hasLoadedTxsRef.current = false;
+        hasSeededInitialNotifsRef.current = false;
+        setNotifications([]);
+        setIsRealtimeConnected(false);
+        setLastSyncedAt(null);
         setViewMode('landing');
         addToast('Đã đăng xuất', 'Quý khách đã đăng xuất an toàn khỏi hệ thống.', 'info');
     };
@@ -2439,6 +3319,7 @@ function useHotelController() {
 
     const finalizeBooking = async booking => {
         const nextRoomStatus = booking.status === 'Đã check-in' ? 'Đang thuê' : 'Đã đặt';
+        if (booking.id) knownBookingIdsRef.current.add(booking.id);
         setBookings(prev => [booking, ...prev]);
         setRooms(prev =>
             prev.map(r => (r.id === booking.roomId ? { ...r, status: nextRoomStatus, currentGuest: booking.customerName } : r))
@@ -2449,6 +3330,7 @@ function useHotelController() {
             const saved = await ApiService.createBooking(booking);
             if (saved && saved.id) {
                 persisted = saved;
+                knownBookingIdsRef.current.add(saved.id);
                 setBookings(prev => [saved, ...prev.filter(b => b.id !== booking.id && b.id !== saved.id)]);
             }
         } catch (err) {
@@ -2617,6 +3499,20 @@ function useHotelController() {
         }
     };
 
+    const handleConfirmTransaction = async txId => {
+        const res = await ApiService.confirmTransaction(txId);
+        if (!res.ok) {
+            addToast('Xác nhận thất bại', res.message || 'Không thể xác nhận giao dịch.', 'danger');
+            return;
+        }
+        await syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: false, lightSync: true });
+        addToast(
+            'Đã xác nhận nhận tiền cọc',
+            'Giao dịch VietQR đã được duyệt và trừ vào số tiền còn lại của đơn đặt phòng.',
+            'success'
+        );
+    };
+
     // -------------------------------------------------------------
     // Business Logic: Room Creation
     // -------------------------------------------------------------
@@ -2642,8 +3538,9 @@ function useHotelController() {
     // Business Logic: Staff Management
     // -------------------------------------------------------------
     const handleSaveStaff = async staffPayload => {
-        const matchedRole = rolesConfig.find(role => role.id === staffPayload.roleId);
-        const resolvedRoleName = matchedRole ? matchedRole.name : staffPayload.roleId;
+        const canonicalRoleId = normalizeRoleId(staffPayload.roleId);
+        const matchedRole = rolesConfig.find(role => normalizeRoleId(role.id) === canonicalRoleId);
+        const resolvedRoleName = matchedRole ? matchedRole.name : canonicalRoleId;
 
         if (staffPayload.editId) {
             setStaffUsers(prev =>
@@ -2656,7 +3553,7 @@ function useHotelController() {
                               fullName: staffPayload.name,
                               email: staffPayload.email,
                               phone: staffPayload.phone,
-                              roleId: staffPayload.roleId,
+                              roleId: canonicalRoleId,
                               roleName: resolvedRoleName,
                               status: staffPayload.status,
                               active: staffPayload.status === 'active'
@@ -2678,7 +3575,7 @@ function useHotelController() {
                         fullName: staffPayload.name,
                         email: staffPayload.email,
                         phone: staffPayload.phone,
-                        roleId: staffPayload.roleId,
+                        roleId: canonicalRoleId,
                         roleName: resolvedRoleName
                     }));
                 }
@@ -2690,7 +3587,7 @@ function useHotelController() {
                 fullName: staffPayload.name,
                 email: staffPayload.email,
                 phone: staffPayload.phone,
-                roleId: staffPayload.roleId,
+                roleId: canonicalRoleId,
                 roleName: resolvedRoleName,
                 status: staffPayload.status,
                 active: staffPayload.status === 'active',
@@ -2711,7 +3608,7 @@ function useHotelController() {
                 fullName: staffPayload.name,
                 email: staffPayload.email,
                 phone: staffPayload.phone,
-                roleId: staffPayload.roleId,
+                roleId: canonicalRoleId,
                 roleName: resolvedRoleName,
                 status: staffPayload.status,
                 active: staffPayload.status === 'active',
@@ -2787,23 +3684,28 @@ function useHotelController() {
     // Business Logic: Roles & Permissions Matrix
     // -------------------------------------------------------------
     const handleCreateRole = rolePayload => {
-        if (rolesConfig.some(r => r.id === rolePayload.id)) {
-            addToast('Lỗi mã vai trò', `Mã vai trò '${rolePayload.id}' đã tồn tại trong hệ thống.`, 'danger');
+        const normalizedId = normalizeRoleId(rolePayload.id);
+        if (!normalizedId) {
+            addToast('Lỗi mã vai trò', 'Mã vai trò không hợp lệ. Vui lòng nhập chữ cái hoặc số không dấu.', 'danger');
+            return;
+        }
+        if (rolesConfig.some(r => normalizeRoleId(r.id) === normalizedId)) {
+            addToast('Lỗi mã vai trò', `Mã vai trò '${normalizedId}' đã tồn tại trong hệ thống.`, 'danger');
             return;
         }
 
         const newRole = {
-            id: rolePayload.id,
+            id: normalizedId,
             name: rolePayload.name,
             badgeColor: rolePayload.badgeColor,
             description: rolePayload.description,
             permissions: { view_kpi: true, manage_rooms: false, manage_bookings: true }
         };
 
-        setRolesConfig(prev => [...prev, newRole]);
+        setRolesConfig(prev => dedupeRoles([...prev, newRole]));
         ApiService.updateRole(newRole.id, newRole);
         closeModal();
-        addToast('Tạo vai trò mới', `Đã thêm vai trò '${rolePayload.name}' vào ma trận quyền hạn.`, 'success');
+        addToast('Tạo vai trò mới', `Đã thêm vai trò '${rolePayload.name}' (${normalizedId}) vào ma trận quyền hạn.`, 'success');
     };
 
     const handlePermissionToggle = (roleId, permKey) => {
@@ -2826,7 +3728,7 @@ function useHotelController() {
             try {
                 const dbRoles = await ApiService.getRoles();
                 if (Array.isArray(dbRoles)) {
-                    setRolesConfig(dbRoles);
+                    setRolesConfig(dedupeRoles(dbRoles));
                     addToast('Đã đồng bộ', 'Ma trận quyền đã được tải mới nhất từ MongoDB Atlas.', 'info');
                 }
             } catch (err) {
@@ -2847,10 +3749,44 @@ function useHotelController() {
     // -------------------------------------------------------------
     const handleResetDemoData = async () => {
         if (confirm('Tải lại và đồng bộ toàn bộ dữ liệu mới nhất trực tiếp từ cơ sở dữ liệu MongoDB Atlas?')) {
-            await syncAtlasData(currentUser, authToken);
+            await syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: false });
             addToast('Đồng bộ thành công', 'Đã tải toàn bộ dữ liệu thời gian thực từ MongoDB Atlas!', 'success');
         }
     };
+
+    const handleManualRefresh = async () => {
+        await syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: false });
+        addToast('Đã đồng bộ dữ liệu', 'Danh sách phòng, đơn đặt phòng và sổ quỹ đã được cập nhật mới nhất.', 'info');
+    };
+
+    const handleMarkNotificationRead = notifId => {
+        if (!notifId) return;
+        setReadNotificationIds(prev => (prev.includes(notifId) ? prev : [...prev, notifId]));
+    };
+
+    const handleMarkAllNotificationsRead = () => {
+        setReadNotificationIds(prev => {
+            const set = new Set(prev);
+            notifications.forEach(n => {
+                if (n && n.id) set.add(n.id);
+            });
+            return Array.from(set);
+        });
+    };
+
+    const handleNotificationClick = notif => {
+        if (!notif) return;
+        handleMarkNotificationRead(notif.id);
+        if (notif.targetTab) {
+            handleTabChange(notif.targetTab);
+        }
+    };
+
+    const enrichedNotifications = notifications.map(n => ({
+        ...n,
+        isRead: readNotificationIds.includes(n.id)
+    }));
+    const unreadNotificationsCount = enrichedNotifications.filter(n => !n.isRead).length;
 
     // -------------------------------------------------------------
     // Admin Navigation Guard (RBAC Auto-Redirect & Hide)
@@ -2894,6 +3830,9 @@ function useHotelController() {
     const handleTabChange = tabId => {
         if (!canAccessAdminTab(tabId)) return;
         setAdminTab(tabId);
+        if (['dashboard', 'rooms-management', 'bookings-management', 'financial-ledger'].includes(tabId)) {
+            syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: true });
+        }
     };
 
     return {
@@ -2908,6 +3847,12 @@ function useHotelController() {
         currentUser,
         isSysAdminUser,
         isBackendConnected,
+        lastSyncedAt,
+        isSyncing,
+        notifications: enrichedNotifications,
+        unreadNotificationsCount,
+        isRealtimeConnected,
+        bellShakeTick,
         viewMode,
         adminTab,
         currentFilter,
@@ -2944,6 +3889,7 @@ function useHotelController() {
         handleOpenCheckoutModal,
         handleFinalizeCheckout,
         handleCreateManualTx,
+        handleConfirmTransaction,
         handleCreateRoom,
         handleSaveStaff,
         handleToggleStaffStatus,
@@ -2953,6 +3899,10 @@ function useHotelController() {
         handleResetRolesMatrix,
         handleSavePermissions,
         handleResetDemoData,
+        handleManualRefresh,
+        handleMarkNotificationRead,
+        handleMarkAllNotificationsRead,
+        handleNotificationClick,
         handleTabChange,
         handleSetViewMode
     };
@@ -2990,6 +3940,199 @@ function ToastView({ toasts }) {
                     </div>
                 </div>
             ))}
+        </div>
+    );
+}
+
+
+/**
+ * ============================================================================
+ * VIEW: PaginationView
+ * ============================================================================
+ * Thành phần phân trang (Pagination) & Lazy Loading chuẩn 5 sao dùng chung:
+ * - Giới hạn hiển thị 10 mục / màn hình.
+ * - Hỗ trợ cả 2 chế độ:
+ *   1. Chế độ Phân trang (10 mục / trang): Lật trang [«] [‹] [1] [2] [3]... [›] [»]
+ *   2. Chế độ Cuộn Lazy Load (10 mục / lần): Cuộn hoặc bấm tải thêm 10 mục tiếp theo
+ */
+
+
+function PaginationView({
+    currentPage = 1,
+    pageSize = 10,
+    totalItems = 0,
+    loadedCount = 10,
+    onPageChange,
+    onLoadMore,
+    hasMore = false,
+    isLoadingMore = false,
+    viewMode = 'paginate', // 'paginate' | 'lazy'
+    onToggleViewMode,
+    itemLabel = 'dữ liệu'
+}) {
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+
+    // Tính toán dải bản ghi đang hiển thị
+    const startRecord = totalItems === 0
+        ? 0
+        : viewMode === 'paginate'
+            ? (currentPage - 1) * pageSize + 1
+            : 1;
+
+    const endRecord = viewMode === 'paginate'
+        ? Math.min(currentPage * pageSize, totalItems)
+        : Math.min(loadedCount, totalItems);
+
+    // Xây dựng danh sách số trang hiển thị thông minh
+    const getPageNumbers = () => {
+        if (totalPages <= 7) {
+            return Array.from({ length: totalPages }, (_, i) => i + 1);
+        }
+        const pages = [];
+        pages.push(1);
+        if (currentPage > 3) {
+            pages.push('...');
+        }
+        const start = Math.max(2, currentPage - 1);
+        const end = Math.min(totalPages - 1, currentPage + 1);
+        for (let i = start; i <= end; i++) {
+            pages.push(i);
+        }
+        if (currentPage < totalPages - 2) {
+            pages.push('...');
+        }
+        pages.push(totalPages);
+        return pages;
+    };
+
+    return (
+        <div className="pagination-bar">
+            {/* Phía bên trái: Thông tin tổng số & Chuyển đổi chế độ xem */}
+            <div className="pagination-left">
+                <div className="pagination-info">
+                    <i className="fa-solid fa-list-check" style={{ color: 'var(--gold-dark)' }}></i>
+                    {totalItems === 0 ? (
+                        <span>Không có {itemLabel} nào</span>
+                    ) : viewMode === 'paginate' ? (
+                        <span>
+                            Hiển thị <strong>{startRecord} - {endRecord}</strong> trên tổng số <strong>{totalItems}</strong> {itemLabel} (Trang {currentPage}/{totalPages})
+                        </span>
+                    ) : (
+                        <span>
+                            Đã nạp <strong>{endRecord}</strong> / <strong>{totalItems}</strong> {itemLabel} (Lazy load 10 mục/lần)
+                        </span>
+                    )}
+                </div>
+
+                {totalItems > pageSize && onToggleViewMode && (
+                    <div className="view-mode-toggle" title="Chọn phương thức hiển thị dữ liệu">
+                        <button
+                            type="button"
+                            className={`view-mode-btn ${viewMode === 'paginate' ? 'active' : ''}`}
+                            onClick={() => onToggleViewMode('paginate')}
+                        >
+                            <i className="fa-solid fa-table-cells-large"></i> Phân trang (10/trang)
+                        </button>
+                        <button
+                            type="button"
+                            className={`view-mode-btn ${viewMode === 'lazy' ? 'active' : ''}`}
+                            onClick={() => onToggleViewMode('lazy')}
+                        >
+                            <i className="fa-solid fa-angles-down"></i> Cuộn Lazy Load (+10)
+                        </button>
+                    </div>
+                )}
+            </div>
+
+            {/* Phía bên phải: Các nút điều hướng */}
+            <div className="pagination-right">
+                {viewMode === 'paginate' ? (
+                    <nav className="pagination-nav" aria-label="Điều hướng phân trang">
+                        <button
+                            type="button"
+                            className="page-btn"
+                            onClick={() => onPageChange(1)}
+                            disabled={currentPage <= 1}
+                            title="Về trang đầu tiên"
+                        >
+                            <i className="fa-solid fa-angles-left"></i>
+                        </button>
+                        <button
+                            type="button"
+                            className="page-btn"
+                            onClick={() => onPageChange(currentPage - 1)}
+                            disabled={currentPage <= 1}
+                            title="Trang trước"
+                        >
+                            <i className="fa-solid fa-angle-left"></i> Trước
+                        </button>
+
+                        {getPageNumbers().map((p, idx) => {
+                            if (p === '...') {
+                                return (
+                                    <span key={`dots-${idx}`} className="page-dots">
+                                        ...
+                                    </span>
+                                );
+                            }
+                            return (
+                                <button
+                                    key={`page-${p}`}
+                                    type="button"
+                                    className={`page-btn ${currentPage === p ? 'active' : ''}`}
+                                    onClick={() => onPageChange(p)}
+                                >
+                                    {p}
+                                </button>
+                            );
+                        })}
+
+                        <button
+                            type="button"
+                            className="page-btn"
+                            onClick={() => onPageChange(currentPage + 1)}
+                            disabled={currentPage >= totalPages}
+                            title="Trang kế tiếp"
+                        >
+                            Sau <i className="fa-solid fa-angle-right"></i>
+                        </button>
+                        <button
+                            type="button"
+                            className="page-btn"
+                            onClick={() => onPageChange(totalPages)}
+                            disabled={currentPage >= totalPages}
+                            title="Đến trang cuối cùng"
+                        >
+                            <i className="fa-solid fa-angles-right"></i>
+                        </button>
+                    </nav>
+                ) : (
+                    <div className="lazy-load-action">
+                        {hasMore ? (
+                            <button
+                                type="button"
+                                className="btn btn-sm btn-outline-gold"
+                                onClick={onLoadMore}
+                                disabled={isLoadingMore}
+                            >
+                                {isLoadingMore ? (
+                                    <>
+                                        <i className="fa-solid fa-spinner fa-spin"></i> Đang tải thêm 10 {itemLabel}...
+                                    </>
+                                ) : (
+                                    <>
+                                        <i className="fa-solid fa-arrow-down"></i> Tải thêm 10 {itemLabel} tiếp theo
+                                    </>
+                                )}
+                            </button>
+                        ) : (
+                            <span style={{ fontSize: '0.85rem', color: 'var(--success)', fontWeight: 600 }}>
+                                <i className="fa-solid fa-circle-check"></i> Đã hiển thị toàn bộ {totalItems} {itemLabel}
+                            </span>
+                        )}
+                    </div>
+                )}
+            </div>
         </div>
     );
 }
@@ -3348,7 +4491,9 @@ function AdminSidebarView({
     onViewCustomerLanding,
     onResetDemoData,
     checkPermission,
-    onLogout
+    onLogout,
+    pendingBookingsCount = 0,
+    pendingTransactionsCount = 0
 }) {
     const canAccessTab = item => {
         if (!checkPermission) return true;
@@ -3413,6 +4558,16 @@ function AdminSidebarView({
                         >
                             <i className={`fa-solid ${item.icon}`}></i>
                             <span>{item.label}</span>
+                            {item.id === 'bookings-management' && pendingBookingsCount > 0 && (
+                                <span className="nav-badge nav-badge-gold" title="Đơn đang chờ check-in">
+                                    {pendingBookingsCount}
+                                </span>
+                            )}
+                            {item.id === 'financial-ledger' && pendingTransactionsCount > 0 && (
+                                <span className="nav-badge nav-badge-danger" title="Giao dịch VietQR chờ xác nhận">
+                                    {pendingTransactionsCount}
+                                </span>
+                            )}
                         </li>
                     );
                 })}
@@ -3480,6 +4635,16 @@ function AdminSidebarView({
  */
 
 
+function formatNotificationTime(ts) {
+    if (!ts) return 'Vừa xong';
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return String(ts);
+    const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+    if (diffSec < 60 && diffSec >= 0) return 'Vừa xong';
+    if (diffSec < 3600 && diffSec >= 0) return `${Math.floor(diffSec / 60)} phút trước`;
+    return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+}
+
 function AdminTopbarView({
     title,
     staffUsers,
@@ -3489,8 +4654,50 @@ function AdminTopbarView({
     isSysAdminUser,
     onNavigateTab,
     onSwitchActiveStaff,
-    onToggleSidebar
+    onToggleSidebar,
+    lastSyncedAt,
+    isSyncing,
+    onManualRefresh,
+    notifications = [],
+    unreadNotificationsCount = 0,
+    isRealtimeConnected = false,
+    bellShakeTick = 0,
+    onNotificationClick,
+    onMarkAllNotificationsRead
 }) {
+    const [isNotifOpen, setIsNotifOpen] = useState(false);
+    const [notifFilter, setNotifFilter] = useState('all');
+    const [isRinging, setIsRinging] = useState(false);
+    const notifWrapRef = useRef(null);
+
+    useEffect(() => {
+        if (bellShakeTick <= 0) return;
+        setIsRinging(true);
+        const timer = setTimeout(() => setIsRinging(false), 900);
+        return () => clearTimeout(timer);
+    }, [bellShakeTick]);
+
+    useEffect(() => {
+        if (!isNotifOpen) return;
+        const handleOutside = e => {
+            if (notifWrapRef.current && !notifWrapRef.current.contains(e.target)) {
+                setIsNotifOpen(false);
+            }
+        };
+        const handleEsc = e => {
+            if (e.key === 'Escape') setIsNotifOpen(false);
+        };
+        document.addEventListener('mousedown', handleOutside);
+        document.addEventListener('keydown', handleEsc);
+        return () => {
+            document.removeEventListener('mousedown', handleOutside);
+            document.removeEventListener('keydown', handleEsc);
+        };
+    }, [isNotifOpen]);
+
+    const visibleNotifications = notifFilter === 'unread'
+        ? notifications.filter(n => !n.isRead)
+        : notifications;
     const canSwitchRoles = Boolean(
         isSysAdminUser ||
         currentUser?.roleId === 'ROLE_SYSADMIN' ||
@@ -3498,8 +4705,9 @@ function AdminTopbarView({
     );
     const activeStaff = (canSwitchRoles && staffUsers.find(s => s.id === activeStaffId)) || currentUser || staffUsers[0];
     const activeStaffName = activeStaff?.name || activeStaff?.fullName || activeStaff?.username || '';
-    const activeStaffRoleId = activeStaff?.roleId || (Array.isArray(activeStaff?.roles) && activeStaff.roles[0]) || '';
-    const activeRole = rolesConfig.find(role => role.id === activeStaffRoleId || (Array.isArray(activeStaff?.roles) && activeStaff.roles.includes(role.id)));
+    const activeStaffRoleId = normalizeRoleId(activeStaff?.roleId || (Array.isArray(activeStaff?.roles) && activeStaff.roles[0]) || '');
+    const activeStaffRoles = Array.isArray(activeStaff?.roles) ? activeStaff.roles.map(normalizeRoleId).filter(Boolean) : [];
+    const activeRole = rolesConfig.find(role => normalizeRoleId(role.id) === activeStaffRoleId || activeStaffRoles.includes(normalizeRoleId(role.id)));
 
     return (
         <header className="admin-topbar">
@@ -3516,6 +4724,24 @@ function AdminTopbarView({
             </div>
 
             <div className="topbar-actions">
+                <button
+                    type="button"
+                    className="btn-sync-live"
+                    onClick={onManualRefresh}
+                    disabled={isSyncing}
+                    title="Tự động cập nhật đơn mới mỗi 8 giây. Bấm để tải mới ngay."
+                >
+                    <span className="sync-live-dot"></span>
+                    <i className={`fa-solid fa-arrows-rotate ${isSyncing ? 'fa-spin' : ''}`}></i>
+                    <span>
+                        {isSyncing
+                            ? 'Đang đồng bộ...'
+                            : lastSyncedAt
+                                ? `Đồng bộ ${lastSyncedAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+                                : 'Đồng bộ'}
+                    </span>
+                </button>
+
                 {/* Thẻ định danh tài khoản Quản trị / Sysadmin */}
                 <div
                     className="admin-user-pill"
@@ -3569,8 +4795,9 @@ function AdminTopbarView({
                             onChange={e => onSwitchActiveStaff(e.target.value)}
                         >
                             {staffUsers.map(s => {
-                                const sRoleId = s.roleId || (Array.isArray(s.roles) && s.roles[0]) || '';
-                                const r = rolesConfig.find(role => role.id === sRoleId || (Array.isArray(s.roles) && s.roles.includes(role.id)));
+                                const sRoleId = normalizeRoleId(s.roleId || (Array.isArray(s.roles) && s.roles[0]) || '');
+                                const sRoles = Array.isArray(s.roles) ? s.roles.map(normalizeRoleId).filter(Boolean) : [];
+                                const r = rolesConfig.find(role => normalizeRoleId(role.id) === sRoleId || sRoles.includes(normalizeRoleId(role.id)));
                                 const sName = s.name || s.fullName || s.username || s.id;
                                 return (
                                     <option key={s.id} value={s.id}>
@@ -3588,6 +4815,118 @@ function AdminTopbarView({
                         </span>
                     </div>
                 )}
+
+                {/* Nút Chuông Thông Báo Realtime bên phải Header */}
+                <div className="notification-bell-wrap" ref={notifWrapRef}>
+                    <button
+                        type="button"
+                        className={`notification-bell-btn ${isNotifOpen ? 'active' : ''} ${isRinging ? 'ringing' : ''}`}
+                        onClick={() => setIsNotifOpen(prev => !prev)}
+                        title={isRealtimeConnected ? 'Thông báo realtime (Đang kết nối trực tiếp)' : 'Thông báo (Tự động đồng bộ)'}
+                        aria-label="Thông báo"
+                    >
+                        <i className="fa-solid fa-bell"></i>
+                        {unreadNotificationsCount > 0 && (
+                            <span className="notification-bell-badge">
+                                {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
+                            </span>
+                        )}
+                        {isRealtimeConnected && <span className="notification-live-dot"></span>}
+                    </button>
+
+                    {isNotifOpen && (
+                        <div className="notification-dropdown">
+                            <div className="notification-dropdown-header">
+                                <div className="notification-dropdown-title">
+                                    <i className="fa-solid fa-bell" style={{ color: 'var(--gold-dark)' }}></i>
+                                    <span>Thông Báo Realtime</span>
+                                    <span className={`notification-status-pill ${isRealtimeConnected ? '' : 'polling'}`}>
+                                        {isRealtimeConnected ? '● Trực tuyến' : '● Đồng bộ 8s'}
+                                    </span>
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <button
+                                        type="button"
+                                        onClick={onManualRefresh}
+                                        disabled={isSyncing}
+                                        title="Làm mới ngay"
+                                        style={{
+                                            border: 'none',
+                                            background: 'transparent',
+                                            color: 'var(--text-secondary)',
+                                            cursor: isSyncing ? 'wait' : 'pointer',
+                                            padding: '4px'
+                                        }}
+                                    >
+                                        <i className={`fa-solid fa-arrows-rotate ${isSyncing ? 'fa-spin' : ''}`}></i>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={onMarkAllNotificationsRead}
+                                        disabled={unreadNotificationsCount === 0}
+                                        style={{
+                                            border: 'none',
+                                            background: 'transparent',
+                                            color: unreadNotificationsCount > 0 ? 'var(--gold-dark)' : 'var(--text-muted)',
+                                            fontSize: '0.76rem',
+                                            fontWeight: 700,
+                                            cursor: unreadNotificationsCount > 0 ? 'pointer' : 'default'
+                                        }}
+                                    >
+                                        Đọc tất cả
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="notification-tabs">
+                                <button
+                                    type="button"
+                                    className={`notification-tab-btn ${notifFilter === 'all' ? 'active' : ''}`}
+                                    onClick={() => setNotifFilter('all')}
+                                >
+                                    Tất cả ({notifications.length})
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`notification-tab-btn ${notifFilter === 'unread' ? 'active' : ''}`}
+                                    onClick={() => setNotifFilter('unread')}
+                                >
+                                    Chưa đọc ({unreadNotificationsCount})
+                                </button>
+                            </div>
+
+                            <div className="notification-list">
+                                {visibleNotifications.length === 0 ? (
+                                    <div className="notification-empty">
+                                        <i className="fa-regular fa-bell-slash" style={{ fontSize: '1.5rem', marginBottom: '8px', display: 'block' }}></i>
+                                        {notifFilter === 'unread' ? 'Không có thông báo chưa đọc.' : 'Chưa có thông báo mới nào.'}
+                                    </div>
+                                ) : (
+                                    visibleNotifications.map(notif => (
+                                        <div
+                                            key={notif.id}
+                                            className={`notification-item ${notif.isRead ? '' : 'unread'}`}
+                                            onClick={() => {
+                                                if (onNotificationClick) onNotificationClick(notif);
+                                                setIsNotifOpen(false);
+                                            }}
+                                        >
+                                            <div className={`notification-item-icon ${notif.category === 'payment' ? 'payment' : 'booking'}`}>
+                                                <i className={`fa-solid ${notif.icon || 'fa-bell'}`}></i>
+                                            </div>
+                                            <div className="notification-item-body">
+                                                <div className="notification-item-title">{notif.title}</div>
+                                                <div className="notification-item-msg">{notif.message}</div>
+                                                <div className="notification-item-time">{formatNotificationTime(notif.timestamp)}</div>
+                                            </div>
+                                            {!notif.isRead && <span className="notification-unread-dot" title="Chưa đọc"></span>}
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
             </div>
         </header>
     );
@@ -3710,9 +5049,10 @@ function DashboardView({
     const availableRooms = rooms.filter(r => r.status === 'Trống').length;
     const occupiedRooms = rooms.filter(r => r.status === 'Đang thuê').length;
     const reservedRooms = rooms.filter(r => r.status === 'Đã đặt').length;
-    const totalCollected = transactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
+    const confirmedTransactions = (transactions || []).filter(isConfirmedTransaction);
+    const totalCollected = confirmedTransactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
     const totalDepositHolding = bookings.filter(b => b.status === 'Chờ check-in' || b.status === 'Đã check-in')
-                                        .reduce((sum, b) => sum + (b.depositAmount || 0), 0);
+                                        .reduce((sum, b) => sum + (b.paidAmount !== undefined && b.paidAmount !== null ? Number(b.paidAmount) : 0), 0);
     const occRate = totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0;
 
     // Charts Initialization
@@ -3829,7 +5169,7 @@ function DashboardView({
                 dColors = ['#d4af37', '#0284c7', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899'];
             } else {
                 const methodAmounts = {};
-                (transactions || []).forEach(t => {
+                confirmedTransactions.forEach(t => {
                     const m = t.method || 'VietQR';
                     methodAmounts[m] = (methodAmounts[m] || 0) + (Number(t.amount) || 0);
                 });
@@ -4381,7 +5721,16 @@ function DashboardView({
                                             <td>{b.customerName} <br /><small style={{ color: 'var(--text-muted)' }}>CCCD: {b.cccd || '---'}</small></td>
                                             <td>Phòng {b.roomId}</td>
                                             {canViewRev && <td><strong>{formatVND(b.totalAmount)}</strong></td>}
-                                            {canViewRev && <td><span className="status-badge badge-deposit">{formatVND(b.depositAmount)}</span></td>}
+                                            {canViewRev && (
+                                                <td>
+                                                    <span className="status-badge badge-deposit">{formatVND(b.paidAmount ?? 0)}</span>
+                                                    {(Number(b.depositAmount) || 0) > (Number(b.paidAmount) || 0) && b.status === 'Chờ check-in' && (
+                                                        <div style={{ fontSize: '0.7rem', color: '#b45309', marginTop: '3px', fontWeight: 600 }}>
+                                                            Chờ duyệt {formatVND(b.depositAmount)}
+                                                        </div>
+                                                    )}
+                                                </td>
+                                            )}
                                             <td><span className={`status-badge ${badgeClass}`}><span className="status-dot"></span> {b.status}</span></td>
                                             <td>
                                                 <button className="btn btn-sm btn-outline-gold" onClick={() => onNavigateTab('bookings-management')}>
@@ -4406,7 +5755,7 @@ function DashboardView({
  * VIEW: RoomsView
  * ============================================================================
  * Danh sách quản lý phòng, tìm kiếm, lọc trạng thái, check-in, check-out.
- * Chỉ hiển thị các nút chức năng mà vai trò hiện tại được cấp quyền.
+ * Hỗ trợ phân trang 10 phòng/màn hình & Lazy loading tải tiếp khi người dùng cuộn xem.
  */
 
 
@@ -4419,8 +5768,14 @@ function RoomsView({
     onOpenCheckoutModal,
     onCompleteCleaning
 }) {
+    const PAGE_SIZE = 10;
     const [searchVal, setSearchVal] = useState('');
     const [statusFilter, setStatusFilter] = useState('ALL');
+    const [currentPage, setCurrentPage] = useState(1);
+    const [loadedCount, setLoadedCount] = useState(PAGE_SIZE);
+    const [viewMode, setViewMode] = useState('paginate'); // 'paginate' | 'lazy'
+    const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const sentinelRef = useRef(null);
 
     const canCheckInOut = checkPermission('room_checkin_checkout');
     const canCreateBooking = checkPermission('create_booking');
@@ -4428,13 +5783,65 @@ function RoomsView({
     const canManageRooms = checkPermission('manage_rooms');
     const showActionColumn = canCheckInOut || canCreateBooking || canClean;
 
+    // Lọc danh sách phòng theo từ khóa và trạng thái
     const filteredRooms = rooms.filter(room => {
-        const matchSearch = room.id.includes(searchVal) ||
-                            room.name.toLowerCase().includes(searchVal.toLowerCase()) ||
-                            room.type.toLowerCase().includes(searchVal.toLowerCase());
+        const q = searchVal.trim().toLowerCase();
+        const matchSearch = !q ||
+            (room.id && room.id.toLowerCase().includes(q)) ||
+            (room.name && room.name.toLowerCase().includes(q)) ||
+            (room.type && room.type.toLowerCase().includes(q));
         const matchStatus = statusFilter === 'ALL' || room.status === statusFilter;
         return matchSearch && matchStatus;
     });
+
+    // Tự động đưa về trang 1 và nạp lại 10 mục khi thay đổi điều kiện lọc
+    useEffect(() => {
+        setCurrentPage(1);
+        setLoadedCount(PAGE_SIZE);
+    }, [searchVal, statusFilter]);
+
+    // Đảm bảo currentPage hợp lệ khi số trang giảm
+    const totalPages = Math.max(1, Math.ceil(filteredRooms.length / PAGE_SIZE));
+    useEffect(() => {
+        if (currentPage > totalPages) {
+            setCurrentPage(totalPages);
+        }
+    }, [totalPages, currentPage]);
+
+    // Dữ liệu hiển thị: 10 phòng của trang hiện tại (nếu phân trang) hoặc lũy tiến (nếu lazy load)
+    const visibleRooms = viewMode === 'paginate'
+        ? filteredRooms.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+        : filteredRooms.slice(0, loadedCount);
+
+    const hasMore = loadedCount < filteredRooms.length;
+
+    // Xử lý nạp thêm 10 dữ liệu tiếp theo
+    const handleLoadMore = () => {
+        if (isLoadingMore || !hasMore) return;
+        setIsLoadingMore(true);
+        setTimeout(() => {
+            setLoadedCount(prev => prev + PAGE_SIZE);
+            setIsLoadingMore(false);
+        }, 220);
+    };
+
+    // IntersectionObserver: Tự động nạp tiếp 10 dữ liệu khi người dùng cuộn đến đáy bảng trong chế độ Lazy Load
+    useEffect(() => {
+        if (viewMode !== 'lazy' || !sentinelRef.current || !hasMore) return;
+        const observer = new IntersectionObserver(entries => {
+            if (entries[0].isIntersecting && !isLoadingMore && hasMore) {
+                handleLoadMore();
+            }
+        }, { threshold: 0.1 });
+
+        observer.observe(sentinelRef.current);
+        return () => observer.disconnect();
+    }, [viewMode, hasMore, isLoadingMore, loadedCount, filteredRooms.length]);
+
+    const handlePageChange = (page) => {
+        if (page < 1 || page > totalPages) return;
+        setCurrentPage(page);
+    };
 
     return (
         <div id="rooms-management" className="admin-page-panel active">
@@ -4487,78 +5894,126 @@ function RoomsView({
                             </tr>
                         </thead>
                         <tbody>
-                            {filteredRooms.map(room => {
-                                let badgeClass = 'badge-available';
-                                if (room.status === 'Đang thuê') badgeClass = 'badge-occupied';
-                                if (room.status === 'Đã đặt') badgeClass = 'badge-reserved';
-                                if (room.status === 'Đang dọn') badgeClass = 'badge-cleaning';
+                            {visibleRooms.length === 0 ? (
+                                <tr>
+                                    <td colSpan={showActionColumn ? 6 : 5} style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
+                                        <i className="fa-solid fa-door-closed" style={{ fontSize: '2.2rem', marginBottom: '10px', opacity: 0.4 }}></i>
+                                        <p style={{ margin: 0, fontWeight: 500 }}>Không tìm thấy phòng nào phù hợp với bộ lọc hiện tại.</p>
+                                    </td>
+                                </tr>
+                            ) : (
+                                visibleRooms.map(room => {
+                                    let badgeClass = 'badge-available';
+                                    if (room.status === 'Đang thuê') badgeClass = 'badge-occupied';
+                                    if (room.status === 'Đã đặt') badgeClass = 'badge-reserved';
+                                    if (room.status === 'Đang dọn') badgeClass = 'badge-cleaning';
 
-                                let actionNode = null;
-                                if (room.status === 'Trống') {
-                                    if (canCheckInOut && canCreateBooking) {
-                                        actionNode = (
-                                            <button className="btn btn-sm btn-emerald" onClick={() => onQuickCheckIn(room.id)}>
-                                                <i className="fa-solid fa-user-plus"></i> Check-in
-                                            </button>
-                                        );
+                                    let actionNode = null;
+                                    if (room.status === 'Trống') {
+                                        if (canCheckInOut && canCreateBooking) {
+                                            actionNode = (
+                                                <button className="btn btn-sm btn-emerald" onClick={() => onQuickCheckIn(room.id)}>
+                                                    <i className="fa-solid fa-user-plus"></i> Check-in
+                                                </button>
+                                            );
+                                        }
+                                    } else if (room.status === 'Đã đặt') {
+                                        if (canCheckInOut) {
+                                            actionNode = (
+                                                <button className="btn btn-sm btn-blue" onClick={() => onConfirmCheckIn(room.id)}>
+                                                    <i className="fa-solid fa-key"></i> Giao Chìa Khóa
+                                                </button>
+                                            );
+                                        }
+                                    } else if (room.status === 'Đang thuê') {
+                                        if (canCheckInOut) {
+                                            actionNode = (
+                                                <button className="btn btn-sm btn-gold" onClick={() => onOpenCheckoutModal(room.id)}>
+                                                    <i className="fa-solid fa-receipt"></i> Trả Phòng & Bill
+                                                </button>
+                                            );
+                                        }
+                                    } else if (room.status === 'Đang dọn') {
+                                        if (canClean) {
+                                            actionNode = (
+                                                <button className="btn btn-sm btn-dark" onClick={() => onCompleteCleaning(room.id)}>
+                                                    <i className="fa-solid fa-sparkles"></i> Đã Dọn Xong
+                                                </button>
+                                            );
+                                        }
                                     }
-                                } else if (room.status === 'Đã đặt') {
-                                    if (canCheckInOut) {
-                                        actionNode = (
-                                            <button className="btn btn-sm btn-blue" onClick={() => onConfirmCheckIn(room.id)}>
-                                                <i className="fa-solid fa-key"></i> Giao Chìa Khóa
-                                            </button>
-                                        );
-                                    }
-                                } else if (room.status === 'Đang thuê') {
-                                    if (canCheckInOut) {
-                                        actionNode = (
-                                            <button className="btn btn-sm btn-gold" onClick={() => onOpenCheckoutModal(room.id)}>
-                                                <i className="fa-solid fa-receipt"></i> Trả Phòng & Bill
-                                            </button>
-                                        );
-                                    }
-                                } else if (room.status === 'Đang dọn') {
-                                    if (canClean) {
-                                        actionNode = (
-                                            <button className="btn btn-sm btn-dark" onClick={() => onCompleteCleaning(room.id)}>
-                                                <i className="fa-solid fa-sparkles"></i> Đã Dọn Xong
-                                            </button>
-                                        );
-                                    }
-                                }
 
-                                return (
-                                    <tr key={room.id}>
-                                        <td>
-                                            <strong style={{ fontSize: '1.05rem' }}>
-                                                <i className="fa-solid fa-key" style={{ color: 'var(--gold-dark)', marginRight: '5px' }}></i>
-                                                {room.id}
-                                            </strong>
-                                        </td>
-                                        <td>
-                                            {room.name} <br /><small style={{ color: 'var(--text-muted)' }}>{room.type}</small>
-                                        </td>
-                                        <td>{formatVND(room.price)}</td>
-                                        <td>
-                                            {room.currentGuest ? (
-                                                <strong>{room.currentGuest}</strong>
-                                            ) : (
-                                                <span style={{ color: 'var(--text-muted)' }}>---</span>
-                                            )}
-                                        </td>
-                                        <td>
-                                            <span className={`status-badge ${badgeClass}`}>
-                                                <span className="status-dot"></span> {room.status}
-                                            </span>
-                                        </td>
-                                        {showActionColumn && <td>{actionNode}</td>}
+                                    return (
+                                        <tr key={room.id}>
+                                            <td>
+                                                <strong style={{ fontSize: '1.05rem' }}>
+                                                    <i className="fa-solid fa-key" style={{ color: 'var(--gold-dark)', marginRight: '5px' }}></i>
+                                                    {room.id}
+                                                </strong>
+                                            </td>
+                                            <td>
+                                                {room.name} <br /><small style={{ color: 'var(--text-muted)' }}>{room.type}</small>
+                                            </td>
+                                            <td>{formatVND(room.price)}</td>
+                                            <td>
+                                                {room.currentGuest ? (
+                                                    <strong>{room.currentGuest}</strong>
+                                                ) : (
+                                                    <span style={{ color: 'var(--text-muted)' }}>---</span>
+                                                )}
+                                            </td>
+                                            <td>
+                                                <span className={`status-badge ${badgeClass}`}>
+                                                    <span className="status-dot"></span> {room.status}
+                                                </span>
+                                            </td>
+                                            {showActionColumn && <td>{actionNode}</td>}
+                                        </tr>
+                                    );
+                                })
+                            )}
+
+                            {/* Dòng hiệu ứng Lazy Loading Shimmer khi đang nạp thêm 10 phòng */}
+                            {isLoadingMore && (
+                                <>
+                                    <tr className="lazy-skeleton-row">
+                                        <td><div className="skeleton-shimmer" style={{ width: '60px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '140px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '90px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '120px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '80px' }}></div></td>
+                                        {showActionColumn && <td><div className="skeleton-shimmer" style={{ width: '100px' }}></div></td>}
                                     </tr>
-                                );
-                            })}
+                                    <tr className="lazy-skeleton-row">
+                                        <td><div className="skeleton-shimmer" style={{ width: '55px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '130px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '85px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '110px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '75px' }}></div></td>
+                                        {showActionColumn && <td><div className="skeleton-shimmer" style={{ width: '95px' }}></div></td>}
+                                    </tr>
+                                </>
+                            )}
                         </tbody>
                     </table>
+                    {/* Phần tử Sentinel để theo dõi cuộn đáy khi dùng Lazy Load */}
+                    {viewMode === 'lazy' && hasMore && <div ref={sentinelRef} className="lazy-sentinel"></div>}
                 </div>
+
+                {/* Thanh Phân Trang & Lazy Loading Chuẩn 5 Sao */}
+                <PaginationView
+                    currentPage={currentPage}
+                    pageSize={PAGE_SIZE}
+                    totalItems={filteredRooms.length}
+                    loadedCount={loadedCount}
+                    onPageChange={handlePageChange}
+                    onLoadMore={handleLoadMore}
+                    hasMore={hasMore}
+                    isLoadingMore={isLoadingMore}
+                    viewMode={viewMode}
+                    onToggleViewMode={setViewMode}
+                    itemLabel="phòng"
+                />
             </div>
         </div>
     );
@@ -4570,7 +6025,7 @@ function RoomsView({
  * VIEW: BookingsView
  * ============================================================================
  * Danh sách toàn bộ đơn đặt phòng, tiền cọc và nút xem chi tiết ảnh CCCD.
- * Chỉ hiển thị các cột doanh thu / nút chức năng mà vai trò hiện tại được cấp quyền.
+ * Hỗ trợ phân trang 10 đơn/màn hình & Lazy loading chỉ nạp dữ liệu người dùng nhìn thấy.
  */
 
 
@@ -4583,11 +6038,87 @@ function BookingsView({
     onOpenCheckoutModal,
     onCancelBooking
 }) {
+    const PAGE_SIZE = 10;
+    const [searchVal, setSearchVal] = useState('');
+    const [statusFilter, setStatusFilter] = useState('ALL');
+    const [currentPage, setCurrentPage] = useState(1);
+    const [loadedCount, setLoadedCount] = useState(PAGE_SIZE);
+    const [viewMode, setViewMode] = useState('paginate'); // 'paginate' | 'lazy'
+    const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const sentinelRef = useRef(null);
+
     const canCheckInOut = checkPermission('room_checkin_checkout');
     const canCancel = checkPermission('cancel_booking');
     const canViewRev = checkPermission('view_revenue');
     const canCreateBooking = checkPermission('create_booking');
     const showActionColumn = canCheckInOut || canCancel;
+
+    // Lọc danh sách đơn đặt phòng theo từ khóa và trạng thái
+    const filteredBookings = bookings.filter(b => {
+        const q = searchVal.trim().toLowerCase();
+        const matchSearch = !q ||
+            (b.id && b.id.toLowerCase().includes(q)) ||
+            (b.customerName && b.customerName.toLowerCase().includes(q)) ||
+            (b.phone && b.phone.includes(q)) ||
+            (b.cccd && b.cccd.includes(q)) ||
+            (b.roomId && String(b.roomId).toLowerCase().includes(q));
+        const matchStatus = statusFilter === 'ALL' || b.status === statusFilter;
+        return matchSearch && matchStatus;
+    });
+
+    // Reset về trang 1 và nạp lại 10 mục đầu khi điều kiện tìm kiếm/lọc thay đổi
+    useEffect(() => {
+        setCurrentPage(1);
+        setLoadedCount(PAGE_SIZE);
+    }, [searchVal, statusFilter]);
+
+    // Đảm bảo số trang hợp lệ khi kết quả lọc thay đổi
+    const totalPages = Math.max(1, Math.ceil(filteredBookings.length / PAGE_SIZE));
+    useEffect(() => {
+        if (currentPage > totalPages) {
+            setCurrentPage(totalPages);
+        }
+    }, [totalPages, currentPage]);
+
+    // Dữ liệu hiển thị: 10 đơn của trang hiện tại (nếu phân trang) hoặc lũy tiến (nếu lazy load)
+    const visibleBookings = viewMode === 'paginate'
+        ? filteredBookings.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+        : filteredBookings.slice(0, loadedCount);
+
+    const hasMore = loadedCount < filteredBookings.length;
+
+    // Xử lý nạp thêm 10 đơn tiếp theo
+    const handleLoadMore = () => {
+        if (isLoadingMore || !hasMore) return;
+        setIsLoadingMore(true);
+        setTimeout(() => {
+            setLoadedCount(prev => prev + PAGE_SIZE);
+            setIsLoadingMore(false);
+        }, 220);
+    };
+
+    // IntersectionObserver: Tự động nạp tiếp 10 đơn khi người dùng cuộn đến đáy bảng trong chế độ Lazy Load
+    useEffect(() => {
+        if (viewMode !== 'lazy' || !sentinelRef.current || !hasMore) return;
+        const observer = new IntersectionObserver(entries => {
+            if (entries[0].isIntersecting && !isLoadingMore && hasMore) {
+                handleLoadMore();
+            }
+        }, { threshold: 0.1 });
+
+        observer.observe(sentinelRef.current);
+        return () => observer.disconnect();
+    }, [viewMode, hasMore, isLoadingMore, loadedCount, filteredBookings.length]);
+
+    const handlePageChange = (page) => {
+        if (page < 1 || page > totalPages) return;
+        setCurrentPage(page);
+    };
+
+    // Tính tổng số cột để colspan khi rỗng
+    let totalCols = 6;
+    if (canViewRev) totalCols += 3;
+    if (showActionColumn) totalCols += 1;
 
     return (
         <div id="bookings-management" className="admin-page-panel active">
@@ -4599,11 +6130,32 @@ function BookingsView({
                             Theo dõi tiền cọc, xem chi tiết CCCD & ảnh mặt trước/sau để khai báo tạm trú
                         </p>
                     </div>
-                    {canCreateBooking && (
-                        <button className="btn btn-gold btn-sm" onClick={onQuickWalkInBooking}>
-                            <i className="fa-solid fa-plus"></i> Tạo Đơn Đặt Trực Tiếp (Walk-in)
-                        </button>
-                    )}
+                    <div className="room-filter-bar">
+                        <input
+                            type="text"
+                            className="search-input"
+                            placeholder="Tìm mã đơn / tên khách / CCCD / phòng..."
+                            value={searchVal}
+                            onChange={e => setSearchVal(e.target.value)}
+                        />
+                        <select
+                            className="search-input"
+                            style={{ width: '170px' }}
+                            value={statusFilter}
+                            onChange={e => setStatusFilter(e.target.value)}
+                        >
+                            <option value="ALL">Tất cả trạng thái</option>
+                            <option value="Chờ check-in">Chờ check-in</option>
+                            <option value="Đã check-in">Đã check-in</option>
+                            <option value="Đã hoàn thành">Đã hoàn thành</option>
+                            <option value="Đã hủy">Đã hủy</option>
+                        </select>
+                        {canCreateBooking && (
+                            <button className="btn btn-gold btn-sm" onClick={onQuickWalkInBooking}>
+                                <i className="fa-solid fa-plus"></i> Tạo Đơn Đặt Trực Tiếp (Walk-in)
+                            </button>
+                        )}
+                    </div>
                 </div>
 
                 <div className="data-table-wrap">
@@ -4623,99 +6175,167 @@ function BookingsView({
                             </tr>
                         </thead>
                         <tbody>
-                            {bookings.map(b => {
-                                let badgeClass = 'badge-reserved';
-                                if (b.status === 'Đã check-in') badgeClass = 'badge-occupied';
-                                if (b.status === 'Đã hoàn thành') badgeClass = 'badge-available';
-                                if (b.status === 'Đã hủy') badgeClass = 'badge-cleaning';
+                            {visibleBookings.length === 0 ? (
+                                <tr>
+                                    <td colSpan={totalCols} style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
+                                        <i className="fa-solid fa-receipt" style={{ fontSize: '2.2rem', marginBottom: '10px', opacity: 0.4 }}></i>
+                                        <p style={{ margin: 0, fontWeight: 500 }}>Không tìm thấy đơn đặt phòng nào phù hợp với điều kiện tìm kiếm.</p>
+                                    </td>
+                                </tr>
+                            ) : (
+                                visibleBookings.map(b => {
+                                    const paidAmt = b.paidAmount !== undefined && b.paidAmount !== null ? Number(b.paidAmount) : 0;
+                                    const registeredDep = Number(b.depositAmount) || 0;
+                                    const isPendingDeposit = registeredDep > paidAmt && b.status !== 'Đã hủy' && b.status !== 'Đã hoàn thành';
+                                    const remainingAmt = b.remainingAmount !== undefined && b.remainingAmount !== null
+                                        ? Number(b.remainingAmount)
+                                        : Math.max(0, (Number(b.totalAmount) || 0) - paidAmt);
 
-                                let actionNode = null;
-                                if (b.status === 'Chờ check-in') {
-                                    actionNode = (
-                                        <div style={{ display: 'flex', gap: '6px' }}>
-                                            {canCheckInOut && (
-                                                <button className="btn btn-sm btn-blue" onClick={() => onConfirmCheckIn(b.roomId)}>
-                                                    <i className="fa-solid fa-check"></i> Check-in
-                                                </button>
-                                            )}
-                                            {canCancel && (
-                                                <button className="btn btn-sm btn-dark" onClick={() => onCancelBooking(b.id)} title="Hủy đơn">
-                                                    <i className="fa-solid fa-xmark"></i>
-                                                </button>
-                                            )}
-                                        </div>
-                                    );
-                                } else if (b.status === 'Đã check-in') {
-                                    if (canCheckInOut) {
+                                    let badgeClass = 'badge-reserved';
+                                    if (b.status === 'Đã check-in') badgeClass = 'badge-occupied';
+                                    if (b.status === 'Đã hoàn thành') badgeClass = 'badge-available';
+                                    if (b.status === 'Đã hủy') badgeClass = 'badge-cleaning';
+
+                                    let actionNode = null;
+                                    if (b.status === 'Chờ check-in') {
                                         actionNode = (
-                                            <button className="btn btn-sm btn-gold" onClick={() => onOpenCheckoutModal(b.roomId)}>
-                                                <i className="fa-solid fa-receipt"></i> Trả Phòng & Thu Tiền
-                                            </button>
+                                            <div style={{ display: 'flex', gap: '6px' }}>
+                                                {canCheckInOut && (
+                                                    <button className="btn btn-sm btn-blue" onClick={() => onConfirmCheckIn(b.roomId)}>
+                                                        <i className="fa-solid fa-check"></i> Check-in
+                                                    </button>
+                                                )}
+                                                {canCancel && (
+                                                    <button className="btn btn-sm btn-dark" onClick={() => onCancelBooking(b.id)} title="Hủy đơn">
+                                                        <i className="fa-solid fa-xmark"></i>
+                                                    </button>
+                                                )}
+                                            </div>
+                                        );
+                                    } else if (b.status === 'Đã check-in') {
+                                        if (canCheckInOut) {
+                                            actionNode = (
+                                                <button className="btn btn-sm btn-gold" onClick={() => onOpenCheckoutModal(b.roomId)}>
+                                                    <i className="fa-solid fa-receipt"></i> Trả Phòng & Thu Tiền
+                                                </button>
+                                            );
+                                        }
+                                    } else {
+                                        actionNode = (
+                                            <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                                                <i className="fa-solid fa-check-double"></i> Đã hoàn tất
+                                            </span>
                                         );
                                     }
-                                } else {
-                                    actionNode = (
-                                        <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                                            <i className="fa-solid fa-check-double"></i> Đã hoàn tất
-                                        </span>
-                                    );
-                                }
 
-                                return (
-                                    <tr key={b.id}>
-                                        <td><strong>{b.id}</strong></td>
-                                        <td>
-                                            <strong>{b.customerName}</strong><br />
-                                            <small style={{ color: 'var(--text-muted)' }}>{b.phone}</small>
-                                        </td>
-                                        <td>
-                                            <strong style={{ color: 'var(--navy-dark)', letterSpacing: '0.5px' }}>
-                                                {b.cccd || '---'}
-                                            </strong>
-                                        </td>
-                                        <td>
-                                            <button
-                                                className="btn btn-sm btn-outline-gold"
-                                                onClick={() => onOpenCccdView(b)}
-                                                title="Xem CCCD và ảnh 2 mặt"
-                                            >
-                                                <i className="fa-solid fa-id-card"></i> Xem CCCD
-                                            </button>
-                                        </td>
-                                        <td>Phòng {b.roomId}</td>
-                                        {canViewRev && (
+                                    return (
+                                        <tr key={b.id}>
+                                            <td><strong>{b.id}</strong></td>
                                             <td>
-                                                <strong style={{ color: 'var(--gold-dark)' }}>
-                                                    {formatVND(b.totalAmount)}
+                                                <strong>{b.customerName}</strong><br />
+                                                <small style={{ color: 'var(--text-muted)' }}>{b.phone}</small>
+                                            </td>
+                                            <td>
+                                                <strong style={{ color: 'var(--navy-dark)', letterSpacing: '0.5px' }}>
+                                                    {b.cccd || '---'}
                                                 </strong>
                                             </td>
-                                        )}
-                                        {canViewRev && (
                                             <td>
-                                                <span className="status-badge badge-deposit">
-                                                    {formatVND(b.depositAmount)}
+                                                <button
+                                                    className="btn btn-sm btn-outline-gold"
+                                                    onClick={() => onOpenCccdView(b)}
+                                                    title="Xem CCCD và ảnh 2 mặt"
+                                                >
+                                                    <i className="fa-solid fa-id-card"></i> Xem CCCD
+                                                </button>
+                                            </td>
+                                            <td>Phòng {b.roomId}</td>
+                                            {canViewRev && (
+                                                <td>
+                                                    <strong style={{ color: 'var(--gold-dark)' }}>
+                                                        {formatVND(b.totalAmount)}
+                                                    </strong>
+                                                </td>
+                                            )}
+                                            {canViewRev && (
+                                                <td>
+                                                    <span className="status-badge badge-deposit">
+                                                        {formatVND(paidAmt)}
+                                                    </span>
+                                                    {isPendingDeposit && (
+                                                        <div style={{ fontSize: '0.72rem', color: '#b45309', marginTop: '4px', fontWeight: 600 }}>
+                                                            Chờ duyệt cọc: {formatVND(registeredDep)}
+                                                        </div>
+                                                    )}
+                                                </td>
+                                            )}
+                                            {canViewRev && (
+                                                <td>
+                                                    <strong style={{ color: 'var(--danger)' }}>
+                                                        {formatVND(remainingAmt)}
+                                                    </strong>
+                                                </td>
+                                            )}
+                                            <td>
+                                                <span className={`status-badge ${badgeClass}`}>
+                                                    <span className="status-dot"></span> {b.status}
                                                 </span>
                                             </td>
-                                        )}
-                                        {canViewRev && (
-                                            <td>
-                                                <strong style={{ color: 'var(--danger)' }}>
-                                                    {formatVND(b.remainingAmount)}
-                                                </strong>
-                                            </td>
-                                        )}
-                                        <td>
-                                            <span className={`status-badge ${badgeClass}`}>
-                                                <span className="status-dot"></span> {b.status}
-                                            </span>
-                                        </td>
-                                        {showActionColumn && <td>{actionNode}</td>}
+                                            {showActionColumn && <td>{actionNode}</td>}
+                                        </tr>
+                                    );
+                                })
+                            )}
+
+                            {/* Dòng hiệu ứng Lazy Loading Shimmer khi nạp tiếp 10 đơn */}
+                            {isLoadingMore && (
+                                <>
+                                    <tr className="lazy-skeleton-row">
+                                        <td><div className="skeleton-shimmer" style={{ width: '70px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '130px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '100px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '90px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '70px' }}></div></td>
+                                        {canViewRev && <td><div className="skeleton-shimmer" style={{ width: '90px' }}></div></td>}
+                                        {canViewRev && <td><div className="skeleton-shimmer" style={{ width: '90px' }}></div></td>}
+                                        {canViewRev && <td><div className="skeleton-shimmer" style={{ width: '90px' }}></div></td>}
+                                        <td><div className="skeleton-shimmer" style={{ width: '80px' }}></div></td>
+                                        {showActionColumn && <td><div className="skeleton-shimmer" style={{ width: '100px' }}></div></td>}
                                     </tr>
-                                );
-                            })}
+                                    <tr className="lazy-skeleton-row">
+                                        <td><div className="skeleton-shimmer" style={{ width: '65px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '120px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '95px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '85px' }}></div></td>
+                                        <td><div className="skeleton-shimmer" style={{ width: '65px' }}></div></td>
+                                        {canViewRev && <td><div className="skeleton-shimmer" style={{ width: '85px' }}></div></td>}
+                                        {canViewRev && <td><div className="skeleton-shimmer" style={{ width: '85px' }}></div></td>}
+                                        {canViewRev && <td><div className="skeleton-shimmer" style={{ width: '85px' }}></div></td>}
+                                        <td><div className="skeleton-shimmer" style={{ width: '75px' }}></div></td>
+                                        {showActionColumn && <td><div className="skeleton-shimmer" style={{ width: '95px' }}></div></td>}
+                                    </tr>
+                                </>
+                            )}
                         </tbody>
                     </table>
+                    {/* Phần tử Sentinel để theo dõi cuộn đáy khi dùng Lazy Load */}
+                    {viewMode === 'lazy' && hasMore && <div ref={sentinelRef} className="lazy-sentinel"></div>}
                 </div>
+
+                {/* Thanh Phân Trang & Lazy Loading Chuẩn 5 Sao */}
+                <PaginationView
+                    currentPage={currentPage}
+                    pageSize={PAGE_SIZE}
+                    totalItems={filteredBookings.length}
+                    loadedCount={loadedCount}
+                    onPageChange={handlePageChange}
+                    onLoadMore={handleLoadMore}
+                    hasMore={hasMore}
+                    isLoadingMore={isLoadingMore}
+                    viewMode={viewMode}
+                    onToggleViewMode={setViewMode}
+                    itemLabel="đơn đặt phòng"
+                />
             </div>
         </div>
     );
@@ -4733,16 +6353,27 @@ function BookingsView({
 function LedgerView({
     transactions,
     bookings,
-    onOpenManualTxModal
+    checkPermission,
+    onOpenManualTxModal,
+    onConfirmTransaction
 }) {
     const [searchVal, setSearchVal] = useState('');
     const [methodFilter, setMethodFilter] = useState('ALL');
+    const [statusFilter, setStatusFilter] = useState('ALL');
 
-    const totalCollected = transactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
-    const vietQrTxs = transactions.filter(t => t.method === 'VietQR');
-    const cashTxs = transactions.filter(t => t.method === 'Tiền mặt');
-    const totalDepositHolding = bookings.filter(b => b.status === 'Chờ check-in' || b.status === 'Đã check-in')
-                                        .reduce((sum, b) => sum + (b.depositAmount || 0), 0);
+    const canConfirmPayment = checkPermission
+        ? (checkPermission('manage_finances') || checkPermission('room_checkin_checkout'))
+        : true;
+
+    const confirmedTxs = transactions.filter(isConfirmedTransaction);
+    const pendingTxs = transactions.filter(t => t.status === 'Chờ xác nhận');
+
+    const totalCollected = confirmedTxs.reduce((sum, tx) => sum + (tx.amount || 0), 0);
+    const vietQrTxs = confirmedTxs.filter(t => t.method === 'VietQR');
+    const cashTxs = confirmedTxs.filter(t => t.method === 'Tiền mặt');
+    const totalDepositHolding = bookings
+        .filter(b => b.status === 'Chờ check-in' || b.status === 'Đã check-in')
+        .reduce((sum, b) => sum + (b.paidAmount !== undefined && b.paidAmount !== null ? Number(b.paidAmount) : 0), 0);
 
     const filtered = transactions.filter(t => {
         const q = searchVal.toLowerCase();
@@ -4750,7 +6381,10 @@ function LedgerView({
                             (t.bookingId || '').toLowerCase().includes(q) ||
                             (t.customerName || '').toLowerCase().includes(q);
         const matchMethod = methodFilter === 'ALL' || t.method === methodFilter;
-        return matchSearch && matchMethod;
+        const txStatus = t.status || 'Đã hoàn tất';
+        const matchStatus = statusFilter === 'ALL' ||
+                            (statusFilter === 'Đã hoàn tất' ? isConfirmedTransaction(t) : txStatus === statusFilter);
+        return matchSearch && matchMethod && matchStatus;
     });
 
     return (
@@ -4774,7 +6408,10 @@ function LedgerView({
                         <div className="kpi-val" style={{ color: '#0284c7' }}>
                             {formatVND(vietQrTxs.reduce((s, t) => s + t.amount, 0))}
                         </div>
-                        <div className="kpi-sub">{vietQrTxs.length} giao dịch QR thành công</div>
+                        <div className="kpi-sub">
+                            {vietQrTxs.length} đã duyệt
+                            {pendingTxs.length > 0 ? ` • ${pendingTxs.length} chờ xác nhận` : ''}
+                        </div>
                     </div>
                     <div className="kpi-icon-box" style={{ background: '#e0f2fe', color: '#0284c7' }}>
                         <i className="fa-solid fa-qrcode"></i>
@@ -4833,6 +6470,17 @@ function LedgerView({
                             <option value="Tiền mặt">Tiền mặt tại quầy</option>
                             <option value="Thẻ tín dụng">Thẻ tín dụng / POS</option>
                         </select>
+                        <select
+                            className="search-input"
+                            style={{ width: '175px' }}
+                            value={statusFilter}
+                            onChange={e => setStatusFilter(e.target.value)}
+                        >
+                            <option value="ALL">Tất cả trạng thái</option>
+                            <option value="Chờ xác nhận">Chờ xác nhận ({pendingTxs.length})</option>
+                            <option value="Đã hoàn tất">Đã hoàn tất</option>
+                            <option value="Đã hủy">Đã hủy</option>
+                        </select>
                         <button className="btn btn-sm btn-gold" onClick={onOpenManualTxModal}>
                             <i className="fa-solid fa-plus"></i> Thu Tiền Trực Tiếp
                         </button>
@@ -4850,6 +6498,8 @@ function LedgerView({
                                 <th>Số Tiền Thu</th>
                                 <th>Thời Gian Ghi Nhận</th>
                                 <th>Nhân Viên Thu</th>
+                                <th>Trạng Thái</th>
+                                {canConfirmPayment && <th>Xử Lý</th>}
                             </tr>
                         </thead>
                         <tbody>
@@ -4873,6 +6523,22 @@ function LedgerView({
                                     );
                                 }
 
+                                const isPendingTx = t.status === 'Chờ xác nhận';
+                                const isCancelledTx = t.status === 'Đã hủy';
+                                const statusBadge = isPendingTx ? (
+                                    <span className="status-badge badge-reserved">
+                                        <span className="status-dot"></span> Chờ xác nhận
+                                    </span>
+                                ) : isCancelledTx ? (
+                                    <span className="status-badge badge-occupied">
+                                        <span className="status-dot"></span> Đã hủy
+                                    </span>
+                                ) : (
+                                    <span className="status-badge badge-paid">
+                                        <span className="status-dot"></span> Đã hoàn tất
+                                    </span>
+                                );
+
                                 return (
                                     <tr key={t.id}>
                                         <td><strong>{t.id}</strong></td>
@@ -4883,12 +6549,29 @@ function LedgerView({
                                         <td>{t.type}</td>
                                         <td>{methodBadge}</td>
                                         <td>
-                                            <strong style={{ color: 'var(--success)', fontSize: '1rem' }}>
-                                                + {formatVND(t.amount)}
+                                            <strong style={{ color: isPendingTx ? '#b45309' : isCancelledTx ? 'var(--text-muted)' : 'var(--success)', fontSize: '1rem' }}>
+                                                {isCancelledTx ? '' : '+ '}{formatVND(t.amount)}
                                             </strong>
                                         </td>
                                         <td><small style={{ color: 'var(--text-secondary)' }}>{t.date}</small></td>
                                         <td><small style={{ fontWeight: 600, color: 'var(--navy-dark)' }}>{t.staff}</small></td>
+                                        <td>{statusBadge}</td>
+                                        {canConfirmPayment && (
+                                            <td>
+                                                {isPendingTx ? (
+                                                    <button
+                                                        className="btn btn-sm btn-emerald"
+                                                        onClick={() => onConfirmTransaction && onConfirmTransaction(t.id)}
+                                                    >
+                                                        <i className="fa-solid fa-check-double"></i> Xác Nhận Đã Thu
+                                                    </button>
+                                                ) : (
+                                                    <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                                                        {isCancelledTx ? 'Đã hủy' : 'Đã duyệt'}
+                                                    </span>
+                                                )}
+                                            </td>
+                                        )}
                                     </tr>
                                 );
                             })}
@@ -4928,11 +6611,11 @@ function StaffView({
         const sName = (s.name || s.fullName || s.username || '').toLowerCase();
         const sEmail = (s.email || '').toLowerCase();
         const sId = (s.id || '').toLowerCase();
-        const sRoleId = s.roleId || (Array.isArray(s.roles) && s.roles[0]) || '';
+        const sRoleId = normalizeRoleId(s.roleId || (Array.isArray(s.roles) && s.roles[0]) || '');
         const matchSearch = sName.includes(searchVal.toLowerCase()) ||
                             sEmail.includes(searchVal.toLowerCase()) ||
                             sId.includes(searchVal.toLowerCase());
-        const matchRole = filterRoleId === 'ALL' || sRoleId === filterRoleId;
+        const matchRole = filterRoleId === 'ALL' || sRoleId === normalizeRoleId(filterRoleId);
         return matchSearch && matchRole;
     });
 
@@ -4988,8 +6671,9 @@ function StaffView({
                         <tbody>
                             {filteredStaff.map(s => {
                                 const sName = s.name || s.fullName || s.username || s.id || 'Nhân sự';
-                                const sRoleId = s.roleId || (Array.isArray(s.roles) && s.roles[0]) || '';
-                                const role = rolesConfig.find(r => r.id === sRoleId || (Array.isArray(s.roles) && s.roles.includes(r.id))) || { name: sRoleId || 'Nhân sự', badgeColor: '#64748b' };
+                                const sRoleId = normalizeRoleId(s.roleId || (Array.isArray(s.roles) && s.roles[0]) || '');
+                                const normRoles = Array.isArray(s.roles) ? s.roles.map(normalizeRoleId).filter(Boolean) : [];
+                                const role = rolesConfig.find(r => normalizeRoleId(r.id) === sRoleId || normRoles.includes(normalizeRoleId(r.id))) || { name: sRoleId || 'Nhân sự', badgeColor: '#64748b' };
                                 const isLocked = s.status === 'locked';
 
                                 return (
@@ -6109,7 +7793,10 @@ function CheckoutModal({ room, booking, onClose, onFinalizeCheckout }) {
     const roomTotal = room.price * nights;
     const minibar = Number(booking?.minibar) || 0;
     const grandTotal = (booking?.totalAmount ? booking.totalAmount : roomTotal) + minibar;
-    const depositPaid = booking?.depositAmount || 0;
+    const depositPaid = booking
+        ? (booking.paidAmount !== undefined && booking.paidAmount !== null ? Number(booking.paidAmount) : (booking.depositAmount || 0))
+        : 0;
+    const pendingDeposit = booking && (booking.depositAmount || 0) > depositPaid ? (booking.depositAmount - depositPaid) : 0;
     const remaining = Math.max(0, grandTotal - depositPaid);
 
     const change = Math.max(0, (parseFloat(cashGiven) || 0) - remaining);
@@ -6201,7 +7888,14 @@ function CheckoutModal({ room, booking, onClose, onFinalizeCheckout }) {
                             </div>
                             <div className="summary-row" style={{ color: 'var(--purple)' }}>
                                 <span><i className="fa-solid fa-hand-holding-dollar"></i> Đã Đặt Cọc Trước Đó:</span>
-                                <strong>- {formatVND(depositPaid)} ({booking?.depositMethod || 'Đã cọc'})</strong>
+                                <strong>
+                                    - {formatVND(depositPaid)} ({booking?.depositMethod || 'Đã cọc'})
+                                    {pendingDeposit > 0 && (
+                                        <span style={{ display: 'block', fontSize: '0.75rem', color: '#b45309', fontWeight: 600 }}>
+                                            (Có {formatVND(pendingDeposit)} tiền cọc chưa xác nhận thu)
+                                        </span>
+                                    )}
+                                </strong>
                             </div>
                             <div className="summary-total" style={{ fontSize: '1.3rem', borderTop: '2px solid var(--gold-primary)', paddingTop: '12px', marginTop: '10px' }}>
                                 <span>SỐ TIỀN CÒN PHẢI THU:</span>
@@ -6504,7 +8198,7 @@ function NewRoomModal({ onClose, onCreateRoom }) {
 
 // 10. STAFF MODAL
 function StaffModal({ staffToEdit, rolesConfig, onClose, onSaveStaff }) {
-    const initialRoleId = staffToEdit?.roleId || (Array.isArray(staffToEdit?.roles) && staffToEdit.roles[0]) || rolesConfig[0]?.id || 'receptionist';
+    const initialRoleId = normalizeRoleId(staffToEdit?.roleId || (Array.isArray(staffToEdit?.roles) && staffToEdit.roles[0]) || rolesConfig[0]?.id || 'ROLE_RECEPTIONIST');
     const [name, setName] = useState(staffToEdit?.name || staffToEdit?.fullName || '');
     const [username, setUsername] = useState(staffToEdit?.username || '');
     const [password, setPassword] = useState('');
@@ -6604,7 +8298,7 @@ function NewRoleModal({ onClose, onCreateRole }) {
     const handleSubmit = e => {
         e.preventDefault();
         onCreateRole({
-            id: id.toLowerCase().replace(/\s+/g, '_'),
+            id: normalizeRoleId(id),
             name,
             badgeColor: color,
             description: desc || name
@@ -6627,7 +8321,7 @@ function NewRoleModal({ onClose, onCreateRole }) {
                         <div className="form-row">
                             <div className="form-group">
                                 <label>Mã Vai Trò (ID không dấu)</label>
-                                <input type="text" placeholder="VD: fnb_manager" required value={id} onChange={e => setId(e.target.value)} />
+                                <input type="text" placeholder="VD: fnb_manager (tự chuẩn hóa ROLE_FNB_MANAGER)" required value={id} onChange={e => setId(e.target.value)} />
                             </div>
                             <div className="form-group">
                                 <label>Màu Sắc Nhận Diện</label>
@@ -6671,6 +8365,9 @@ function NewRoleModal({ onClose, onCreateRole }) {
 function App() {
     const ctrl = useHotelController();
     const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
+
+    const pendingBookingsCount = ctrl.bookings.filter(b => b.status === 'Chờ check-in').length;
+    const pendingTransactionsCount = ctrl.transactions.filter(t => t.status === 'Chờ xác nhận').length;
 
     return (
         <div className="grand-hotel-react-app">
@@ -6719,6 +8416,8 @@ function App() {
                             onResetDemoData={ctrl.handleResetDemoData}
                             checkPermission={ctrl.checkPermission}
                             onLogout={ctrl.handleLogout}
+                            pendingBookingsCount={pendingBookingsCount}
+                            pendingTransactionsCount={pendingTransactionsCount}
                         />
 
                         <main className="admin-content">
@@ -6730,6 +8429,15 @@ function App() {
                                 currentUser={ctrl.currentUser}
                                 isSysAdminUser={ctrl.isSysAdminUser}
                                 onNavigateTab={ctrl.handleTabChange}
+                                lastSyncedAt={ctrl.lastSyncedAt}
+                                isSyncing={ctrl.isSyncing}
+                                onManualRefresh={ctrl.handleManualRefresh}
+                                notifications={ctrl.notifications}
+                                unreadNotificationsCount={ctrl.unreadNotificationsCount}
+                                isRealtimeConnected={ctrl.isRealtimeConnected}
+                                bellShakeTick={ctrl.bellShakeTick}
+                                onNotificationClick={ctrl.handleNotificationClick}
+                                onMarkAllNotificationsRead={ctrl.handleMarkAllNotificationsRead}
                                 onSwitchActiveStaff={id => {
                                     if (!ctrl.isSysAdminUser) return;
                                     ctrl.setActiveStaffId(id);
@@ -6785,6 +8493,7 @@ function App() {
                                         bookings={ctrl.bookings}
                                         checkPermission={ctrl.checkPermission}
                                         onOpenManualTxModal={() => ctrl.openModal('manualTx')}
+                                        onConfirmTransaction={ctrl.handleConfirmTransaction}
                                     />
                                 )}
 

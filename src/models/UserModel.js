@@ -56,10 +56,83 @@ export const INITIAL_ROLES = [];
 
 export const INITIAL_STAFF_USERS = [];
 
+const CANONICAL_ROLE_ORDER = [
+    'ROLE_SYSADMIN',
+    'ROLE_ADMIN',
+    'ROLE_MANAGER',
+    'ROLE_RECEPTIONIST',
+    'ROLE_CASHIER',
+    'ROLE_HOUSEKEEPING',
+    'ROLE_USER'
+];
+
+export function normalizeRoleId(roleId) {
+    if (!roleId) return '';
+    const cleaned = String(roleId)
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    if (!cleaned) return '';
+    return cleaned.startsWith('ROLE_') ? cleaned : `ROLE_${cleaned}`;
+}
+
+export function dedupeRoles(roles) {
+    if (!Array.isArray(roles)) return [];
+    const byCanonicalId = new Map();
+
+    roles.forEach((role, idx) => {
+        if (!role || !role.id) return;
+        const rawId = String(role.id);
+        const canonicalId = normalizeRoleId(rawId);
+        if (!canonicalId) return;
+
+        const existing = byCanonicalId.get(canonicalId);
+        if (!existing) {
+            byCanonicalId.set(canonicalId, {
+                role: { ...role, id: canonicalId, permissions: { ...(role.permissions || {}) } },
+                isPrefixed: rawId.startsWith('ROLE_'),
+                order: idx
+            });
+            return;
+        }
+
+        const mergedPermissions = { ...(role.permissions || {}), ...(existing.role.permissions || {}) };
+        if (!existing.isPrefixed && rawId.startsWith('ROLE_')) {
+            byCanonicalId.set(canonicalId, {
+                role: {
+                    ...role,
+                    id: canonicalId,
+                    permissions: { ...(existing.role.permissions || {}), ...(role.permissions || {}) }
+                },
+                isPrefixed: true,
+                order: existing.order
+            });
+        } else {
+            existing.role.permissions = mergedPermissions;
+        }
+    });
+
+    return Array.from(byCanonicalId.values())
+        .sort((a, b) => {
+            const idxA = CANONICAL_ROLE_ORDER.indexOf(a.role.id);
+            const idxB = CANONICAL_ROLE_ORDER.indexOf(b.role.id);
+            if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+            if (idxA !== -1) return -1;
+            if (idxB !== -1) return 1;
+            return a.order - b.order;
+        })
+        .map(item => item.role);
+}
+
 export function hasPermission(staffUser, rolesConfig, permKey) {
     if (!staffUser) return false;
-    const role = rolesConfig.find(r => r.id === staffUser.roleId)
-        || rolesConfig.find(r => Array.isArray(staffUser.roles) && staffUser.roles.includes(r.id));
+    const normStaffRoleId = normalizeRoleId(staffUser.roleId);
+    const normStaffRoles = Array.isArray(staffUser.roles)
+        ? staffUser.roles.map(normalizeRoleId).filter(Boolean)
+        : [];
+    const role = rolesConfig.find(r => normalizeRoleId(r.id) === normStaffRoleId)
+        || rolesConfig.find(r => normStaffRoles.includes(normalizeRoleId(r.id)));
     if (role && role.permissions && role.permissions[permKey] !== undefined) {
         return !!role.permissions[permKey];
     }
@@ -77,7 +150,11 @@ export function hasAdminAccess(user, staffUsers, rolesConfig) {
         s.status === 'active'
     );
     if (!staff) return false;
-    const role = rolesConfig.find(r => r.id === staff.roleId)
-        || rolesConfig.find(r => Array.isArray(staff.roles) && staff.roles.includes(r.id));
+    const normStaffRoleId = normalizeRoleId(staff.roleId);
+    const normStaffRoles = Array.isArray(staff.roles)
+        ? staff.roles.map(normalizeRoleId).filter(Boolean)
+        : [];
+    const role = rolesConfig.find(r => normalizeRoleId(r.id) === normStaffRoleId)
+        || rolesConfig.find(r => normStaffRoles.includes(normalizeRoleId(r.id)));
     return !!(role && role.permissions && Object.values(role.permissions).some(Boolean));
 }

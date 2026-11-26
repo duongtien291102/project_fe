@@ -7,6 +7,8 @@
  * được tính toán trực tiếp từ các giao dịch (Transactions) và đơn đặt phòng (Bookings) trong MongoDB Atlas.
  */
 
+import { isConfirmedTransaction } from './TransactionModel.js';
+
 /**
  * Trả về khung rỗng mặc định khi chưa nạp xong dữ liệu từ MongoDB
  */
@@ -21,7 +23,8 @@ export function generateDefaultHistoricalRevenue() {
  * Tổng hợp số liệu tài chính trực tiếp từ danh sách giao dịch & đơn đặt phòng từ MongoDB
  */
 export function buildDynamicHistoricalRevenue(transactions = [], bookings = [], rooms = []) {
-    if (!transactions || transactions.length === 0) {
+    const confirmedTxs = (transactions || []).filter(isConfirmedTransaction);
+    if (confirmedTxs.length === 0) {
         return generateDefaultHistoricalRevenue();
     }
 
@@ -29,7 +32,7 @@ export function buildDynamicHistoricalRevenue(transactions = [], bookings = [], 
     const monthlyMap = new Map();
 
     // Duyệt qua tất cả giao dịch thực tế lấy từ MongoDB Atlas
-    transactions.forEach(t => {
+    confirmedTxs.forEach(t => {
         let year = t.year;
         let month = t.month;
 
@@ -148,6 +151,6 @@ export function buildDynamicHistoricalRevenue(transactions = [], bookings = [], 
 
     return {
         monthly: fullMonthly,
-        sampleTransactions: transactions
+        sampleTransactions: confirmedTxs
     };
 }
