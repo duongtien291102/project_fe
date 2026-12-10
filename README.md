@@ -1,104 +1,130 @@
-# Grand Hotel & Resorts | Quản Lý Khách Sạn & CCCD (Kiến Trúc React MVC)
+# Grand Hotel & Resorts — Frontend (React 18 + Vite + Tailwind CSS v4)
 
-Dự án được xây dựng và chuyển đổi hoàn chỉnh từ mẫu `de.html` sang **React 18** theo mô hình kiến trúc chuẩn **MVC (Model - View - Controller)**. Dự án tuân thủ nghiêm ngặt nguyên tắc **không cài đặt thêm bất kỳ thư viện ngoài nào** (chỉ sử dụng React 18, React-DOM, Chart.js, SheetJS, FontAwesome, Google Fonts và VietQR API).
-
-🔗 **Repository:** [https://github.com/duongtien291102/project_fe.git](https://github.com/duongtien291102/project_fe.git)  
-📜 **Quy chuẩn dành cho AI:** [Prompt.md](Prompt.md)
+Giao diện hệ thống quản lý khách sạn & lưu trú 5 sao theo mô hình **MVC (Model - View - Controller)**, sử dụng **React 18**, **Vite**, **Tailwind CSS v4** (`@tailwindcss/vite`), **Phosphor Icons** (`@phosphor-icons/react`), **Motion**, **Chart.js** và **SheetJS (`xlsx`)**.
 
 ---
 
-## 🌟 2 Cách Vận Hành Linh Hoạt
+## Hệ Thống Thiết Kế & Công Nghệ
 
-### Cách 1: Chạy trực tiếp tức thì (Zero-install Standalone - Khuyên dùng)
-- Mở trực tiếp tệp **[`index.html`](index.html)** hoặc **[`react.html`](react.html)** bằng bất kỳ trình duyệt nào (Chrome, Edge, Firefox, Cốc Cốc...).
-- **Không cần chạy `npm install`**, không cần cài đặt Node.js hay bundler.
-- Toàn bộ Model, View, Controller được nạp và biên dịch JSX thời gian thực qua Babel Standalone.
-
-### Cách 2: Phát triển theo mô-đun chuẩn React MVC (Thư mục `src/`)
-- Dự án được tổ chức tách bạch hoàn toàn 3 lớp **Model - View - Controller**:
-  - **Model (`src/models/`):** Định nghĩa Schema, dữ liệu mẫu, tính toán nghiệp vụ thuần túy và dịch vụ LocalStorage.
-  - **Controller (`src/controllers/`):** Điều phối trạng thái, lắng nghe tương tác người dùng, kiểm soát phân quyền RBAC và giao tiếp với Model.
-  - **View (`src/views/`):** Các thành phần giao diện thuần túy (Presentational Components), nhận props và kích hoạt callback.
-  - **Root View (`src/App.jsx`):** Kết nối Controller với các Views.
+- **Ngôn ngữ thị giác:** Swiss Minimalist Architectural Daylight (nền canvas `#F8F9FA`, bề mặt `#FFFFFF`, viền hairline `#E4E4E7`, nhấn thương hiệu Emerald `#0F5132`). Xem chi tiết tại [`DESIGN.md`](DESIGN.md).
+- **Typography:** `@fontsource-variable/geist`, `@fontsource/be-vietnam-pro` (tiếng Việt), `@fontsource/jetbrains-mono` (`tabular-nums` cho giá phòng, mã đơn, số liệu tài chính).
+- **Iconography:** 100% `@phosphor-icons/react`.
+- **Kiến trúc MVC tách lớp:**
+  - `src/models/`: Schema, logic nghiệp vụ thuần túy, `ApiService` kết nối Backend Spring Boot + MongoDB Atlas, `StorageService`.
+  - `src/controllers/`: `useHotelController.js` điều phối state toàn cục, RBAC, đồng bộ thời gian thực (SSE) và action handlers.
+  - `src/views/`: Các component giao diện Landing Page, Admin Cockpit và 11 modal tương tác qua thin dispatcher `ModalsView.jsx`.
+  - `src/components/ui/`: Design System primitives (`Button`, `StatusPill`, `ModalShell`, `FormField`, `Skeleton`, `EmptyState`, `ConfirmDialog`).
 
 ---
 
-## 🏛️ Kiến Trúc Thư Mục Chuẩn MVC
+## Cấu Trúc Thư Mục `src/`
 
-```
+```text
 project_fe/
-├── index.html                   # Bản build standalone React MVC (chạy ngay)
-├── react.html                   # Bản standalone dự phòng
-├── de.html                      # Bản mẫu HTML/JS gốc để đối chiếu
-├── Prompt.md                    # Bản chỉ thị quy chuẩn MVC bắt buộc cho AI
-├── build_react_standalone.py    # Script Python tự động đóng gói src/ ra HTML standalone
-├── README.md                    # Hướng dẫn chi tiết dự án
-│
+├── index.html
+├── package.json
+├── vite.config.js               # Cấu hình Vite dev/preview server tại 127.0.0.1:2902
+├── DESIGN.md                    # Design system tokens & quy chuẩn giao diện
 └── src/
-    ├── main.jsx                 # Điểm khởi chạy React chuẩn Vite/Webpack
-    ├── index.css                # Toàn bộ CSS phong cách khách sạn 5 sao cao cấp
-    ├── App.jsx                  # Root Application View kết nối Controller với Views
+    ├── main.jsx                 # Entry point nạp font cục bộ, Tailwind CSS v4 và App
+    ├── index.css                # Tailwind v4 @theme tokens & print invoice styles
+    ├── App.jsx                  # Root View kết nối useHotelController với Landing & Admin
     │
-    ├── models/                  # === MODEL LAYER: DỮ LIỆU & NGHIỆP VỤ ===
-    │   ├── StorageService.js    # Quản lý đọc/ghi LocalStorage an toàn
-    │   ├── RoomModel.js         # Quản lý thực thể phòng, trạng thái phòng
-    │   ├── BookingModel.js      # Quản lý đơn đặt, logic tính tiền cọc, CCCD
-    │   ├── UserModel.js         # Quản lý người dùng, nhân sự, ma trận quyền RBAC
-    │   ├── TransactionModel.js  # Quản lý giao dịch sổ quỹ, ngân hàng VietQR
-    │   └── RevenueModel.js      # Bộ dữ liệu 3 năm (2024-2026), tính ADR/RevPAR
+    ├── components/ui/           # UI Primitives dùng chung
+    │   ├── Button.jsx
+    │   ├── ConfirmDialog.jsx
+    │   ├── EmptyState.jsx
+    │   ├── FormField.jsx
+    │   ├── ModalShell.jsx
+    │   ├── Skeleton.jsx
+    │   ├── StatusPill.jsx
+    │   └── index.js
     │
-    ├── controllers/             # === CONTROLLER LAYER: ĐIỀU PHỐI NGHIỆP VỤ ===
-    │   └── useHotelController.js # Custom hook quản lý state toàn cục và mọi action handlers
+    ├── models/                  # Model Layer
+    │   ├── ApiService.js
+    │   ├── BookingModel.js
+    │   ├── RevenueModel.js
+    │   ├── RoomModel.js
+    │   ├── StorageService.js
+    │   ├── TransactionModel.js
+    │   └── UserModel.js
     │
-    └── views/                   # === VIEW LAYER: GIAO DIỆN HIỂN THỊ ===
+    ├── controllers/             # Controller Layer
+    │   └── useHotelController.js
+    │
+    └── views/                   # View Layer
         ├── common/
-        │   └── ToastView.jsx    # Hộp thông báo phản hồi (Toasts)
+        │   ├── PaginationView.jsx
+        │   └── ToastView.jsx
         ├── landing/
-        │   ├── NavbarView.jsx   # Thanh điều hướng chính
-        │   ├── HeroView.jsx     # Banner tìm kiếm phòng nhanh
-        │   ├── LandingRoomsView.jsx # Danh sách và bộ lọc phòng khách sạn
-        │   └── FooterView.jsx   # Chân trang và điều khoản bảo mật
+        │   ├── NavbarView.jsx
+        │   ├── HeroView.jsx
+        │   ├── LandingRoomsView.jsx
+        │   ├── AmenitiesBentoView.jsx
+        │   └── FooterView.jsx
         ├── admin/
-        │   ├── AdminSidebarView.jsx   # Menu điều hướng quản trị
-        │   ├── AdminTopbarView.jsx    # Thanh tiêu đề và đổi nhanh vai trò nhân sự
-        │   ├── DashboardView.jsx      # Thống kê KPI, biểu đồ Chart.js, xuất Excel
-        │   ├── RoomsView.jsx          # Quản lý buồng phòng, Check-in, Check-out
-        │   ├── BookingsView.jsx       # Quản lý đơn đặt, soi ảnh CCCD 2 mặt
-        │   ├── LedgerView.jsx         # Sổ quỹ thu chi, dòng tiền VietQR/Tiền mặt
-        │   ├── StaffView.jsx          # Danh sách nhân viên và trạng thái tài khoản
-        │   └── PermissionsView.jsx    # Ma trận phân quyền chi tiết (RBAC)
+        │   ├── AdminSidebarView.jsx
+        │   ├── AdminTopbarView.jsx
+        │   ├── DashboardView.jsx
+        │   ├── RoomsView.jsx
+        │   ├── BookingsView.jsx
+        │   ├── LedgerView.jsx
+        │   ├── StaffView.jsx
+        │   └── PermissionsView.jsx
         └── modals/
-            └── ModalsView.jsx         # Toàn bộ 11 hộp thoại tương tác của hệ thống
+            ├── ModalsView.jsx          # Thin dispatcher cho 11 modal
+            ├── AuthModal.jsx
+            ├── CustomerProfileModal.jsx
+            ├── BookingModal.jsx
+            ├── QrPaymentModal.jsx
+            ├── MyBookingsModal.jsx
+            ├── AdminCccdViewModal.jsx
+            ├── NewRoomModal.jsx
+            ├── CheckoutModal.jsx
+            ├── ManualTxModal.jsx
+            ├── StaffModal.jsx
+            ├── NewRoleModal.jsx
+            └── imageUploadUtils.js
 ```
 
 ---
 
-## 💎 Các Tính Năng 5 Sao Nổi Bật
+## Hướng Dẫn Cài Đặt & Chạy Dự Án
 
-1. **Mô Hình MVC Chuẩn Mực:**
-   - Dữ liệu và logic nghiệp vụ độc lập hoàn toàn khỏi giao diện, dễ bảo trì, dễ mở rộng và kiểm thử.
-2. **Khai Báo & Định Danh CCCD Khách Lưu Trú:**
-   - Tải và xem ảnh CCCD 2 mặt (mặt trước & mặt sau) bằng FileReader Base64.
-   - Hộp thoại dành riêng cho bộ phận Lễ tân kiểm tra thông tin căn cước đối chiếu với quy định cư trú.
-3. **Thanh Toán & Đặt Cọc VietQR Tự Động:**
-   - Tự động sinh mã VietQR động theo chuẩn Napas 24/7 (Ngân hàng MB Bank) cho tiền cọc (50%, 100%) hoặc tiền quyết toán khi trả phòng.
-4. **Báo Cáo Doanh Thu 3 Năm & Xuất Excel:**
-   - Quản lý biểu đồ Chart.js (Line Chart doanh thu 12 tháng & Donut Chart cơ cấu phòng).
-   - Xuất file Excel `.xlsx` hai bảng biểu (Doanh thu tổng hợp & Danh sách giao dịch) qua thư viện SheetJS.
-5. **Ma Trận Phân Quyền Vai Trò (RBAC):**
-   - Bật/tắt linh hoạt các quyền của từng vai trò chức danh trong khách sạn, kiểm soát quyền truy cập trang quản trị tức thì.
+### 1. Yêu cầu môi trường
+- **Node.js** `>= 18` và `npm`.
+- (Tùy chọn) Backend Spring Boot + MongoDB Atlas (`../be_project`) chạy tại `http://127.0.0.1:2402` để đồng bộ dữ liệu đăng nhập, đặt phòng, VietQR và RBAC.
+
+### 2. Cài đặt dependencies
+```bash
+cd project_fe
+npm install
+```
+
+### 3. Chạy máy chủ phát triển (cổng `2902`)
+```bash
+npm run dev
+```
+Ứng dụng khởi chạy tại: **`http://127.0.0.1:2902`**
+
+### 4. Build sản phẩm & xem trước bản build
+```bash
+npm run build
+npm run preview
+```
+- `npm run build` xuất bundle tối ưu vào thư mục `project_fe/dist/`.
+- `npm run preview` phục vụ bản build tại `http://127.0.0.1:2902`.
 
 ---
 
-## 🤖 Bản Quy Chuẩn Dành Cho AI (`Prompt.md`)
+## Tính Năng Chính
 
-Mọi công cụ AI khi tham gia đọc hoặc sửa mã nguồn trong repository này **bắt buộc phải tuân theo** các điều khoản đã được quy định trong tệp [`Prompt.md`](Prompt.md):
-- Không cài đặt thêm bất kỳ thư viện npm bên ngoài nào.
-- Giữ nguyên ranh giới trách nhiệm giữa Model, View và Controller.
-- Sau khi chỉnh sửa mã nguồn trong `src/`, luôn chạy `python build_react_standalone.py` để đồng bộ bản `index.html` và `react.html`.
-
----
-
-## 👤 Tác Giả & Bản Quyền
-- **GitHub:** [@duongtien291102](https://github.com/duongtien291102)
-- **Email:** duongtien291102@gmail.com
+1. **Trang khách hàng (Landing Page):** Tìm kiếm phòng trống theo ngày/khách, lọc hạng phòng, xem chi tiết tiện ích Bento Grid, đăng ký/đăng nhập kèm khai báo CCCD 2 mặt.
+2. **Đặt phòng & Thanh toán VietQR:** Tính tiền cọc linh hoạt, sinh mã VietQR NAPAS 24/7, quản lý lịch sử đặt phòng cá nhân (`MyBookingsModal`).
+3. **Admin Operations Cockpit (6 phân hệ RBAC):**
+   - **Tổng quan 3 năm (`DashboardView`):** KPI tài chính (ADR, RevPAR, Occupancy), 2 biểu đồ Chart.js, bảng đối soát 12 tháng và xuất báo cáo Excel `.xlsx`.
+   - **Quản lý phòng (`RoomsView`):** Theo dõi trạng thái phòng (`Trống`, `Đã đặt`, `Đang thuê`, `Đang dọn`), thêm phòng mới, check-in nhanh, trả phòng.
+   - **Đặt phòng & CCCD (`BookingsView`):** Phân trang 10 đơn/trang & lazy load, đối chiếu ảnh CCCD 2 mặt (`AdminCccdViewModal`), quyết toán trả phòng & in hóa đơn (`CheckoutModal`).
+   - **Sổ cái & VietQR (`LedgerView`):** Thống kê thu chi VietQR/Tiền mặt/Thẻ POS, duyệt giao dịch chờ xác nhận và ghi phiếu thu trực tiếp (`ManualTxModal`).
+   - **Quản lý nhân sự (`StaffView`):** Tìm kiếm, lọc vai trò, thêm/sửa tài khoản (`StaffModal`), khóa/mở khóa và xóa nhân sự theo quyền `manage_staff`.
+   - **Phân quyền RBAC (`PermissionsView`):** Ma trận 6 nhóm / 13 quyền trên desktop (sticky cột đầu tiên) và giao diện chọn vai trò tối ưu mobile, tạo vai trò mới (`NewRoleModal`).

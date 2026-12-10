@@ -14,6 +14,43 @@ import { formatVND } from '../models/TransactionModel.js';
 import { generateDefaultHistoricalRevenue, buildDynamicHistoricalRevenue } from '../models/RevenueModel.js';
 import { ApiService } from '../models/ApiService.js';
 
+function formatLocalDate(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+function parseIsoParts(isoStr) {
+    if (!isoStr || typeof isoStr !== 'string') return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr.trim());
+    if (!match) return null;
+    return {
+        year: Number(match[1]),
+        month: Number(match[2]),
+        day: Number(match[3])
+    };
+}
+
+function addDaysToIso(isoStr, days) {
+    const parsed = parseIsoParts(isoStr);
+    if (!parsed) return '';
+    const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + days));
+    const y = dt.getUTCFullYear();
+    const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(dt.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function daysBetweenIso(isoA, isoB) {
+    const a = parseIsoParts(isoA);
+    const b = parseIsoParts(isoB);
+    if (!a || !b) return 0;
+    const utcA = Date.UTC(a.year, a.month - 1, a.day);
+    const utcB = Date.UTC(b.year, b.month - 1, b.day);
+    return Math.round((utcB - utcA) / 86400000);
+}
+
 function checkIsSysAdmin(user) {
     return Boolean(
         user && (
@@ -70,6 +107,7 @@ export const ADMIN_TAB_TITLES = {
     'dashboard': 'Dashboard',
     'rooms-management': 'Quản Lý Danh Sách & Trạng Thái Phòng',
     'bookings-management': 'Quản Lý Đơn Đặt Phòng & Định Danh CCCD Khách Lưu Trú',
+    'saga-monitor': 'Giám Sát Saga & Giao Dịch Phân Tán',
     'financial-ledger': 'Sổ Quỹ Thu Chi & Giao Dịch Tiền Tệ (VietQR, Tiền Mặt, Thẻ)',
     'users-management': 'Quản Trị Viên & Danh Sách Nhân Sự Nội Bộ',
     'permissions-config': 'Cấu Hình Ma Trận Phân Quyền Vai Trò'
@@ -80,7 +118,11 @@ export function useHotelController() {
     // Global Models State (100% Real Data from Backend & MongoDB Atlas)
     // -------------------------------------------------------------
     const [rooms, setRooms] = useState([]);
+    const [availabilityRooms, setAvailabilityRooms] = useState([]);
+    const [isLoadingAvailability, setIsLoadingAvailability] = useState(false);
     const [bookings, setBookings] = useState([]);
+    const [sagas, setSagas] = useState([]);
+    const [isLoadingSagas, setIsLoadingSagas] = useState(false);
     const [staffUsers, setStaffUsers] = useState([]);
     const [rolesConfig, setRolesConfig] = useState([]);
     const [activeStaffId, setActiveStaffId] = useState(() => StorageService.get(STORAGE_KEYS.ACTIVE_STAFF_ID, ''));
@@ -126,10 +168,16 @@ export function useHotelController() {
     const [readNotificationIds, setReadNotificationIds] = useState(() => StorageService.get(STORAGE_KEYS.READ_NOTIFICATIONS, []));
     const readNotificationIdsRef = useRef(readNotificationIds);
     const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
+    const isRealtimeConnectedRef = useRef(false);
     const [bellShakeTick, setBellShakeTick] = useState(0);
+    const roomsRef = useRef(rooms);
+    const availabilityReqIdRef = useRef(0);
+    const hasAvailabilityFromApiRef = useRef(false);
 
     useEffect(() => { currentUserRef.current = currentUser; }, [currentUser]);
     useEffect(() => { authTokenRef.current = authToken; }, [authToken]);
+    useEffect(() => { roomsRef.current = rooms; }, [rooms]);
+    useEffect(() => { isRealtimeConnectedRef.current = isRealtimeConnected; }, [isRealtimeConnected]);
     useEffect(() => {
         readNotificationIdsRef.current = readNotificationIds;
         StorageService.set(STORAGE_KEYS.READ_NOTIFICATIONS, readNotificationIds.slice(-200));
@@ -193,6 +241,7 @@ export function useHotelController() {
                         StorageService.set(STORAGE_KEYS.AUTH_TOKEN, null);
                         setCurrentUser(null);
                         setBookings([]);
+                        setSagas([]);
                         setTransactions([]);
                         setStaffUsers([]);
                         setRolesConfig([]);
@@ -382,6 +431,7 @@ export function useHotelController() {
     const [toasts, setToasts] = useState([]);
 
     // Tự động đồng bộ đơn đặt phòng & giao dịch mới theo thời gian thực khi ở trang quản trị
+    // Polling 8s chỉ chạy như cơ chế dự phòng khi SSE chưa kết nối.
     useEffect(() => {
         if (viewMode !== 'admin' || !currentUser?.hasAdminAccess || !authToken) return;
 
@@ -390,17 +440,18 @@ export function useHotelController() {
         }
 
         const intervalId = setInterval(() => {
-            if (typeof document !== 'undefined' && document.hidden) return;
+            if ((typeof document !== 'undefined' && document.hidden) || isRealtimeConnectedRef.current) return;
             syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: true });
         }, 8000);
 
         const handleFocusOrVisible = () => {
             if (typeof document !== 'undefined' && document.hidden) return;
-            syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: true });
+            syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: false });
         };
 
         if (typeof window !== 'undefined') {
             window.addEventListener('focus', handleFocusOrVisible);
+            window.addEventListener('online', handleFocusOrVisible);
         }
         if (typeof document !== 'undefined') {
             document.addEventListener('visibilitychange', handleFocusOrVisible);
@@ -410,6 +461,7 @@ export function useHotelController() {
             clearInterval(intervalId);
             if (typeof window !== 'undefined') {
                 window.removeEventListener('focus', handleFocusOrVisible);
+                window.removeEventListener('online', handleFocusOrVisible);
             }
             if (typeof document !== 'undefined') {
                 document.removeEventListener('visibilitychange', handleFocusOrVisible);
@@ -417,9 +469,10 @@ export function useHotelController() {
         };
     }, [viewMode, currentUser?.hasAdminAccess, authToken]);
 
-    // Kết nối SSE realtime nhận thông báo tức thì từ Backend khi có đơn/giao dịch mới
+    // Kết nối SSE realtime nhận thông báo tức thì từ Backend khi có đơn/giao dịch/nhân sự/phân quyền mới
     useEffect(() => {
         if (viewMode !== 'admin' || !currentUser?.hasAdminAccess || !authToken) {
+            isRealtimeConnectedRef.current = false;
             setIsRealtimeConnected(false);
             return;
         }
@@ -434,7 +487,17 @@ export function useHotelController() {
             ApiService.subscribeNotifications(authTokenRef.current || authToken, {
                 signal: activeAbort.signal,
                 onOpen: () => {
-                    if (!cancelled) setIsRealtimeConnected(true);
+                    if (cancelled) return;
+                    isRealtimeConnectedRef.current = true;
+                    setIsRealtimeConnected(true);
+                    syncAtlasData(currentUserRef.current, authTokenRef.current, {
+                        notifyNewBookings: false,
+                        lightSync: false
+                    });
+                    fetchAvailability(searchParamsRef.current);
+                    if (adminTabRef.current === 'saga-monitor') {
+                        fetchSagas();
+                    }
                 },
                 onEvent: evt => {
                     if (cancelled) return;
@@ -490,6 +553,40 @@ export function useHotelController() {
                             icon: 'fa-bell',
                             timestamp: ts
                         });
+                    } else if (type === 'BOOKING_HELD' && d.id) {
+                        knownBookingIdsRef.current.add(d.id);
+                        pushNotification({
+                            id: `bk-held-${d.id}`,
+                            type,
+                            title: 'Đang giữ chỗ VietQR',
+                            message: `Khách ${d.customerName || 'Khách'} giữ Phòng ${d.roomId} (${d.id}) chờ thanh toán VietQR`,
+                            category: 'booking',
+                            targetTab: 'bookings-management',
+                            icon: 'fa-hourglass-half',
+                            timestamp: ts
+                        });
+                    } else if (type === 'BOOKING_EXPIRED') {
+                        pushNotification({
+                            id: `bk-exp-${d.id || evt.eventId || Date.now()}`,
+                            type,
+                            title: 'Hết hạn giữ chỗ VietQR',
+                            message: `Đơn ${d.id || ''} (Phòng ${d.roomId || ''}) đã hết hạn giữ chỗ và tự động nhả phòng.`,
+                            category: 'booking',
+                            targetTab: 'bookings-management',
+                            icon: 'fa-clock',
+                            timestamp: ts
+                        });
+                    } else if (type === 'SAGA_COMPENSATED') {
+                        pushNotification({
+                            id: `saga-comp-${d.id || d.bookingId || evt.eventId || Date.now()}`,
+                            type,
+                            title: 'Saga Compensation đã kích hoạt',
+                            message: `Saga ${d.id || ''} (Phòng ${d.roomId || ''}) đã bù trừ: ${d.failureReason || 'Nhả phòng tự động'}`,
+                            category: 'booking',
+                            targetTab: 'saga-monitor',
+                            icon: 'fa-rotate-left',
+                            timestamp: ts
+                        });
                     } else if (type === 'TRANSACTION_CONFIRMED' && d.id) {
                         pushNotification({
                             id: `tx-conf-${d.id}`,
@@ -501,16 +598,74 @@ export function useHotelController() {
                             icon: 'fa-circle-check',
                             timestamp: ts
                         });
+                    } else if (type === 'ROLES_UPDATED') {
+                        pushNotification({
+                            id: `role-upd-${d.id || evt.eventId || Date.now()}`,
+                            type,
+                            title: 'Cập nhật ma trận phân quyền',
+                            message: `Vai trò ${d.name || d.id || ''} vừa được cập nhật quyền hạn.`,
+                            category: 'system',
+                            targetTab: 'permissions-config',
+                            icon: 'fa-shield-halved',
+                            timestamp: ts
+                        });
+                    } else if (type === 'STAFF_UPDATED' || type === 'STAFF_DELETED') {
+                        pushNotification({
+                            id: `staff-evt-${d.id || evt.eventId || Date.now()}`,
+                            type,
+                            title: type === 'STAFF_DELETED' ? 'Đã xóa nhân sự' : 'Cập nhật danh sách nhân sự',
+                            message: type === 'STAFF_DELETED'
+                                ? `Tài khoản nhân sự ${d.id || ''} đã được xóa.`
+                                : `Thông tin nhân sự ${d.name || d.id || ''} vừa được cập nhật.`,
+                            category: 'system',
+                            targetTab: 'users-management',
+                            icon: 'fa-users',
+                            timestamp: ts
+                        });
+                    } else if (type === 'ROOM_DELETED' || type === 'BOOKING_DELETED') {
+                        pushNotification({
+                            id: `del-evt-${d.id || evt.eventId || Date.now()}`,
+                            type,
+                            title: type === 'ROOM_DELETED' ? 'Đã xóa phòng' : 'Đã xóa đơn đặt phòng',
+                            message: type === 'ROOM_DELETED'
+                                ? `Phòng ${d.id || ''} đã được xóa khỏi hệ thống.`
+                                : `Đơn đặt phòng ${d.id || ''} đã được xóa.`,
+                            category: type === 'ROOM_DELETED' ? 'room' : 'booking',
+                            targetTab: type === 'ROOM_DELETED' ? 'rooms-management' : 'bookings-management',
+                            icon: 'fa-trash',
+                            timestamp: ts
+                        });
                     }
+
+                    if (
+                        type === 'BOOKING_CREATED' ||
+                        type === 'BOOKING_UPDATED' ||
+                        type === 'BOOKING_HELD' ||
+                        type === 'BOOKING_EXPIRED' ||
+                        type === 'BOOKING_DELETED' ||
+                        type === 'ROOM_DELETED' ||
+                        type === 'SAGA_COMPENSATED'
+                    ) {
+                        fetchAvailability(searchParamsRef.current);
+                        if (type === 'SAGA_COMPENSATED' || adminTabRef.current === 'saga-monitor') {
+                            fetchSagas();
+                        }
+                    }
+
+                    const needsFullStaffOrRoleSync =
+                        type === 'ROLES_UPDATED' ||
+                        type === 'STAFF_UPDATED' ||
+                        type === 'STAFF_DELETED';
 
                     syncAtlasData(currentUserRef.current, authTokenRef.current, {
                         notifyNewBookings: false,
-                        lightSync: true,
+                        lightSync: !needsFullStaffOrRoleSync,
                         forceFollowUp: true
                     });
                 },
                 onError: () => {
                     if (cancelled) return;
+                    isRealtimeConnectedRef.current = false;
                     setIsRealtimeConnected(false);
                     clearTimeout(reconnectTimer);
                     reconnectTimer = setTimeout(connectSse, 3500);
@@ -524,6 +679,7 @@ export function useHotelController() {
             cancelled = true;
             clearTimeout(reconnectTimer);
             if (activeAbort) activeAbort.abort();
+            isRealtimeConnectedRef.current = false;
             setIsRealtimeConnected(false);
         };
     }, [viewMode, currentUser?.hasAdminAccess, authToken]);
@@ -538,14 +694,24 @@ export function useHotelController() {
     // -------------------------------------------------------------
     // Search Filter State (Landing Hero)
     // -------------------------------------------------------------
-    const todayStr = new Date().toISOString().split('T')[0];
-    const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    const todayStr = formatLocalDate(new Date());
+    const tomorrowStr = addDaysToIso(todayStr, 1);
     const [searchParams, setSearchParams] = useState({
         checkIn: todayStr,
         checkOut: tomorrowStr,
         roomType: 'ALL',
         guests: '2'
     });
+
+    const searchParamsRef = useRef(searchParams);
+    const adminTabRef = useRef(adminTab);
+    const activeModalRef = useRef(activeModal);
+    const pendingBookingPaymentRef = useRef(pendingBookingPayment);
+
+    useEffect(() => { searchParamsRef.current = searchParams; }, [searchParams]);
+    useEffect(() => { adminTabRef.current = adminTab; }, [adminTab]);
+    useEffect(() => { activeModalRef.current = activeModal; }, [activeModal]);
+    useEffect(() => { pendingBookingPaymentRef.current = pendingBookingPayment; }, [pendingBookingPayment]);
 
     // -------------------------------------------------------------
     // Sync auth session & active role with LocalStorage via StorageService
@@ -606,10 +772,82 @@ export function useHotelController() {
     };
 
     // -------------------------------------------------------------
+    // Business Logic: Availability & Saga Queries
+    // -------------------------------------------------------------
+    const fetchAvailability = async (params = searchParamsRef.current) => {
+        const effective = params || searchParamsRef.current || {};
+        const { checkIn, checkOut, guests } = effective;
+        if (!checkIn || !checkOut || checkIn >= checkOut) {
+            if (!hasAvailabilityFromApiRef.current) {
+                setAvailabilityRooms(roomsRef.current);
+            }
+            return null;
+        }
+
+        const reqId = ++availabilityReqIdRef.current;
+        setIsLoadingAvailability(true);
+        try {
+            const data = await ApiService.getRoomsAvailability({
+                checkIn,
+                checkOut,
+                type: 'ALL',
+                guests
+            });
+            if (reqId !== availabilityReqIdRef.current) return null;
+            if (Array.isArray(data)) {
+                hasAvailabilityFromApiRef.current = true;
+                setAvailabilityRooms(data);
+                return data;
+            }
+            hasAvailabilityFromApiRef.current = false;
+            setAvailabilityRooms(roomsRef.current);
+            return null;
+        } finally {
+            if (reqId === availabilityReqIdRef.current) {
+                setIsLoadingAvailability(false);
+            }
+        }
+    };
+
+    const fetchSagas = async () => {
+        setIsLoadingSagas(true);
+        try {
+            const data = await ApiService.getSagas();
+            if (Array.isArray(data)) {
+                setSagas(data);
+                return data;
+            }
+            return null;
+        } finally {
+            setIsLoadingSagas(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchAvailability({
+            checkIn: searchParams.checkIn,
+            checkOut: searchParams.checkOut,
+            guests: searchParams.guests
+        });
+    }, [searchParams.checkIn, searchParams.checkOut, searchParams.guests]);
+
+    useEffect(() => {
+        if (!hasAvailabilityFromApiRef.current) {
+            setAvailabilityRooms(rooms);
+        }
+    }, [rooms]);
+
+    useEffect(() => {
+        if (viewMode === 'admin' && adminTab === 'saga-monitor' && authToken) {
+            fetchSagas();
+        }
+    }, [viewMode, adminTab, authToken]);
+
+    // -------------------------------------------------------------
     // Business Logic: Search
     // -------------------------------------------------------------
-    const handleSearch = () => {
-        if (searchParams.checkIn && searchParams.checkOut && searchParams.checkIn >= searchParams.checkOut) {
+    const handleSearch = async () => {
+        if (!searchParams.checkIn || !searchParams.checkOut || searchParams.checkIn >= searchParams.checkOut) {
             addToast('Ngày không hợp lệ', 'Ngày trả phòng phải sau ngày nhận phòng.', 'danger');
             return;
         }
@@ -620,9 +858,31 @@ export function useHotelController() {
             setCurrentFilter('ALL');
         }
 
+        await fetchAvailability(searchParams);
+
         const roomSection = document.getElementById('rooms');
         if (roomSection) roomSection.scrollIntoView({ behavior: 'smooth' });
         addToast('Tìm kiếm thành công', 'Đã cập nhật danh sách các phòng khả dụng.', 'info');
+    };
+
+    const handleApplySuggestedDates = async (nextCheckIn, nights = 1) => {
+        if (!nextCheckIn) return;
+        const safeNights = Math.max(1, Number(nights) || 1);
+        const nextCheckOut = addDaysToIso(nextCheckIn, safeNights);
+        if (!nextCheckOut) return;
+
+        const nextParams = {
+            ...searchParamsRef.current,
+            checkIn: nextCheckIn,
+            checkOut: nextCheckOut
+        };
+        setSearchParams(nextParams);
+        await fetchAvailability(nextParams);
+        addToast(
+            'Đã cập nhật ngày lưu trú',
+            `Đã chuyển sang ${nextCheckIn} – ${nextCheckOut} (${safeNights} đêm).`,
+            'info'
+        );
     };
 
     // -------------------------------------------------------------
@@ -729,6 +989,7 @@ export function useHotelController() {
         setCurrentUser(null);
         setActiveStaffId('');
         setBookings([]);
+        setSagas([]);
         setTransactions([]);
         setStaffUsers([]);
         setRolesConfig([]);
@@ -746,21 +1007,22 @@ export function useHotelController() {
     };
 
     // -------------------------------------------------------------
-    // Business Logic: Booking & Payments
+    // Business Logic: Booking & Payments (Saga Pattern)
     // -------------------------------------------------------------
-    const handleBookRoomClick = room => {
+    const handleBookRoomClick = (room, options = {}) => {
         if (!currentUser) {
             addToast('Yêu cầu đăng nhập', 'Vui lòng đăng nhập hoặc đăng ký kèm CCCD để đặt phòng.', 'info');
             openModal('auth');
             return;
         }
 
-        if (room.status !== 'Trống') {
-            addToast('Thông báo', 'Phòng này hiện không còn khả dụng.', 'danger');
-            return;
-        }
-
-        openModal('booking', { room });
+        openModal('booking', {
+            room,
+            isWalkIn: Boolean(options.isWalkIn),
+            initialCheckIn: options.checkIn || searchParams.checkIn,
+            initialCheckOut: options.checkOut || searchParams.checkOut,
+            guests: options.guests || searchParams.guests
+        });
     };
 
     const handleSubmitBooking = async bookingPayload => {
@@ -768,12 +1030,18 @@ export function useHotelController() {
             room, customerName, phone, cccd, dob,
             cccdDate, cccdPlace, cccdFront, cccdBack,
             checkIn, checkOut, nights, addons,
-            grandTotal, depositNeeded, paymentMethod, isWalkIn
+            grandTotal, depositNeeded, paymentMethod, isWalkIn,
+            idempotencyKey: providedIdempotencyKey
         } = bookingPayload;
+
         const bookingId = generateUniqueId('BK');
+        const idempotencyKey = providedIdempotencyKey || generateUniqueId('IDEMP');
         const bookingStatus = isWalkIn ? 'Đã check-in' : 'Chờ check-in';
-        const isPendingOnlineVietQR = paymentMethod === 'VietQR' && !isWalkIn && !currentUser?.hasAdminAccess;
-        const paidAmount = ((paymentMethod === 'Tiền mặt' && !isWalkIn) || isPendingOnlineVietQR) ? 0 : depositNeeded;
+        const isDeferredDeposit = !isWalkIn && (
+            paymentMethod === 'Tiền mặt' ||
+            (paymentMethod === 'VietQR' && depositNeeded > 0)
+        );
+        const paidAmount = isDeferredDeposit ? 0 : depositNeeded;
 
         const newBooking = {
             id: bookingId,
@@ -800,105 +1068,231 @@ export function useHotelController() {
             paidAmount,
             remainingAmount: grandTotal - paidAmount,
             status: bookingStatus,
-            createdAt: new Date().toISOString().split('T')[0]
+            createdAt: formatLocalDate(new Date())
         };
 
-        if (paymentMethod === 'VietQR' && depositNeeded > 0 && !isWalkIn) {
-            setPendingBookingPayment(newBooking);
-            closeModal();
-            openModal('qrPayment', {
-                amount: depositNeeded,
-                bookingId,
-                customerName
-            });
-        } else {
-            await finalizeBooking(newBooking);
-            if (isWalkIn && depositNeeded > 0) {
-                const newTx = {
-                    id: generateUniqueId('TX'),
-                    bookingId,
-                    customerName,
-                    type: `Thu cọc trực tiếp phòng ${room.id}`,
-                    method: paymentMethod,
-                    amount: depositNeeded,
-                    date: new Date().toLocaleString('vi-VN'),
-                    staff: staffUsers.find(s => s.id === activeStaffId)?.name || currentUser?.name || 'Nhân viên lễ tân',
-                    year: new Date().getFullYear(),
-                    month: new Date().getMonth() + 1,
-                    status: 'Đã hoàn tất'
+        const res = await ApiService.createBooking(newBooking, { idempotencyKey });
+        if (!res.ok) {
+            if (res.status === 409) {
+                addToast(
+                    'Trùng lịch đặt phòng',
+                    res.message || 'Phòng đã được đặt hoặc giữ chỗ trong khoảng ngày này.',
+                    'danger'
+                );
+                fetchAvailability();
+                return {
+                    ok: false,
+                    status: 409,
+                    message: res.message,
+                    conflict: res.conflict
                 };
-                setTransactions(prev => [newTx, ...prev]);
-                try {
-                    await ApiService.createTransaction(newTx);
-                } catch (err) {
-                    console.warn('[useHotelController] Lỗi ghi tx walk-in lên Atlas:', err);
-                }
             }
-            closeModal();
+            addToast('Đặt phòng thất bại', res.message || 'Không thể tạo đơn đặt phòng.', 'danger');
+            return {
+                ok: false,
+                status: res.status,
+                message: res.message
+            };
         }
+
+        const created = res.data || newBooking;
+        if (created.id) {
+            knownBookingIdsRef.current.add(created.id);
+        }
+        setBookings(prev => [created, ...prev.filter(b => b.id !== created.id)]);
+
+        if (created.status === 'Đang giữ chỗ') {
+            const paymentInfo = {
+                booking: created,
+                amount: created.depositAmount ?? depositNeeded,
+                bookingId: created.id,
+                customerName: created.customerName || customerName,
+                holdExpiresAt: created.holdExpiresAt || null,
+                sagaId: created.sagaId || null
+            };
+            setPendingBookingPayment(paymentInfo);
+            closeModal();
+            openModal('qrPayment', paymentInfo);
+            fetchAvailability();
+            return { ok: true, booking: created };
+        }
+
+        if (isWalkIn && depositNeeded > 0) {
+            const newTx = {
+                id: generateUniqueId('TX'),
+                bookingId: created.id || bookingId,
+                customerName,
+                type: `Thu cọc trực tiếp phòng ${room.id}`,
+                method: paymentMethod,
+                amount: depositNeeded,
+                date: new Date().toLocaleString('vi-VN'),
+                staff: staffUsers.find(s => s.id === activeStaffId)?.name || currentUser?.name || 'Nhân viên lễ tân',
+                year: new Date().getFullYear(),
+                month: new Date().getMonth() + 1,
+                status: 'Đã hoàn tất'
+            };
+            setTransactions(prev => [newTx, ...prev]);
+            try {
+                await ApiService.createTransaction(newTx);
+            } catch (err) {
+                console.warn('[useHotelController] Lỗi ghi tx walk-in lên Atlas:', err);
+            }
+        }
+
+        closeModal();
+        addToast(
+            created.status === 'Đã check-in' ? 'Check-in hoàn tất!' : 'Đặt phòng thành công!',
+            `Mã đơn: ${created.id}. Định danh CCCD đã hoàn tất.`,
+            'success'
+        );
+        syncAtlasData(currentUserRef.current, authTokenRef.current, {
+            notifyNewBookings: false,
+            lightSync: true
+        });
+        fetchAvailability();
+        return { ok: true, booking: created };
     };
 
     const handleConfirmQrPaid = async () => {
-        if (!pendingBookingPayment) return;
+        const currentPending = pendingBookingPaymentRef.current || pendingBookingPayment;
+        if (!currentPending) {
+            return { ok: false, message: 'Không tìm thấy đơn giữ chỗ cần xác nhận.' };
+        }
 
-        const savedBooking = await finalizeBooking(pendingBookingPayment);
-        const targetBookingId = savedBooking?.id || pendingBookingPayment.id;
-        const newTx = {
-            id: generateUniqueId('TX'),
-            bookingId: targetBookingId,
-            customerName: pendingBookingPayment.customerName,
-            type: `Đặt cọc phòng (${formatVND(pendingBookingPayment.depositAmount)})`,
+        const bookingObj = currentPending.booking || currentPending;
+        const targetBookingId = currentPending.bookingId || bookingObj.id;
+        const depositAmt = currentPending.amount ?? bookingObj.depositAmount ?? 0;
+        const customerName = currentPending.customerName || bookingObj.customerName || currentUserRef.current?.name || '';
+        const now = new Date();
+        const txPayload = {
+            customerName,
+            type: `Đặt cọc phòng (${formatVND(depositAmt)})`,
             method: 'VietQR',
-            amount: pendingBookingPayment.depositAmount,
-            date: new Date().toLocaleString('vi-VN'),
-            staff: 'Cổng Online VietQR',
-            year: new Date().getFullYear(),
-            month: new Date().getMonth() + 1,
-            status: 'Chờ xác nhận'
+            amount: depositAmt,
+            date: now.toLocaleString('vi-VN'),
+            year: now.getFullYear(),
+            month: now.getMonth() + 1
         };
 
-        setTransactions(prev => [newTx, ...prev]);
+        const res = await ApiService.confirmBookingPayment(targetBookingId, txPayload);
+        if (!res.ok) {
+            addToast(
+                'Xác nhận thanh toán thất bại',
+                res.message || 'Thời gian giữ chỗ có thể đã hết hạn hoặc đơn đã bị hủy.',
+                'danger'
+            );
+            setPendingBookingPayment(null);
+            closeModal();
+            await syncAtlasData(currentUserRef.current, authTokenRef.current, {
+                notifyNewBookings: false,
+                lightSync: true
+            });
+            await fetchAvailability();
+            return { ok: false, status: res.status, message: res.message };
+        }
+
+        const updatedBooking = res.data?.booking;
+        const createdTx = res.data?.transaction;
+
+        if (updatedBooking && updatedBooking.id) {
+            knownBookingIdsRef.current.add(updatedBooking.id);
+            setBookings(prev => {
+                const exists = prev.some(b => b.id === updatedBooking.id);
+                return exists
+                    ? prev.map(b => (b.id === updatedBooking.id ? updatedBooking : b))
+                    : [updatedBooking, ...prev];
+            });
+        }
+        if (createdTx && createdTx.id) {
+            knownTxIdsRef.current.add(createdTx.id);
+            setTransactions(prev => [createdTx, ...prev.filter(t => t.id !== createdTx.id)]);
+        }
+
         setPendingBookingPayment(null);
         closeModal();
         addToast(
             'Đặt phòng thành công!',
-            `Đã ghi nhận thông báo chuyển khoản ${formatVND(pendingBookingPayment.depositAmount)} qua VietQR (đang chờ lễ tân xác nhận).`,
+            `Đã ghi nhận thông báo chuyển khoản ${formatVND(depositAmt)} qua VietQR (đang chờ lễ tân xác nhận).`,
             'info'
         );
-
-        try {
-            await ApiService.createTransaction(newTx);
-        } catch (err) {
-            console.warn('[useHotelController] Lỗi ghi tx lên Atlas:', err);
-        }
+        syncAtlasData(currentUserRef.current, authTokenRef.current, {
+            notifyNewBookings: false,
+            lightSync: true
+        });
+        fetchAvailability();
+        return { ok: true, data: res.data };
     };
 
-    const finalizeBooking = async booking => {
-        const nextRoomStatus = booking.status === 'Đã check-in' ? 'Đang thuê' : 'Đã đặt';
-        if (booking.id) knownBookingIdsRef.current.add(booking.id);
-        setBookings(prev => [booking, ...prev]);
-        setRooms(prev =>
-            prev.map(r => (r.id === booking.roomId ? { ...r, status: nextRoomStatus, currentGuest: booking.customerName } : r))
-        );
+    const handleCancelHeldBooking = async bookingId => {
+        const currentPending = pendingBookingPaymentRef.current || pendingBookingPayment;
+        const targetId = bookingId || currentPending?.bookingId || currentPending?.booking?.id;
+        if (!targetId) return { ok: false };
 
-        let persisted = booking;
-        try {
-            const saved = await ApiService.createBooking(booking);
-            if (saved && saved.id) {
-                persisted = saved;
-                knownBookingIdsRef.current.add(saved.id);
-                setBookings(prev => [saved, ...prev.filter(b => b.id !== booking.id && b.id !== saved.id)]);
-            }
-        } catch (err) {
-            console.warn('[useHotelController] Lỗi ghi booking lên Atlas:', err);
+        const res = await ApiService.updateBookingStatus(targetId, 'Đã hủy');
+        if (!res.ok) {
+            addToast('Không thể hủy giữ chỗ', res.message || 'Vui lòng thử lại sau.', 'danger');
+            return res;
         }
 
-        addToast(
-            persisted.status === 'Đã check-in' ? 'Check-in hoàn tất!' : 'Đặt phòng thành công!',
-            `Mã đơn: ${persisted.id}. Định danh CCCD đã hoàn tất.`,
-            'success'
+        const updatedBooking = res.data;
+        setBookings(prev =>
+            prev.map(item => (item.id === targetId ? (updatedBooking || { ...item, status: 'Đã hủy' }) : item))
         );
-        return persisted;
+        if (currentPending && (currentPending.bookingId === targetId || currentPending.booking?.id === targetId)) {
+            setPendingBookingPayment(null);
+        }
+        if (activeModalRef.current === 'qrPayment') {
+            closeModal();
+        }
+        addToast('Đã nhả phòng giữ chỗ', `Đơn ${targetId} đã được hủy và mở lại phòng trống.`, 'info');
+        syncAtlasData(currentUserRef.current, authTokenRef.current, {
+            notifyNewBookings: false,
+            lightSync: true
+        });
+        fetchAvailability();
+        return res;
+    };
+
+    const handleResumeHeldBookingQr = booking => {
+        if (!booking || !booking.id) return;
+        const paymentInfo = {
+            booking,
+            amount: booking.depositAmount ?? 0,
+            bookingId: booking.id,
+            customerName: booking.customerName || currentUserRef.current?.name || '',
+            holdExpiresAt: booking.holdExpiresAt || null,
+            sagaId: booking.sagaId || null
+        };
+        setPendingBookingPayment(paymentInfo);
+        openModal('qrPayment', paymentInfo);
+    };
+
+    const handleCustomerCancelBooking = async bookingId => {
+        if (!bookingId) return { ok: false };
+        const res = await ApiService.updateBookingStatus(bookingId, 'Đã hủy');
+        if (!res.ok) {
+            addToast('Không thể hủy đơn', res.message || 'Không thể hủy đơn đặt phòng này.', 'danger');
+            return res;
+        }
+
+        const updatedBooking = res.data;
+        setBookings(prev =>
+            prev.map(item => (item.id === bookingId ? (updatedBooking || { ...item, status: 'Đã hủy' }) : item))
+        );
+        if (
+            pendingBookingPaymentRef.current &&
+            (pendingBookingPaymentRef.current.bookingId === bookingId ||
+                pendingBookingPaymentRef.current.booking?.id === bookingId)
+        ) {
+            setPendingBookingPayment(null);
+        }
+        addToast('Đã hủy đơn đặt phòng', `Đơn ${bookingId} đã được hủy và giải phóng lịch phòng.`, 'info');
+        syncAtlasData(currentUserRef.current, authTokenRef.current, {
+            notifyNewBookings: false,
+            lightSync: true
+        });
+        fetchAvailability();
+        return res;
     };
 
     // -------------------------------------------------------------
@@ -915,23 +1309,65 @@ export function useHotelController() {
         openModal('booking', { room: targetRoom, isWalkIn: true });
     };
 
-    const handleConfirmCheckIn = async roomId => {
-        setRooms(prev =>
-            prev.map(r => (r.id === roomId ? { ...r, status: 'Đang thuê' } : r))
-        );
-        const targetBooking = bookings.find(b => b.roomId === roomId && b.status === 'Chờ check-in');
-        setBookings(prev =>
-            prev.map(b => (b.roomId === roomId && b.status === 'Chờ check-in' ? { ...b, status: 'Đã check-in' } : b))
-        );
-        addToast('Check-in thành công', `Đã giao chìa khóa phòng ${roomId} cho khách.`, 'success');
+    const handleConfirmCheckIn = async (bookingIdOrRoomId, maybeRoomId) => {
+        let targetBooking = bookings.find(b => b.id === bookingIdOrRoomId) || null;
+        let targetRoomId = maybeRoomId || targetBooking?.roomId || null;
 
-        if (targetBooking) {
-            try {
-                await ApiService.updateBookingStatus(targetBooking.id, 'Đã check-in');
-            } catch (err) {
-                console.warn('[useHotelController] Lỗi cập nhật check-in:', err);
+        if (!targetBooking) {
+            targetRoomId = maybeRoomId || bookingIdOrRoomId;
+            const today = formatLocalDate(new Date());
+            const candidates = bookings.filter(
+                b => b.roomId === targetRoomId && b.status === 'Chờ check-in'
+            );
+            if (candidates.length > 0) {
+                candidates.sort((a, b) => {
+                    const diffA = a.checkIn ? Math.abs(daysBetweenIso(today, a.checkIn)) : Number.MAX_SAFE_INTEGER;
+                    const diffB = b.checkIn ? Math.abs(daysBetweenIso(today, b.checkIn)) : Number.MAX_SAFE_INTEGER;
+                    return diffA - diffB;
+                });
+                targetBooking = candidates[0];
             }
         }
+
+        if (targetRoomId) {
+            setRooms(prev =>
+                prev.map(r => (
+                    r.id === targetRoomId
+                        ? {
+                              ...r,
+                              status: 'Đang thuê',
+                              currentGuest: targetBooking?.customerName || r.currentGuest
+                          }
+                        : r
+                ))
+            );
+        }
+
+        if (targetBooking) {
+            setBookings(prev =>
+                prev.map(b => (b.id === targetBooking.id ? { ...b, status: 'Đã check-in' } : b))
+            );
+            const res = await ApiService.updateBookingStatus(targetBooking.id, 'Đã check-in');
+            if (!res.ok) {
+                addToast('Check-in thất bại', res.message || 'Không thể cập nhật trạng thái check-in.', 'danger');
+                await syncAtlasData(currentUserRef.current, authTokenRef.current, {
+                    notifyNewBookings: false,
+                    lightSync: true
+                });
+                await fetchAvailability();
+                return res;
+            }
+            if (res.data && res.data.id) {
+                setBookings(prev => prev.map(b => (b.id === res.data.id ? res.data : b)));
+            }
+        }
+
+        addToast('Check-in thành công', `Đã giao chìa khóa phòng ${targetRoomId || ''} cho khách.`, 'success');
+        syncAtlasData(currentUserRef.current, authTokenRef.current, {
+            notifyNewBookings: false,
+            lightSync: true
+        });
+        fetchAvailability();
     };
 
     const handleCompleteCleaning = async roomId => {
@@ -943,6 +1379,7 @@ export function useHotelController() {
         if (targetRoom) {
             try {
                 await ApiService.saveRoom({ ...targetRoom, status: 'Trống', currentGuest: null });
+                fetchAvailability();
             } catch (err) {
                 console.warn('[useHotelController] Lỗi cập nhật trạng thái phòng:', err);
             }
@@ -961,13 +1398,26 @@ export function useHotelController() {
         setRooms(prev =>
             prev.map(r => (r.id === b.roomId && r.status === 'Đã đặt' ? { ...r, status: 'Trống', currentGuest: null } : r))
         );
-        addToast('Đã hủy đơn', `Đơn ${bookingId} đã được hủy bỏ và mở lại phòng trống.`, 'info');
 
-        try {
-            await ApiService.updateBookingStatus(bookingId, 'Đã hủy');
-        } catch (err) {
-            console.warn('[useHotelController] Lỗi hủy đơn trên Atlas:', err);
+        const res = await ApiService.updateBookingStatus(bookingId, 'Đã hủy');
+        if (!res.ok) {
+            addToast('Hủy đơn thất bại', res.message || 'Không thể hủy đơn trên máy chủ.', 'danger');
+            await syncAtlasData(currentUserRef.current, authTokenRef.current, {
+                notifyNewBookings: false,
+                lightSync: true
+            });
+            await fetchAvailability();
+            return;
         }
+        if (res.data && res.data.id) {
+            setBookings(prev => prev.map(item => (item.id === res.data.id ? res.data : item)));
+        }
+        addToast('Đã hủy đơn', `Đơn ${bookingId} đã được hủy bỏ và mở lại phòng trống.`, 'info');
+        syncAtlasData(currentUserRef.current, authTokenRef.current, {
+            notifyNewBookings: false,
+            lightSync: true
+        });
+        fetchAvailability();
     };
 
     const handleOpenCheckoutModal = roomId => {
@@ -1016,15 +1466,77 @@ export function useHotelController() {
 
         try {
             if (booking) {
-                await ApiService.updateBookingStatus(booking.id, 'Đã hoàn thành', booking.totalAmount, 0);
+                const statusRes = await ApiService.updateBookingStatus(
+                    booking.id,
+                    'Đã hoàn thành',
+                    booking.totalAmount,
+                    0
+                );
+                if (!statusRes.ok) {
+                    console.warn('[useHotelController] Lỗi cập nhật trạng thái checkout:', statusRes.message);
+                }
             }
             await ApiService.saveRoom({ ...room, status: 'Đang dọn', currentGuest: null });
             if (newTx) {
                 await ApiService.createTransaction(newTx);
             }
+            fetchAvailability();
         } catch (err) {
             console.warn('[useHotelController] Lỗi cập nhật checkout lên Atlas:', err);
         }
+    };
+
+    const handleSimulateSagaRollback = async room => {
+        const targetRoom = room || roomsRef.current[0];
+        if (!targetRoom) {
+            addToast('Không thể mô phỏng Saga', 'Hệ thống chưa có phòng nào để chạy thử nghiệm.', 'danger');
+            return { ok: false };
+        }
+
+        const simCheckIn = addDaysToIso(formatLocalDate(new Date()), 30);
+        const simCheckOut = addDaysToIso(simCheckIn, 1);
+        const price = Number(targetRoom.price) || 1000000;
+        const simBooking = {
+            id: generateUniqueId('BK-SIM'),
+            userId: currentUserRef.current?.id || null,
+            username: currentUserRef.current?.username || 'sysadmin',
+            customerName: 'DEMO SAGA ROLLBACK',
+            phone: '0900000000',
+            cccd: '000000000000',
+            dob: '1990-01-01',
+            roomId: targetRoom.id,
+            roomName: targetRoom.name || `Phòng ${targetRoom.id}`,
+            checkIn: simCheckIn,
+            checkOut: simCheckOut,
+            nights: 1,
+            addons: [],
+            minibar: 0,
+            totalAmount: price,
+            depositAmount: Math.round(price * 0.5),
+            depositMethod: 'VietQR',
+            paidAmount: 0,
+            remainingAmount: price,
+            status: 'Chờ check-in',
+            createdAt: formatLocalDate(new Date())
+        };
+
+        const res = await ApiService.createBooking(simBooking, {
+            idempotencyKey: generateUniqueId('SIM-IDEMP'),
+            simulatePaymentFailure: true
+        });
+
+        await Promise.all([fetchSagas(), fetchAvailability()]);
+
+        if (!res.ok) {
+            addToast(
+                'Đã kích hoạt Saga Compensation!',
+                res.message || 'Thanh toán mô phỏng thất bại — hệ thống đã tự động bù trừ và giải phóng đêm phòng.',
+                'warning'
+            );
+        } else {
+            addToast('Mô phỏng Saga hoàn tất', 'Đã ghi nhận Saga mới trong hệ thống.', 'info');
+        }
+        return res;
     };
 
     // -------------------------------------------------------------
@@ -1062,6 +1574,7 @@ export function useHotelController() {
             return;
         }
         await syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: false, lightSync: true });
+        fetchAvailability();
         addToast(
             'Đã xác nhận nhận tiền cọc',
             'Giao dịch VietQR đã được duyệt và trừ vào số tiền còn lại của đơn đặt phòng.',
@@ -1085,6 +1598,7 @@ export function useHotelController() {
 
         try {
             await ApiService.saveRoom(newRoom);
+            fetchAvailability();
         } catch (err) {
             console.warn('[useHotelController] Lỗi lưu room lên Atlas:', err);
         }
@@ -1306,12 +1820,20 @@ export function useHotelController() {
     const handleResetDemoData = async () => {
         if (confirm('Tải lại và đồng bộ toàn bộ dữ liệu mới nhất trực tiếp từ cơ sở dữ liệu MongoDB Atlas?')) {
             await syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: false });
+            await fetchAvailability();
+            if (adminTabRef.current === 'saga-monitor') {
+                await fetchSagas();
+            }
             addToast('Đồng bộ thành công', 'Đã tải toàn bộ dữ liệu thời gian thực từ MongoDB Atlas!', 'success');
         }
     };
 
     const handleManualRefresh = async () => {
         await syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: false });
+        await fetchAvailability();
+        if (adminTabRef.current === 'saga-monitor') {
+            await fetchSagas();
+        }
         addToast('Đã đồng bộ dữ liệu', 'Danh sách phòng, đơn đặt phòng và sổ quỹ đã được cập nhật mới nhất.', 'info');
     };
 
@@ -1355,6 +1877,8 @@ export function useHotelController() {
                 return checkPermission('manage_rooms') || checkPermission('room_checkin_checkout') || checkPermission('room_cleaning');
             case 'bookings-management':
                 return checkPermission('manage_bookings');
+            case 'saga-monitor':
+                return isSysAdminUser || checkPermission('manage_bookings') || checkPermission('config_permissions');
             case 'financial-ledger':
                 return checkPermission('manage_finances');
             case 'users-management':
@@ -1372,6 +1896,7 @@ export function useHotelController() {
                 'dashboard',
                 'rooms-management',
                 'bookings-management',
+                'saga-monitor',
                 'financial-ledger',
                 'users-management',
                 'permissions-config'
@@ -1386,6 +1911,9 @@ export function useHotelController() {
     const handleTabChange = tabId => {
         if (!canAccessAdminTab(tabId)) return;
         setAdminTab(tabId);
+        if (tabId === 'saga-monitor') {
+            fetchSagas();
+        }
         if (['dashboard', 'rooms-management', 'bookings-management', 'financial-ledger'].includes(tabId)) {
             syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: true });
         }
@@ -1394,7 +1922,12 @@ export function useHotelController() {
     return {
         // State
         rooms,
+        availabilityRooms,
+        isLoadingAvailability,
         bookings,
+        sagas,
+        isLoadingSagas,
+        pendingBookingPayment,
         staffUsers,
         rolesConfig,
         activeStaffId,
@@ -1428,9 +1961,13 @@ export function useHotelController() {
         // Actions
         addToast,
         checkPermission,
+        canAccessAdminTab,
         openModal,
         closeModal,
+        fetchAvailability,
+        fetchSagas,
         handleSearch,
+        handleApplySuggestedDates,
         handleLoginSuccess,
         handleRegisterSuccess,
         handleUpdateProfileSuccess,
@@ -1438,12 +1975,16 @@ export function useHotelController() {
         handleBookRoomClick,
         handleSubmitBooking,
         handleConfirmQrPaid,
+        handleCancelHeldBooking,
+        handleResumeHeldBookingQr,
+        handleCustomerCancelBooking,
         handleQuickCheckIn,
         handleConfirmCheckIn,
         handleCompleteCleaning,
         handleCancelBooking,
         handleOpenCheckoutModal,
         handleFinalizeCheckout,
+        handleSimulateSagaRollback,
         handleCreateManualTx,
         handleConfirmTransaction,
         handleCreateRoom,

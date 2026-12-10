@@ -5,7 +5,29 @@
  * Thanh điều hướng chính của website, nhận diện tài khoản khách/nhân sự
  */
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { IdentificationCard, List, SignOut, X } from '@phosphor-icons/react';
+import { Button } from '../../components/ui/index.js';
+
+const NAV_LINKS = [
+    { href: '#home', label: 'Trang chủ' },
+    { href: '#rooms', label: 'Phòng nghỉ' },
+    { href: '#amenities', label: 'Tiện ích' },
+];
+
+const DRAWER_SPRING = { type: 'spring', stiffness: 260, damping: 28 };
+
+function getInitials(user) {
+    const raw = (user?.avatar || user?.name || 'U').trim();
+    if (!raw) return 'U';
+    const parts = raw.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+        return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
+    }
+    return raw.slice(0, 2).toUpperCase();
+}
 
 export default function NavbarView({
     currentUser,
@@ -13,8 +35,21 @@ export default function NavbarView({
     onOpenCustomerProfile,
     onOpenMyBookings,
     onEnterAdmin,
-    onLogout
+    onLogout,
 }) {
+    const shouldReduceMotion = useReducedMotion();
+    const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+    const [activeHash, setActiveHash] = useState(() => {
+        if (typeof window !== 'undefined' && window.location.hash) {
+            return window.location.hash;
+        }
+        return '#home';
+    });
+
+    const closeBtnRef = useRef(null);
+    const menuBtnRef = useRef(null);
+    const wasDrawerOpenRef = useRef(false);
+
     // Chỉ tài khoản nhân sự / quản trị viên nội bộ mới được coi là Admin
     // Quyền user / customer TUYỆT ĐỐI KHÔNG phải là admin và không bao giờ thấy nút vào trang quản trị
     const isCustomer = !currentUser || currentUser.role === 'customer' || currentUser.role === 'user';
@@ -24,56 +59,398 @@ export default function NavbarView({
         currentUser.role === 'admin'
     );
 
-    return (
-        <header className="navbar" id="mainNavbar">
-            <a href="#home" className="brand-logo">
-                <i className="fa-solid fa-crown"></i>
-                <div className="brand-text">
-                    <span className="brand-name">GRAND HOTEL</span>
-                    <span className="brand-sub">LUXURY RESORT & SPA</span>
-                </div>
-            </a>
+    const initials = getInitials(currentUser);
 
-            <ul className="nav-menu" id="navLinks">
-                <li><a href="#home" className="nav-link">Trang Chủ</a></li>
-                <li><a href="#rooms" className="nav-link">Phòng Nghỉ</a></li>
-                <li><a href="#amenities" className="nav-link">Tiện Ích 5 Sao</a></li>
-            </ul>
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const onHashChange = () => {
+            if (window.location.hash) {
+                setActiveHash(window.location.hash);
+            }
+        };
+        window.addEventListener('hashchange', onHashChange);
+        return () => window.removeEventListener('hashchange', onHashChange);
+    }, []);
 
-            <div className="nav-actions" id="navUserArea">
-                {isAdmin ? (
-                    <>
-                        <button className="btn btn-sm btn-gold" onClick={onEnterAdmin} title="Vào Bảng Điều Khiển Quản Trị" style={{ fontWeight: 700 }}>
-                            <i className="fa-solid fa-gauge-high"></i> Vào Trang Quản Trị
-                        </button>
-                        <button className="btn btn-sm btn-dark" onClick={onLogout} title="Đăng xuất khỏi hệ thống">
-                            <i className="fa-solid fa-arrow-right-from-bracket"></i> Đăng xuất
-                        </button>
-                    </>
-                ) : currentUser ? (
-                    <>
-                        <div
-                            className="user-pill"
-                            onClick={onOpenCustomerProfile}
-                            title="Bấm để xem và cập nhật hồ sơ CCCD"
-                        >
-                            <div className="user-avatar">{currentUser.avatar || currentUser.name?.charAt(0) || 'U'}</div>
-                            <span>{currentUser.name}</span>
-                            <i className="fa-solid fa-id-card user-pill-badge" title="Khách Hàng (Đã định danh CCCD)"></i>
+    useEffect(() => {
+        if (!isDrawerOpen) {
+            if (wasDrawerOpenRef.current) {
+                wasDrawerOpenRef.current = false;
+                menuBtnRef.current?.focus();
+            }
+            return undefined;
+        }
+
+        wasDrawerOpenRef.current = true;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+
+        const rafId = window.requestAnimationFrame(() => {
+            closeBtnRef.current?.focus();
+        });
+
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                setIsDrawerOpen(false);
+            }
+        };
+
+        const mql = window.matchMedia?.('(min-width: 768px)');
+        const handleResize = (event) => {
+            if (event.matches) setIsDrawerOpen(false);
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        mql?.addEventListener?.('change', handleResize);
+
+        return () => {
+            window.cancelAnimationFrame(rafId);
+            document.body.style.overflow = prevOverflow;
+            document.removeEventListener('keydown', handleKeyDown);
+            mql?.removeEventListener?.('change', handleResize);
+        };
+    }, [isDrawerOpen]);
+
+    const handleNavSelect = (href) => {
+        setActiveHash(href);
+        setIsDrawerOpen(false);
+    };
+
+    const runAndCloseDrawer = (callback) => {
+        setIsDrawerOpen(false);
+        callback?.();
+    };
+
+    const drawerNode = typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+            {isDrawerOpen && (
+                <motion.div
+                    key="mobile-nav-backdrop"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={shouldReduceMotion ? { duration: 0.12 } : { duration: 0.2 }}
+                    onClick={(event) => {
+                        if (event.target === event.currentTarget) {
+                            setIsDrawerOpen(false);
+                        }
+                    }}
+                    className="fixed inset-0 z-50 md:hidden bg-on-surface/45 backdrop-blur-[4px] flex justify-end overscroll-contain"
+                >
+                    <motion.div
+                        id="mobile-nav-drawer"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Menu điều hướng"
+                        initial={shouldReduceMotion ? { opacity: 0 } : { x: '100%' }}
+                        animate={shouldReduceMotion ? { opacity: 1 } : { x: 0 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { x: '100%' }}
+                        transition={shouldReduceMotion ? { duration: 0.14 } : DRAWER_SPRING}
+                        className="w-[min(86vw,340px)] h-[100dvh] bg-surface border-l border-hairline shadow-modal flex flex-col justify-between p-5 overflow-y-auto"
+                    >
+                        <div className="flex flex-col gap-6">
+                            <div className="flex items-center justify-between gap-3 pb-4 border-b border-hairline">
+                                <a
+                                    href="#home"
+                                    onClick={() => handleNavSelect('#home')}
+                                    className="flex flex-col leading-none rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                >
+                                    <span className="font-headline text-[15px] font-semibold tracking-[0.08em] text-on-surface">
+                                        GRAND HOTEL
+                                    </span>
+                                    <span className="font-mono text-mono-xs text-on-surface-subtle tracking-[0.14em] mt-1">
+                                        RESORT &amp; SUITES
+                                    </span>
+                                </a>
+
+                                <button
+                                    ref={closeBtnRef}
+                                    type="button"
+                                    onClick={() => setIsDrawerOpen(false)}
+                                    aria-label="Đóng menu"
+                                    className="w-[44px] h-[44px] min-h-[44px] min-w-[44px] rounded-control border border-hairline bg-surface text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface flex items-center justify-center transition-colors duration-150 cursor-pointer"
+                                >
+                                    <X size={18} weight="regular" aria-hidden="true" />
+                                </button>
+                            </div>
+
+                            <nav aria-label="Điều hướng di động" className="flex flex-col gap-1.5">
+                                {NAV_LINKS.map((link) => {
+                                    const isActive = activeHash === link.href;
+                                    return (
+                                        <a
+                                            key={link.href}
+                                            href={link.href}
+                                            onClick={() => handleNavSelect(link.href)}
+                                            aria-current={isActive ? 'location' : undefined}
+                                            className={[
+                                                'min-h-[48px] px-3.5 rounded-control flex items-center justify-between font-label text-body-sm transition-colors duration-150',
+                                                isActive
+                                                    ? 'bg-primary-soft text-primary font-semibold border border-primary-border'
+                                                    : 'text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface border border-transparent',
+                                            ].join(' ')}
+                                        >
+                                            <span>{link.label}</span>
+                                        </a>
+                                    );
+                                })}
+                            </nav>
                         </div>
-                        <button className="btn btn-sm btn-outline-gold" onClick={onOpenMyBookings} title="Xem lịch sử đặt phòng của tôi">
-                            <i className="fa-solid fa-list-check"></i> Lịch sử đặt phòng
+
+                        <div className="pt-4 border-t border-hairline flex flex-col gap-2.5">
+                            {isAdmin ? (
+                                <>
+                                    <Button
+                                        variant="primary"
+                                        size="md"
+                                        fullWidth
+                                        onClick={() => runAndCloseDrawer(onEnterAdmin)}
+                                    >
+                                        Vào quản trị
+                                    </Button>
+                                    <Button
+                                        variant="secondary"
+                                        size="md"
+                                        fullWidth
+                                        leftIcon={<SignOut size={18} weight="regular" aria-hidden="true" />}
+                                        onClick={() => runAndCloseDrawer(onLogout)}
+                                    >
+                                        Đăng xuất
+                                    </Button>
+                                </>
+                            ) : currentUser ? (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={() => runAndCloseDrawer(onOpenCustomerProfile)}
+                                        className="min-h-[48px] w-full px-3 rounded-control border border-hairline bg-canvas hover:bg-surface-recessed flex items-center justify-between gap-3 text-left transition-colors duration-150 cursor-pointer"
+                                    >
+                                        <span className="flex items-center gap-2.5 min-w-0">
+                                            <span className="w-8 h-8 rounded-control bg-primary-soft border border-primary-border text-primary font-mono text-mono-xs font-semibold flex items-center justify-center shrink-0">
+                                                {initials}
+                                            </span>
+                                            <span className="min-w-0">
+                                                <span className="block font-label text-label-md text-on-surface truncate">
+                                                    {currentUser.name}
+                                                </span>
+                                                <span className="block font-mono text-mono-xs text-on-surface-subtle">
+                                                    Hồ sơ CCCD
+                                                </span>
+                                            </span>
+                                        </span>
+                                        <IdentificationCard
+                                            size={18}
+                                            weight="fill"
+                                            className="text-primary shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                    </button>
+                                    <Button
+                                        variant="secondary"
+                                        size="md"
+                                        fullWidth
+                                        onClick={() => runAndCloseDrawer(onOpenMyBookings)}
+                                    >
+                                        Đơn của tôi
+                                    </Button>
+                                    <Button
+                                        variant="secondary"
+                                        size="md"
+                                        fullWidth
+                                        leftIcon={<SignOut size={18} weight="regular" aria-hidden="true" />}
+                                        onClick={() => runAndCloseDrawer(onLogout)}
+                                    >
+                                        Đăng xuất
+                                    </Button>
+                                </>
+                            ) : (
+                                <Button
+                                    variant="primary"
+                                    size="md"
+                                    fullWidth
+                                    onClick={() => runAndCloseDrawer(() => onOpenAuthModal?.())}
+                                >
+                                    Đăng nhập
+                                </Button>
+                            )}
+                        </div>
+                    </motion.div>
+                </motion.div>
+            )}
+        </AnimatePresence>,
+        document.body
+    );
+
+    return (
+        <>
+            <header
+                id="mainNavbar"
+                className="sticky top-0 z-40 h-[68px] bg-surface/88 backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:bg-surface border-b border-hairline"
+            >
+                <div className="max-w-[1400px] mx-auto h-full px-4 md:px-8 flex items-center justify-between gap-4">
+                    {/* Left: Architectural Wordmark */}
+                    <a
+                        href="#home"
+                        onClick={() => setActiveHash('#home')}
+                        className="flex flex-col leading-none rounded-control py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 shrink-0"
+                    >
+                        <span className="font-headline text-[16px] font-semibold tracking-[0.08em] text-on-surface">
+                            GRAND HOTEL
+                        </span>
+                        <span className="font-mono text-mono-xs text-on-surface-subtle tracking-[0.14em] mt-1">
+                            RESORT &amp; SUITES
+                        </span>
+                    </a>
+
+                    {/* Center: 3 Clean Anchor Links */}
+                    <nav aria-label="Điều hướng chính" className="hidden md:flex items-center gap-8">
+                        {NAV_LINKS.map((link) => {
+                            const isActive = activeHash === link.href;
+                            return (
+                                <a
+                                    key={link.href}
+                                    href={link.href}
+                                    onClick={() => setActiveHash(link.href)}
+                                    aria-current={isActive ? 'location' : undefined}
+                                    className={[
+                                        'min-h-[44px] inline-flex items-center font-label text-label-md whitespace-nowrap transition-colors duration-150',
+                                        isActive
+                                            ? 'text-on-surface font-semibold'
+                                            : 'text-on-surface-muted hover:text-primary',
+                                    ].join(' ')}
+                                >
+                                    {link.label}
+                                </a>
+                            );
+                        })}
+                    </nav>
+
+                    {/* Right (Desktop): Auth-Aware Slot */}
+                    <div id="navUserArea" className="hidden md:flex items-center gap-2.5 shrink-0">
+                        {isAdmin ? (
+                            <>
+                                <Button
+                                    variant="primary"
+                                    size="md"
+                                    onClick={onEnterAdmin}
+                                    title="Vào bảng điều khiển quản trị"
+                                >
+                                    Vào quản trị
+                                </Button>
+                                <Button
+                                    variant="secondary"
+                                    size="md"
+                                    onClick={onLogout}
+                                    title="Đăng xuất khỏi hệ thống"
+                                >
+                                    Đăng xuất
+                                </Button>
+                            </>
+                        ) : currentUser ? (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={onOpenCustomerProfile}
+                                    title="Bấm để xem và cập nhật hồ sơ CCCD"
+                                    className="min-h-[44px] px-2.5 rounded-control border border-hairline bg-surface hover:bg-surface-recessed inline-flex items-center gap-2.5 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                                >
+                                    <span className="w-7 h-7 rounded-control bg-primary-soft border border-primary-border text-primary font-mono text-mono-xs font-semibold flex items-center justify-center shrink-0">
+                                        {initials}
+                                    </span>
+                                    <span className="font-label text-label-md text-on-surface max-w-[140px] truncate">
+                                        {currentUser.name}
+                                    </span>
+                                    <IdentificationCard
+                                        size={16}
+                                        weight="fill"
+                                        className="text-primary shrink-0"
+                                        aria-label="Đã định danh CCCD"
+                                    />
+                                </button>
+                                <Button
+                                    variant="secondary"
+                                    size="md"
+                                    onClick={onOpenMyBookings}
+                                    title="Xem đơn đặt phòng của tôi"
+                                >
+                                    Đơn của tôi
+                                </Button>
+                                <Button
+                                    variant="secondary"
+                                    size="icon"
+                                    onClick={onLogout}
+                                    aria-label="Đăng xuất"
+                                    title="Đăng xuất"
+                                >
+                                    <SignOut size={18} weight="regular" aria-hidden="true" />
+                                </Button>
+                            </>
+                        ) : (
+                            <Button
+                                variant="primary"
+                                size="md"
+                                onClick={() => onOpenAuthModal?.()}
+                            >
+                                Đăng nhập
+                            </Button>
+                        )}
+                    </div>
+
+                    {/* Right (Mobile < 768px): Compact Primary Action + Drawer Trigger (>= 44px touch targets) */}
+                    <div className="flex md:hidden items-center gap-2 shrink-0">
+                        {isAdmin ? (
+                            <Button
+                                variant="primary"
+                                size="md"
+                                className="px-3.5"
+                                onClick={onEnterAdmin}
+                            >
+                                Quản trị
+                            </Button>
+                        ) : currentUser ? (
+                            <button
+                                type="button"
+                                onClick={onOpenCustomerProfile}
+                                aria-label={`Hồ sơ khách hàng ${currentUser.name}`}
+                                className="min-h-[44px] px-2 rounded-control border border-hairline bg-surface hover:bg-surface-recessed inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                                <span className="w-7 h-7 rounded-control bg-primary-soft border border-primary-border text-primary font-mono text-mono-xs font-semibold flex items-center justify-center">
+                                    {initials}
+                                </span>
+                                <IdentificationCard
+                                    size={16}
+                                    weight="fill"
+                                    className="text-primary"
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        ) : (
+                            <Button
+                                variant="primary"
+                                size="md"
+                                className="px-3.5"
+                                onClick={() => onOpenAuthModal?.()}
+                            >
+                                Đăng nhập
+                            </Button>
+                        )}
+
+                        <button
+                            ref={menuBtnRef}
+                            type="button"
+                            onClick={() => setIsDrawerOpen(true)}
+                            aria-label="Mở menu điều hướng"
+                            aria-expanded={isDrawerOpen}
+                            aria-controls="mobile-nav-drawer"
+                            className="w-[44px] h-[44px] min-h-[44px] min-w-[44px] rounded-control border border-hairline bg-surface text-on-surface hover:bg-surface-recessed flex items-center justify-center transition-colors duration-150 cursor-pointer"
+                        >
+                            <List size={20} weight="regular" aria-hidden="true" />
                         </button>
-                        <button className="btn btn-sm btn-dark btn-icon-round" onClick={onLogout} title="Đăng xuất khỏi tài khoản">
-                            <i className="fa-solid fa-arrow-right-from-bracket"></i>
-                        </button>
-                    </>
-                ) : (
-                    <button className="btn btn-gold btn-sm" onClick={() => onOpenAuthModal()}>
-                        <i className="fa-solid fa-right-to-bracket"></i> Đăng Nhập / Đăng Ký
-                    </button>
-                )}
-            </div>
-        </header>
+                    </div>
+                </div>
+            </header>
+
+            {drawerNode}
+        </>
     );
 }

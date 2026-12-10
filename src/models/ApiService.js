@@ -146,6 +146,49 @@ export const ApiService = {
         }
     },
 
+    async getRoomsAvailability({ checkIn, checkOut, type = 'ALL', guests } = {}) {
+        try {
+            const params = new URLSearchParams();
+            if (checkIn) params.set('checkIn', checkIn);
+            if (checkOut) params.set('checkOut', checkOut);
+            params.set('type', type || 'ALL');
+            if (guests !== undefined && guests !== null && String(guests).trim() !== '') {
+                params.set('guests', String(guests));
+            }
+            const res = await fetch(`${API_BASE_URL}/public/rooms/availability?${params.toString()}`, {
+                headers: getAuthHeaders()
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const json = await res.json();
+            return Array.isArray(json.data) ? json.data : [];
+        } catch (err) {
+            console.warn('[ApiService] Không thể lấy rooms availability từ BE:', err);
+            return null;
+        }
+    },
+
+    async getRoomCalendar(roomId, from, to) {
+        if (!roomId) return null;
+        try {
+            const params = new URLSearchParams();
+            if (from) params.set('from', from);
+            if (to) params.set('to', to);
+            const qs = params.toString();
+            const res = await fetch(
+                `${API_BASE_URL}/public/rooms/${encodeURIComponent(roomId)}/calendar${qs ? `?${qs}` : ''}`,
+                {
+                    headers: getAuthHeaders()
+                }
+            );
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const json = await res.json();
+            return json.data || null;
+        } catch (err) {
+            console.warn('[ApiService] Không thể lấy lịch phòng từ BE:', err);
+            return null;
+        }
+    },
+
     async getBookings() {
         try {
             const res = await fetch(`${API_BASE_URL}/public/bookings`, {
@@ -160,18 +203,77 @@ export const ApiService = {
         }
     },
 
-    async createBooking(booking) {
+    async createBooking(booking, options = {}) {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/bookings`, {
+            const { idempotencyKey, simulatePaymentFailure } = options || {};
+            const query = simulatePaymentFailure ? '?simulatePaymentFailure=true' : '';
+            const extraHeaders = {
+                'Content-Type': 'application/json',
+                ...(idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : {})
+            };
+            const res = await fetch(`${API_BASE_URL}/public/bookings${query}`, {
                 method: 'POST',
-                headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+                headers: getAuthHeaders(extraHeaders),
                 body: JSON.stringify(booking)
+            });
+            const json = await res.json().catch(() => ({}));
+            return {
+                ok: res.ok && json.success !== false,
+                status: res.status,
+                data: json.data || null,
+                conflict: res.status === 409 ? (json.data || null) : null,
+                message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
+            };
+        } catch (err) {
+            console.warn('[ApiService] Lỗi tạo booking lên BE:', err);
+            return {
+                ok: false,
+                status: 0,
+                data: null,
+                conflict: null,
+                message: 'Không thể kết nối tới máy chủ Backend.'
+            };
+        }
+    },
+
+    async confirmBookingPayment(bookingId, txPayload) {
+        try {
+            const res = await fetch(
+                `${API_BASE_URL}/public/bookings/${encodeURIComponent(bookingId)}/confirm-payment`,
+                {
+                    method: 'POST',
+                    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify(txPayload || {})
+                }
+            );
+            const json = await res.json().catch(() => ({}));
+            return {
+                ok: res.ok && json.success !== false,
+                status: res.status,
+                data: json.data || null,
+                message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
+            };
+        } catch (err) {
+            console.warn('[ApiService] Lỗi xác nhận thanh toán booking:', err);
+            return {
+                ok: false,
+                status: 0,
+                data: null,
+                message: 'Không thể kết nối tới máy chủ Backend.'
+            };
+        }
+    },
+
+    async getSagas() {
+        try {
+            const res = await fetch(`${API_BASE_URL}/public/sagas`, {
+                headers: getAuthHeaders()
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
-            return json.data;
+            return Array.isArray(json.data) ? json.data : [];
         } catch (err) {
-            console.warn('[ApiService] Lỗi tạo booking lên BE:', err);
+            console.warn('[ApiService] Không thể lấy danh sách sagas từ BE:', err);
             return null;
         }
     },
@@ -189,12 +291,21 @@ export const ApiService = {
                 method: 'PUT',
                 headers: getAuthHeaders()
             });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            const json = await res.json();
-            return json.data;
+            const json = await res.json().catch(() => ({}));
+            return {
+                ok: res.ok && json.success !== false,
+                status: res.status,
+                data: json.data || null,
+                message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
+            };
         } catch (err) {
             console.warn('[ApiService] Lỗi cập nhật status booking lên BE:', err);
-            return null;
+            return {
+                ok: false,
+                status: 0,
+                data: null,
+                message: 'Không thể kết nối tới máy chủ Backend.'
+            };
         }
     },
 

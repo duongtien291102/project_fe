@@ -1,0 +1,725 @@
+import React, { useEffect, useId, useRef, useState } from 'react';
+import {
+    ArrowRight,
+    Bed,
+    CalendarBlank,
+    CarProfile,
+    CheckCircle,
+    DoorOpen,
+    FlowerLotus,
+    ForkKnife,
+    QrCode,
+    Users,
+    WarningCircle,
+} from '@phosphor-icons/react';
+import { ADDON_PRICES } from '../../models/BookingModel.js';
+import { formatVND } from '../../models/TransactionModel.js';
+import {
+    Button,
+    FormField,
+    FormSelect,
+    ModalShell,
+    RoomAvailabilityCalendar,
+} from '../../components/ui/index.js';
+
+function pad2(num) {
+    return String(num).padStart(2, '0');
+}
+
+function formatLocalDate(date = new Date()) {
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+function parseIsoYmd(isoStr) {
+    if (!isoStr || typeof isoStr !== 'string') return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr.trim());
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    const check = new Date(Date.UTC(year, month - 1, day));
+    if (
+        check.getUTCFullYear() !== year ||
+        check.getUTCMonth() + 1 !== month ||
+        check.getUTCDate() !== day
+    ) {
+        return null;
+    }
+    return { year, month, day };
+}
+
+function addDaysIso(isoStr, days) {
+    const parsed = parseIsoYmd(isoStr);
+    if (!parsed) return '';
+    const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + days));
+    return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
+}
+
+function daysBetweenIso(isoA, isoB) {
+    const a = parseIsoYmd(isoA);
+    const b = parseIsoYmd(isoB);
+    if (!a || !b) return null;
+    const utcA = Date.UTC(a.year, a.month - 1, a.day);
+    const utcB = Date.UTC(b.year, b.month - 1, b.day);
+    return Math.round((utcB - utcA) / 86400000);
+}
+
+function createIdempotencyKey() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+    }
+    return `idemp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export default function BookingModal({
+    isOpen = true,
+    room,
+    rooms = [],
+    isWalkIn = false,
+    currentUser,
+    initialCheckIn,
+    initialCheckOut,
+    initialGuests,
+    onSelectAlternativeRoom,
+    onClose,
+    onSubmitBooking,
+}) {
+    const formId = useId();
+    const availableRooms = rooms.filter((r) => r.status === 'Trống');
+    const initialRoom = room || availableRooms[0] || rooms[0] || null;
+    const [selectedRoomId, setSelectedRoomId] = useState(initialRoom?.id || '');
+    const [overrideRoom, setOverrideRoom] = useState(null);
+
+    useEffect(() => {
+        setOverrideRoom(null);
+        setSelectedRoomId(room?.id || initialRoom?.id || '');
+    }, [room?.id]);
+
+    const activeRoom = overrideRoom
+        ? rooms.find((r) => r.id === overrideRoom.id) || overrideRoom
+        : isWalkIn
+            ? rooms.find((r) => r.id === selectedRoomId) || initialRoom
+            : initialRoom;
+
+    const todayStr = formatLocalDate(new Date());
+    const tomorrowStr = addDaysIso(todayStr, 1);
+
+    const [customerName, setCustomerName] = useState(
+        isWalkIn ? '' : currentUser?.name || ''
+    );
+    const [phone, setPhone] = useState(
+        isWalkIn ? '' : currentUser?.phone || ''
+    );
+    const [cccd, setCccd] = useState(
+        isWalkIn ? '' : currentUser?.cccd || ''
+    );
+    const [dob, setDob] = useState(
+        isWalkIn ? '' : currentUser?.dob || ''
+    );
+    const [checkIn, setCheckIn] = useState(() => initialCheckIn || todayStr);
+    const [checkOut, setCheckOut] = useState(
+        () => initialCheckOut || (initialCheckIn ? addDaysIso(initialCheckIn, 1) : tomorrowStr)
+    );
+    const [dateError, setDateError] = useState('');
+    const [conflictInfo, setConflictInfo] = useState(null);
+    const conflictRef = useRef(null);
+
+    const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey());
+
+    useEffect(() => {
+        if (initialCheckIn) {
+            setCheckIn(initialCheckIn);
+        }
+        if (initialCheckOut) {
+            setCheckOut(initialCheckOut);
+        }
+    }, [initialCheckIn, initialCheckOut]);
+
+    useEffect(() => {
+        if (isOpen) {
+            setIdempotencyKey(createIdempotencyKey());
+        }
+    }, [isOpen, activeRoom?.id, checkIn, checkOut]);
+
+    useEffect(() => {
+        if (conflictInfo) {
+            conflictRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    }, [conflictInfo]);
+
+    const [breakfast, setBreakfast] = useState(true);
+    const [pickup, setPickup] = useState(false);
+    const [spa, setSpa] = useState(false);
+    const [depositPercent, setDepositPercent] = useState('50');
+    const [paymentMethod, setPaymentMethod] = useState('VietQR');
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    if (!activeRoom) return null;
+
+    let nights = 1;
+    let isDateRangeValid = true;
+    if (checkIn && checkOut) {
+        const diffDays = daysBetweenIso(checkIn, checkOut);
+        if (diffDays === null || diffDays <= 0) {
+            isDateRangeValid = false;
+        } else {
+            nights = diffDays;
+        }
+    }
+
+    const roomPriceTotal = (activeRoom.price || 0) * nights;
+    let addonTotal = 0;
+    if (breakfast) addonTotal += ADDON_PRICES['Buffet Sáng Michelin'] * nights;
+    if (pickup) addonTotal += ADDON_PRICES['Đưa Đón Sân Bay'];
+    if (spa) addonTotal += ADDON_PRICES['Lotus Spa'];
+
+    const grandTotal = roomPriceTotal + addonTotal;
+    const depPct = parseInt(depositPercent, 10) || 0;
+    const depositNeeded = Math.round((grandTotal * depPct) / 100);
+
+    const willShowQr = paymentMethod === 'VietQR' && depositNeeded > 0 && !isWalkIn;
+    const roomTypeLabel = (activeRoom.type || '').toUpperCase();
+    const walkInRoomList = availableRooms.length > 0 ? availableRooms : rooms;
+
+    const handleCheckInChange = (value) => {
+        setCheckIn(value);
+        setConflictInfo(null);
+        const diff = daysBetweenIso(value, checkOut);
+        if (dateError && value && checkOut && diff !== null && diff > 0) {
+            setDateError('');
+        }
+    };
+
+    const handleCheckOutChange = (value) => {
+        setCheckOut(value);
+        setConflictInfo(null);
+        const diff = daysBetweenIso(checkIn, value);
+        if (dateError && checkIn && value && diff !== null && diff > 0) {
+            setDateError('');
+        }
+    };
+
+    const handleApplyNextAvailableDate = () => {
+        if (!conflictInfo?.nextAvailableDate) return;
+        const nextCi = conflictInfo.nextAvailableDate;
+        const nextCo = addDaysIso(nextCi, nights);
+        if (!nextCo) return;
+        setCheckIn(nextCi);
+        setCheckOut(nextCo);
+        setDateError('');
+        setConflictInfo(null);
+    };
+
+    const handlePickAlternativeRoom = (altRoom) => {
+        if (!altRoom?.id) return;
+        const resolved = rooms.find((r) => r.id === altRoom.id) || altRoom;
+        setOverrideRoom(resolved);
+        setSelectedRoomId(resolved.id);
+        setConflictInfo(null);
+        setDateError('');
+        onSelectAlternativeRoom?.(resolved);
+    };
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (isSubmitting) return;
+
+        if (!isDateRangeValid) {
+            setDateError('Ngày trả phòng phải sau ngày nhận phòng.');
+            return;
+        }
+        setDateError('');
+
+        const selectedAddons = [];
+        if (breakfast) selectedAddons.push('Buffet Sáng Michelin');
+        if (pickup) selectedAddons.push('Đưa Đón Sân Bay');
+        if (spa) selectedAddons.push('Lotus Spa');
+
+        setIsSubmitting(true);
+        try {
+            const res = await onSubmitBooking?.({
+                room: activeRoom,
+                isWalkIn: !!isWalkIn,
+                customerName: customerName.trim().toUpperCase(),
+                phone: phone.trim(),
+                cccd: cccd.trim(),
+                dob,
+                checkIn,
+                checkOut,
+                nights,
+                addons: selectedAddons,
+                grandTotal,
+                depositNeeded,
+                paymentMethod,
+                idempotencyKey,
+            });
+            if (res?.status === 409 && res?.conflict) {
+                setConflictInfo({
+                    message:
+                        res.message ||
+                        'Phòng đã có lịch đặt hoặc đang giữ chỗ trong khoảng ngày này.',
+                    ...res.conflict,
+                });
+            } else if (res?.ok) {
+                setConflictInfo(null);
+            }
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const addonItems = [
+        {
+            key: 'breakfast',
+            name: 'Buffet Sáng Michelin',
+            checked: breakfast,
+            onToggle: (checked) => setBreakfast(checked),
+            icon: ForkKnife,
+            subtitle: `Phục vụ theo số đêm lưu trú (${nights} đêm)`,
+            priceLabel: `+${formatVND(ADDON_PRICES['Buffet Sáng Michelin'])} / đêm`,
+            lineTotal: breakfast ? ADDON_PRICES['Buffet Sáng Michelin'] * nights : null,
+        },
+        {
+            key: 'pickup',
+            name: 'Đưa Đón Sân Bay',
+            checked: pickup,
+            onToggle: (checked) => setPickup(checked),
+            icon: CarProfile,
+            subtitle: 'Xe riêng đón tiễn sân bay',
+            priceLabel: `+${formatVND(ADDON_PRICES['Đưa Đón Sân Bay'])}`,
+            lineTotal: null,
+        },
+        {
+            key: 'spa',
+            name: 'Lotus Spa',
+            checked: spa,
+            onToggle: (checked) => setSpa(checked),
+            icon: FlowerLotus,
+            subtitle: 'Liệu trình thư giãn toàn thân',
+            priceLabel: `+${formatVND(ADDON_PRICES['Lotus Spa'])}`,
+            lineTotal: null,
+        },
+    ];
+
+    return (
+        <ModalShell
+            isOpen={isOpen}
+            onClose={onClose}
+            size="lg"
+            title={
+                isWalkIn
+                    ? 'Đặt phòng nhanh cho khách vãng lai (Walk-in)'
+                    : 'Xác nhận đặt phòng & Đặt cọc'
+            }
+            subtitle={`PHÒNG ${activeRoom.id}${roomTypeLabel ? ` · ${roomTypeLabel}` : ''}`}
+            footer={
+                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3">
+                    <Button variant="secondary" onClick={onClose}>
+                        Hủy bỏ
+                    </Button>
+                    <Button
+                        type="submit"
+                        form={formId}
+                        variant="primary"
+                        loading={isSubmitting}
+                        leftIcon={
+                            willShowQr ? (
+                                <QrCode size={18} weight="regular" aria-hidden="true" />
+                            ) : (
+                                <CheckCircle size={18} weight="fill" aria-hidden="true" />
+                            )
+                        }
+                    >
+                        {willShowQr
+                            ? 'Tiến hành đặt phòng & Nhận mã QR'
+                            : 'Xác nhận đặt phòng'}
+                    </Button>
+                </div>
+            }
+        >
+            <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-5">
+                {isWalkIn && (
+                    <FormField
+                        label="Chọn phòng trống cho khách"
+                        required
+                        labelAction={
+                            <span className="inline-flex items-center gap-1 font-mono text-mono-xs text-primary">
+                                <DoorOpen size={14} weight="regular" aria-hidden="true" />
+                                <span>{availableRooms.length} phòng trống</span>
+                            </span>
+                        }
+                    >
+                        <FormSelect
+                            value={activeRoom.id}
+                            onChange={(e) => {
+                                setOverrideRoom(null);
+                                setSelectedRoomId(e.target.value);
+                                setConflictInfo(null);
+                            }}
+                        >
+                            {walkInRoomList.map((r) => (
+                                <option key={r.id} value={r.id}>
+                                    {`Phòng ${r.id} - ${r.name} (${formatVND(r.price)}/đêm)${
+                                        r.status !== 'Trống' ? ` [${r.status}]` : ''
+                                    }`}
+                                </option>
+                            ))}
+                        </FormSelect>
+                    </FormField>
+                )}
+
+                {/* Selected Room Summary Card */}
+                <div className="bg-canvas border border-hairline rounded-card p-3.5 sm:p-4 flex items-center gap-4">
+                    {activeRoom.image ? (
+                        <img
+                            src={activeRoom.image}
+                            alt={activeRoom.name}
+                            className="w-24 h-20 rounded-control object-cover border border-hairline shrink-0"
+                        />
+                    ) : (
+                        <div className="w-24 h-20 rounded-control bg-surface-recessed border border-hairline flex items-center justify-center text-on-surface-subtle shrink-0">
+                            <Bed size={24} weight="regular" aria-hidden="true" />
+                        </div>
+                    )}
+                    <div className="min-w-0 flex-1 flex flex-col gap-1">
+                        <span className="font-mono text-mono-xs uppercase tracking-[0.06em] text-on-surface-subtle">
+                            {`PHÒNG ${activeRoom.id}${roomTypeLabel ? ` · ${roomTypeLabel}` : ''}`}
+                        </span>
+                        <h3 className="font-headline text-[17px] leading-[22px] font-semibold text-on-surface truncate">
+                            {activeRoom.name}
+                        </h3>
+                        <p className="font-mono text-mono-md font-semibold text-primary tabular-nums">
+                            {formatVND(activeRoom.price)} / đêm
+                        </p>
+                        {initialGuests && (
+                            <p className="inline-flex items-center gap-1.5 font-mono text-mono-xs text-on-surface-muted tabular-nums">
+                                <Users size={13} weight="regular" className="text-on-surface-subtle shrink-0" aria-hidden="true" />
+                                <span>{`Số khách dự kiến: ${initialGuests} khách`}</span>
+                            </p>
+                        )}
+                    </div>
+                </div>
+
+                {/* Guest & Date Inputs */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField
+                        label="Tên quý khách"
+                        required
+                        inputClassName="uppercase"
+                        inputProps={{
+                            type: 'text',
+                            placeholder: 'NGUYỄN VĂN AN',
+                            value: customerName,
+                            onChange: (e) => setCustomerName(e.target.value),
+                            'data-autofocus': true,
+                        }}
+                    />
+                    <FormField
+                        label="Số điện thoại"
+                        required
+                        mono
+                        inputProps={{
+                            type: 'tel',
+                            placeholder: '0901234567',
+                            value: phone,
+                            onChange: (e) => setPhone(e.target.value),
+                        }}
+                    />
+                    <FormField
+                        label="Số CCCD / Hộ chiếu"
+                        required
+                        mono
+                        helperText="Dùng cho đăng ký tạm trú"
+                        inputProps={{
+                            type: 'text',
+                            placeholder: '079095001234',
+                            value: cccd,
+                            onChange: (e) => setCccd(e.target.value),
+                        }}
+                    />
+                    <FormField
+                        label="Ngày sinh"
+                        required
+                        mono
+                        inputProps={{
+                            type: 'date',
+                            value: dob,
+                            onChange: (e) => setDob(e.target.value),
+                        }}
+                    />
+                    <FormField
+                        label="Ngày nhận phòng (Check-in)"
+                        required
+                        mono
+                        inputProps={{
+                            type: 'date',
+                            value: checkIn,
+                            onChange: (e) => handleCheckInChange(e.target.value),
+                        }}
+                    />
+                    <FormField
+                        label="Ngày trả phòng (Check-out)"
+                        required
+                        mono
+                        error={dateError}
+                        inputProps={{
+                            type: 'date',
+                            value: checkOut,
+                            onChange: (e) => handleCheckOutChange(e.target.value),
+                        }}
+                    />
+                </div>
+
+                {/* Room Availability Calendar */}
+                <div className="flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-label text-label-md text-on-surface flex items-center gap-1.5">
+                            <CalendarBlank size={16} weight="regular" className="text-primary" aria-hidden="true" />
+                            <span>Lịch phòng trống trực quan</span>
+                        </span>
+                        <span className="font-body text-[12px] leading-[16px] text-on-surface-subtle">
+                            Chọn ngày nhận phòng và trả phòng trực tiếp trên lịch
+                        </span>
+                    </div>
+                    <RoomAvailabilityCalendar
+                        roomId={activeRoom.id}
+                        checkIn={checkIn}
+                        checkOut={checkOut}
+                        minDate={isWalkIn ? undefined : todayStr}
+                        onSelectRange={({ checkIn: ci, checkOut: co }) => {
+                            setCheckIn(ci);
+                            setCheckOut(co);
+                            setDateError('');
+                            setConflictInfo(null);
+                        }}
+                    />
+                </div>
+
+                {/* 409 Conflict Recovery Card */}
+                {conflictInfo && (
+                    <div
+                        ref={conflictRef}
+                        role="alert"
+                        className="bg-status-occupied-bg/55 border border-status-occupied-dot/35 rounded-card p-4 flex flex-col gap-3"
+                    >
+                        <div className="flex items-start gap-2.5">
+                            <WarningCircle
+                                size={18}
+                                weight="fill"
+                                className="text-status-occupied-text shrink-0 mt-0.5"
+                                aria-hidden="true"
+                            />
+                            <div className="min-w-0 flex-1">
+                                <h4 className="font-headline text-[15px] leading-[20px] font-semibold text-status-occupied-text">
+                                    Trùng lịch đặt phòng
+                                </h4>
+                                <p className="font-body text-body-sm text-on-surface mt-0.5">
+                                    {conflictInfo.message}
+                                </p>
+                            </div>
+                        </div>
+
+                        {Array.isArray(conflictInfo.conflictingDates) &&
+                            conflictInfo.conflictingDates.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="font-label text-[12px] leading-[16px] text-on-surface-muted mr-1">
+                                        Các đêm bị trùng:
+                                    </span>
+                                    {conflictInfo.conflictingDates.map((dt) => (
+                                        <span
+                                            key={dt}
+                                            className="px-2 py-0.5 rounded-[6px] bg-surface border border-status-occupied-dot/30 font-mono text-mono-xs text-status-occupied-text tabular-nums"
+                                        >
+                                            {dt}
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
+
+                        {conflictInfo.nextAvailableDate && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                    variant="primary"
+                                    size="sm"
+                                    leftIcon={<CalendarBlank size={15} weight="regular" aria-hidden="true" />}
+                                    onClick={handleApplyNextAvailableDate}
+                                >
+                                    {`Đổi sang ngày trống gần nhất (${conflictInfo.nextAvailableDate})`}
+                                </Button>
+                            </div>
+                        )}
+
+                        {Array.isArray(conflictInfo.alternativeRooms) &&
+                            conflictInfo.alternativeRooms.length > 0 && (
+                                <div className="flex flex-col gap-2 pt-2 border-t border-status-occupied-dot/20">
+                                    <span className="font-label text-[12px] leading-[16px] text-on-surface-muted">
+                                        Hoặc chọn phòng còn trống cùng khoảng ngày:
+                                    </span>
+                                    <div className="flex flex-col gap-2">
+                                        {conflictInfo.alternativeRooms.slice(0, 3).map((alt) => (
+                                            <div
+                                                key={alt.id}
+                                                className="bg-surface border border-hairline rounded-control p-3 flex flex-wrap items-center justify-between gap-3"
+                                            >
+                                                <div className="min-w-0 flex-1">
+                                                    <span className="font-mono text-mono-xs uppercase text-on-surface-subtle block">
+                                                        {`PHÒNG ${alt.id}${alt.type ? ` · ${alt.type}` : ''}`}
+                                                    </span>
+                                                    <div className="font-body text-body-sm font-medium text-on-surface truncate">
+                                                        {alt.name}
+                                                    </div>
+                                                    <span className="font-mono text-mono-xs text-primary font-semibold tabular-nums">
+                                                        {`${formatVND(alt.price)} / đêm`}
+                                                    </span>
+                                                </div>
+                                                <Button
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    rightIcon={<ArrowRight size={14} weight="bold" aria-hidden="true" />}
+                                                    onClick={() => handlePickAlternativeRoom(alt)}
+                                                >
+                                                    Chọn phòng này
+                                                </Button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                    </div>
+                )}
+
+                {/* Add-on Services */}
+                <div className="flex flex-col gap-2.5">
+                    <span className="font-label text-label-md text-on-surface">
+                        Dịch vụ gia tăng 5 sao
+                    </span>
+                    <div className="flex flex-col gap-2">
+                        {addonItems.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                                <label
+                                    key={item.key}
+                                    className={[
+                                        'flex items-center justify-between gap-3 p-3.5 rounded-control border cursor-pointer transition-colors duration-150',
+                                        item.checked
+                                            ? 'border-primary bg-primary-soft/45'
+                                            : 'border-hairline bg-surface hover:bg-canvas',
+                                    ].join(' ')}
+                                >
+                                    <span className="flex items-start gap-3 min-w-0">
+                                        <input
+                                            type="checkbox"
+                                            checked={item.checked}
+                                            onChange={(e) => item.onToggle(e.target.checked)}
+                                            className="mt-0.5 w-4 h-4 rounded border-hairline text-primary focus:ring-primary accent-[#0F5132] cursor-pointer shrink-0"
+                                        />
+                                        <span className="min-w-0 flex flex-col">
+                                            <span className="font-body text-body-sm font-medium text-on-surface flex items-center gap-1.5">
+                                                <Icon
+                                                    size={16}
+                                                    weight="regular"
+                                                    className={
+                                                        item.checked
+                                                            ? 'text-primary shrink-0'
+                                                            : 'text-on-surface-muted shrink-0'
+                                                    }
+                                                    aria-hidden="true"
+                                                />
+                                                <span>{item.name}</span>
+                                            </span>
+                                            <span className="font-body text-[12px] leading-[16px] text-on-surface-subtle mt-0.5">
+                                                {item.subtitle}
+                                            </span>
+                                        </span>
+                                    </span>
+                                    <span className="text-right shrink-0 flex flex-col items-end">
+                                        <span className="font-mono text-mono-md text-on-surface tabular-nums">
+                                            {item.priceLabel}
+                                        </span>
+                                        {item.lineTotal != null && nights > 1 && (
+                                            <span className="font-mono text-mono-xs text-primary tabular-nums">
+                                                {formatVND(item.lineTotal)}
+                                            </span>
+                                        )}
+                                    </span>
+                                </label>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* Deposit & Payment Method */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField label="Mức đặt cọc">
+                        <FormSelect
+                            value={depositPercent}
+                            onChange={(e) => setDepositPercent(e.target.value)}
+                        >
+                            <option value="50">Đặt cọc 50% (Đảm bảo giữ phòng 5 sao)</option>
+                            <option value="100">Thanh toán toàn bộ 100%</option>
+                            <option value="0">Thanh toán khi nhận phòng (0% cọc)</option>
+                        </FormSelect>
+                    </FormField>
+
+                    <FormField label="Phương thức thanh toán cọc">
+                        <FormSelect
+                            value={paymentMethod}
+                            onChange={(e) => setPaymentMethod(e.target.value)}
+                        >
+                            <option value="VietQR">Chuyển khoản VietQR NAPAS 24/7</option>
+                            <option value="Thẻ tín dụng">Thẻ quốc tế (Visa / Mastercard)</option>
+                            <option value="Tiền mặt">Tiền mặt tại quầy lễ tân</option>
+                        </FormSelect>
+                    </FormField>
+                </div>
+
+                {/* Real-time Price Breakdown & Deposit Highlight */}
+                <div className="flex flex-col gap-3">
+                    <div className="bg-canvas border border-hairline rounded-card p-4 flex flex-col gap-2">
+                        <div className="flex items-center justify-between text-body-sm">
+                            <span className="text-on-surface-muted">Thời gian lưu trú</span>
+                            <span className="font-mono text-mono-md text-on-surface tabular-nums">
+                                {nights} đêm
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between text-body-sm">
+                            <span className="text-on-surface-muted">Tiền phòng gốc</span>
+                            <span className="font-mono text-mono-md text-on-surface tabular-nums">
+                                {formatVND(roomPriceTotal)}
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between text-body-sm">
+                            <span className="text-on-surface-muted">Phí dịch vụ gia tăng</span>
+                            <span className="font-mono text-mono-md text-on-surface tabular-nums">
+                                {formatVND(addonTotal)}
+                            </span>
+                        </div>
+                        <div className="border-t border-hairline pt-2.5 mt-1 flex items-center justify-between">
+                            <span className="font-label text-label-md text-on-surface">
+                                Tổng giá trị đơn phòng
+                            </span>
+                            <span className="font-mono text-[16px] leading-[22px] font-semibold text-on-surface tabular-nums">
+                                {formatVND(grandTotal)}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div className="bg-primary-soft border border-primary-border rounded-control p-4 flex items-center justify-between gap-4">
+                        <div className="min-w-0">
+                            <p className="font-label text-label-md text-on-primary-soft">
+                                Số tiền cần đặt cọc ngay
+                            </p>
+                            <p className="font-mono text-mono-xs text-on-surface-muted tabular-nums mt-0.5">
+                                {`Mức cọc ${depPct}% · ${paymentMethod}`}
+                            </p>
+                        </div>
+                        <span className="font-mono text-title-md text-primary font-semibold tabular-nums shrink-0">
+                            {formatVND(depositNeeded)}
+                        </span>
+                    </div>
+                </div>
+            </form>
+        </ModalShell>
+    );
+}

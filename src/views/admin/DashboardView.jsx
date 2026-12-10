@@ -2,20 +2,47 @@
  * ============================================================================
  * VIEW: DashboardView
  * ============================================================================
- * Hiển thị Dashboard Doanh Thu 3 Năm, Biểu đồ Chart.js, Bảng ma trận đối soát & Xuất Excel
+ * Hiển thị Dashboard Doanh Thu 3 Năm (Architectural Light Mode - Density 8),
+ * Biểu đồ Chart.js, Bảng ma trận đối soát 12 tháng & Xuất Excel (.xlsx).
  */
 
 import React, { useState, useEffect, useRef } from 'react';
+import Chart from 'chart.js/auto';
+import * as XLSX from 'xlsx';
+import {
+    ArrowDown,
+    ArrowRight,
+    ArrowUp,
+    Buildings,
+    CalendarBlank,
+    ChartLineUp,
+    ChartPieSlice,
+    DoorOpen,
+    DownloadSimple,
+    FileXls,
+    Table,
+    TrendUp,
+    UserCheck,
+    Wallet,
+} from '@phosphor-icons/react';
 import { formatVND, isConfirmedTransaction } from '../../models/TransactionModel.js';
+import { Button, EmptyState, StatusPill } from '../../components/ui/index.js';
+
+const FONT_SANS = '"Geist Variable", "Geist", "Be Vietnam Pro", system-ui, sans-serif';
+const FONT_MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
+const DONUT_PALETTE = ['#0F5132', '#18181B', '#52525B', '#0284C7', '#D97706', '#94A3B8'];
+
+const SELECT_CLASS =
+    'min-h-[44px] rounded-control border border-hairline bg-surface px-3 py-2 text-on-surface transition-[border-color,box-shadow] duration-150 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer';
 
 export default function DashboardView({
-    rooms,
-    bookings,
-    transactions,
-    historicalRevenue,
+    rooms = [],
+    bookings = [],
+    transactions = [],
+    historicalRevenue = { monthly: [] },
     checkPermission,
     onNavigateTab,
-    addToast
+    addToast,
 }) {
     const [yearFilter, setYearFilter] = useState('2026');
     const [periodFilter, setPeriodFilter] = useState('ALL');
@@ -30,6 +57,8 @@ export default function DashboardView({
     const canViewKpi = checkPermission('view_kpi');
     const canViewRev = checkPermission('view_revenue');
     const canManageBookings = checkPermission('manage_bookings');
+
+    const monthlyData = historicalRevenue?.monthly || [];
 
     // Filter target months
     let targetMonths = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -50,27 +79,53 @@ export default function DashboardView({
     let filtered25 = 0;
     let filtered26 = 0;
 
-    targetMonths.forEach(m => {
-        const d24 = historicalRevenue.monthly.find(x => x.year === 2024 && x.month === m) || { total: 0, roomRevenue: 0, serviceRevenue: 0, nights: 0, depositCollected: 0, occ: 0 };
-        const d25 = historicalRevenue.monthly.find(x => x.year === 2025 && x.month === m) || { total: 0, roomRevenue: 0, serviceRevenue: 0, nights: 0, depositCollected: 0, occ: 0 };
-        const d26 = historicalRevenue.monthly.find(x => x.year === 2026 && x.month === m) || { total: 0, roomRevenue: 0, serviceRevenue: 0, nights: 0, depositCollected: 0, occ: 0 };
+    targetMonths.forEach((m) => {
+        const d24 = monthlyData.find((x) => x.year === 2024 && x.month === m) || {
+            total: 0,
+            roomRevenue: 0,
+            serviceRevenue: 0,
+            nights: 0,
+            depositCollected: 0,
+            occ: 0,
+        };
+        const d25 = monthlyData.find((x) => x.year === 2025 && x.month === m) || {
+            total: 0,
+            roomRevenue: 0,
+            serviceRevenue: 0,
+            nights: 0,
+            depositCollected: 0,
+            occ: 0,
+        };
+        const d26 = monthlyData.find((x) => x.year === 2026 && x.month === m) || {
+            total: 0,
+            roomRevenue: 0,
+            serviceRevenue: 0,
+            nights: 0,
+            depositCollected: 0,
+            occ: 0,
+        };
 
         filtered24 += d24.total;
         filtered25 += d25.total;
         filtered26 += d26.total;
 
-        let monthTotal = 0, monthRoom = 0, monthService = 0, monthNights = 0, monthDep = 0, monthOcc = 0;
+        let monthTotal = 0;
+        let monthRoom = 0;
+        let monthService = 0;
+        let monthNights = 0;
+        let monthDep = 0;
+        let monthOcc = 0;
 
         if (yearFilter === 'ALL') {
-            monthTotal = (d24.total + d25.total + d26.total);
-            monthRoom = (d24.roomRevenue + d25.roomRevenue + d26.roomRevenue);
-            monthService = (d24.serviceRevenue + d25.serviceRevenue + d26.serviceRevenue);
-            monthNights = (d24.nights + d25.nights + d26.nights);
-            monthDep = (d24.depositCollected + d25.depositCollected + d26.depositCollected);
+            monthTotal = d24.total + d25.total + d26.total;
+            monthRoom = d24.roomRevenue + d25.roomRevenue + d26.roomRevenue;
+            monthService = d24.serviceRevenue + d25.serviceRevenue + d26.serviceRevenue;
+            monthNights = d24.nights + d25.nights + d26.nights;
+            monthDep = d24.depositCollected + d25.depositCollected + d26.depositCollected;
             monthOcc = Math.round((d24.occ + d25.occ + d26.occ) / 3);
         } else {
             const y = parseInt(yearFilter, 10);
-            const d = y === 2024 ? d24 : (y === 2025 ? d25 : d26);
+            const d = y === 2024 ? d24 : y === 2025 ? d25 : d26;
             monthTotal = d.total;
             monthRoom = d.roomRevenue;
             monthService = d.serviceRevenue;
@@ -113,79 +168,106 @@ export default function DashboardView({
 
     // Quick room KPIs
     const totalRooms = rooms.length;
-    const availableRooms = rooms.filter(r => r.status === 'Trống').length;
-    const occupiedRooms = rooms.filter(r => r.status === 'Đang thuê').length;
-    const reservedRooms = rooms.filter(r => r.status === 'Đã đặt').length;
+    const availableRooms = rooms.filter((r) => r.status === 'Trống').length;
+    const occupiedRooms = rooms.filter((r) => r.status === 'Đang thuê').length;
+    const reservedRooms = rooms.filter((r) => r.status === 'Đã đặt').length;
     const confirmedTransactions = (transactions || []).filter(isConfirmedTransaction);
     const totalCollected = confirmedTransactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
-    const totalDepositHolding = bookings.filter(b => b.status === 'Chờ check-in' || b.status === 'Đã check-in')
-                                        .reduce((sum, b) => sum + (b.paidAmount !== undefined && b.paidAmount !== null ? Number(b.paidAmount) : 0), 0);
+    const totalDepositHolding = bookings
+        .filter((b) => b.status === 'Chờ check-in' || b.status === 'Đã check-in')
+        .reduce(
+            (sum, b) => sum + (b.paidAmount !== undefined && b.paidAmount !== null ? Number(b.paidAmount) : 0),
+            0
+        );
     const occRate = totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0;
 
-    // Charts Initialization
+    // Charts Initialization via direct Chart.js import
     useEffect(() => {
-        if (!window.Chart) return;
+        if (!canViewRev) {
+            if (chartTrendInstance.current) {
+                chartTrendInstance.current.destroy();
+                chartTrendInstance.current = null;
+            }
+            if (chartDonutInstance.current) {
+                chartDonutInstance.current.destroy();
+                chartDonutInstance.current = null;
+            }
+            return undefined;
+        }
 
-        const monthNames = targetMonths.map(m => `Tháng ${m}`);
-        const data2024 = targetMonths.map(m => {
-            const item = historicalRevenue.monthly.find(x => x.year === 2024 && x.month === m);
+        const monthNames = targetMonths.map((m) => `T${m}`);
+        const data2024 = targetMonths.map((m) => {
+            const item = monthlyData.find((x) => x.year === 2024 && x.month === m);
             return item ? Math.round(item.total / 1000000) : 0;
         });
-        const data2025 = targetMonths.map(m => {
-            const item = historicalRevenue.monthly.find(x => x.year === 2025 && x.month === m);
+        const data2025 = targetMonths.map((m) => {
+            const item = monthlyData.find((x) => x.year === 2025 && x.month === m);
             return item ? Math.round(item.total / 1000000) : 0;
         });
-        const data2026 = targetMonths.map(m => {
-            const item = historicalRevenue.monthly.find(x => x.year === 2026 && x.month === m);
+        const data2026 = targetMonths.map((m) => {
+            const item = monthlyData.find((x) => x.year === 2026 && x.month === m);
             return item ? Math.round(item.total / 1000000) : 0;
         });
 
-        // 1. Line Chart
+        // 1. 3-Year Revenue Line Chart
         if (chartTrendRef.current) {
             if (chartTrendInstance.current) {
                 chartTrendInstance.current.destroy();
+                chartTrendInstance.current = null;
             }
 
             const datasets = [];
-            if (yearFilter === 'ALL' || yearFilter === '2024') {
+            if (yearFilter === 'ALL' || yearFilter === '2026') {
                 datasets.push({
-                    label: 'Năm 2024 (Triệu VNĐ)',
-                    data: data2024,
-                    borderColor: '#94a3b8',
-                    backgroundColor: 'rgba(148, 163, 184, 0.15)',
-                    borderWidth: 2,
+                    label: '2026 (Triệu ₫)',
+                    data: data2026,
+                    borderColor: '#0F5132',
+                    backgroundColor: 'rgba(15, 81, 50, 0.08)',
+                    borderWidth: 3,
                     tension: 0.35,
-                    fill: false
+                    fill: true,
+                    pointBackgroundColor: '#0F5132',
+                    pointBorderColor: '#FFFFFF',
+                    pointBorderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
                 });
             }
             if (yearFilter === 'ALL' || yearFilter === '2025') {
                 datasets.push({
-                    label: 'Năm 2025 (Triệu VNĐ)',
+                    label: '2025 (Triệu ₫)',
                     data: data2025,
-                    borderColor: '#3b82f6',
-                    backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                    borderWidth: 2.5,
+                    borderColor: '#18181B',
+                    backgroundColor: 'rgba(24, 24, 27, 0.06)',
+                    borderWidth: 2,
                     tension: 0.35,
-                    fill: false
+                    fill: false,
+                    pointBackgroundColor: '#18181B',
+                    pointBorderColor: '#FFFFFF',
+                    pointBorderWidth: 1.5,
+                    pointRadius: 3,
+                    pointHoverRadius: 5,
                 });
             }
-            if (yearFilter === 'ALL' || yearFilter === '2026') {
+            if (yearFilter === 'ALL' || yearFilter === '2024') {
                 datasets.push({
-                    label: 'Năm 2026 (Triệu VNĐ)',
-                    data: data2026,
-                    borderColor: '#d4af37',
-                    backgroundColor: 'rgba(212, 175, 55, 0.22)',
-                    borderWidth: 3.5,
+                    label: '2024 (Triệu ₫)',
+                    data: data2024,
+                    borderColor: '#A1A1AA',
+                    backgroundColor: 'rgba(161, 161, 170, 0.06)',
+                    borderWidth: 1.5,
+                    borderDash: [4, 4],
                     tension: 0.35,
-                    fill: true,
-                    pointBackgroundColor: '#d4af37',
-                    pointBorderColor: '#ffffff',
-                    pointBorderWidth: 2,
-                    pointRadius: 5
+                    fill: false,
+                    pointBackgroundColor: '#A1A1AA',
+                    pointBorderColor: '#FFFFFF',
+                    pointBorderWidth: 1,
+                    pointRadius: 2.5,
+                    pointHoverRadius: 4,
                 });
             }
 
-            chartTrendInstance.current = new window.Chart(chartTrendRef.current, {
+            chartTrendInstance.current = new Chart(chartTrendRef.current, {
                 type: 'line',
                 data: { labels: monthNames, datasets },
                 options: {
@@ -193,87 +275,137 @@ export default function DashboardView({
                     maintainAspectRatio: false,
                     interaction: { intersect: false, mode: 'index' },
                     plugins: {
-                        legend: { position: 'top', labels: { font: { family: 'Plus Jakarta Sans', weight: '600' } } },
+                        legend: {
+                            position: 'top',
+                            align: 'end',
+                            labels: {
+                                usePointStyle: true,
+                                boxWidth: 8,
+                                boxHeight: 8,
+                                padding: 16,
+                                color: '#52525B',
+                                font: { family: FONT_SANS, size: 12, weight: '500' },
+                            },
+                        },
                         tooltip: {
+                            backgroundColor: '#18181B',
+                            titleColor: '#FFFFFF',
+                            bodyColor: '#F8F9FA',
+                            padding: 12,
+                            cornerRadius: 10,
+                            titleFont: { family: FONT_SANS, size: 12, weight: '600' },
+                            bodyFont: { family: FONT_MONO, size: 12 },
                             callbacks: {
-                                label: ctx => `${ctx.dataset.label}: ${ctx.raw.toLocaleString('vi-VN')} Tr ₫ (${(ctx.raw * 1000000).toLocaleString('vi-VN')} ₫)`
-                            }
-                        }
+                                label: (ctx) =>
+                                    `${ctx.dataset.label}: ${Number(ctx.raw).toLocaleString('vi-VN')} Tr ₫ (${(
+                                        Number(ctx.raw) * 1000000
+                                    ).toLocaleString('vi-VN')} ₫)`,
+                            },
+                        },
                     },
                     scales: {
                         y: {
                             beginAtZero: true,
-                            ticks: { callback: v => v + ' Tr ₫', font: { family: 'Plus Jakarta Sans' } },
-                            grid: { color: 'rgba(226, 232, 240, 0.6)' }
+                            border: { display: false },
+                            ticks: {
+                                color: '#71717A',
+                                callback: (v) => `${Number(v).toLocaleString('vi-VN')} Tr`,
+                                font: { family: FONT_MONO, size: 11 },
+                            },
+                            grid: { color: '#E4E4E7' },
                         },
                         x: {
-                            ticks: { font: { family: 'Plus Jakarta Sans', weight: '600' } },
-                            grid: { display: false }
-                        }
-                    }
-                }
+                            border: { color: '#E4E4E7' },
+                            ticks: {
+                                color: '#52525B',
+                                font: { family: FONT_SANS, size: 12, weight: '500' },
+                            },
+                            grid: { display: false },
+                        },
+                    },
+                },
             });
         }
 
-        // 2. Donut Chart
+        // 2. Architectural Doughnut Chart
         if (chartDonutRef.current) {
             if (chartDonutInstance.current) {
                 chartDonutInstance.current.destroy();
+                chartDonutInstance.current = null;
             }
 
-            let dLabels = [], dData = [], dColors = [];
+            let dLabels = [];
+            let dData = [];
             let hasDonutData = false;
+
             if (donutMode === 'room') {
                 const roomTypeCounts = {};
-                (bookings || []).forEach(b => {
-                    const r = (rooms || []).find(rm => rm.id === b.roomId);
-                    const type = r ? (r.type || r.name) : (b.roomName || 'Hạng phòng khác');
+                (bookings || []).forEach((b) => {
+                    const r = (rooms || []).find((rm) => rm.id === b.roomId);
+                    const type = r ? r.type || r.name : b.roomName || 'Hạng phòng khác';
                     roomTypeCounts[type] = (roomTypeCounts[type] || 0) + 1;
                 });
                 dLabels = Object.keys(roomTypeCounts);
                 dData = Object.values(roomTypeCounts);
                 hasDonutData = dLabels.length > 0;
-                dColors = ['#d4af37', '#0284c7', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899'];
             } else {
                 const methodAmounts = {};
-                confirmedTransactions.forEach(t => {
+                confirmedTransactions.forEach((t) => {
                     const m = t.method || 'VietQR';
                     methodAmounts[m] = (methodAmounts[m] || 0) + (Number(t.amount) || 0);
                 });
                 dLabels = Object.keys(methodAmounts);
                 dData = Object.values(methodAmounts);
-                hasDonutData = dLabels.length > 0 && dData.some(v => v > 0);
-                dColors = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6'];
+                hasDonutData = dLabels.length > 0 && dData.some((v) => v > 0);
             }
 
+            let dColors = dLabels.map((_, idx) => DONUT_PALETTE[idx % DONUT_PALETTE.length]);
             if (!hasDonutData) {
                 dLabels = ['Chưa có dữ liệu'];
                 dData = [1];
-                dColors = ['#e2e8f0'];
+                dColors = ['#E4E4E7'];
             }
 
-            chartDonutInstance.current = new window.Chart(chartDonutRef.current, {
+            chartDonutInstance.current = new Chart(chartDonutRef.current, {
                 type: 'doughnut',
                 data: {
                     labels: dLabels,
-                    datasets: [{
-                        data: dData,
-                        backgroundColor: dColors,
-                        borderWidth: 2,
-                        borderColor: '#ffffff'
-                    }]
+                    datasets: [
+                        {
+                            data: dData,
+                            backgroundColor: dColors,
+                            borderWidth: 2,
+                            borderColor: '#FFFFFF',
+                            hoverOffset: 4,
+                        },
+                    ],
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    cutout: '66%',
                     plugins: {
                         legend: {
                             position: 'bottom',
-                            labels: { boxWidth: 12, padding: 12, font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' } }
+                            labels: {
+                                usePointStyle: true,
+                                boxWidth: 8,
+                                boxHeight: 8,
+                                padding: 14,
+                                color: '#52525B',
+                                font: { family: FONT_SANS, size: 12, weight: '500' },
+                            },
                         },
                         tooltip: {
+                            backgroundColor: '#18181B',
+                            titleColor: '#FFFFFF',
+                            bodyColor: '#F8F9FA',
+                            padding: 12,
+                            cornerRadius: 10,
+                            titleFont: { family: FONT_SANS, size: 12, weight: '600' },
+                            bodyFont: { family: FONT_MONO, size: 12 },
                             callbacks: {
-                                label: ctx => {
+                                label: (ctx) => {
                                     if (!hasDonutData) return 'Chưa có dữ liệu thực tế';
                                     const sum = ctx.dataset.data.reduce((a, b) => a + b, 0);
                                     const pct = sum > 0 ? Math.round((ctx.raw / sum) * 100) : 0;
@@ -281,153 +413,228 @@ export default function DashboardView({
                                         return `${ctx.label}: ${ctx.raw} đơn (${pct}%)`;
                                     }
                                     return `${ctx.label}: ${formatVND(ctx.raw)} (${pct}%)`;
-                                }
-                            }
-                        }
+                                },
+                            },
+                        },
                     },
-                    cutout: '62%'
-                }
+                },
             });
         }
 
         return () => {
-            if (chartTrendInstance.current) chartTrendInstance.current.destroy();
-            if (chartDonutInstance.current) chartDonutInstance.current.destroy();
+            if (chartTrendInstance.current) {
+                chartTrendInstance.current.destroy();
+                chartTrendInstance.current = null;
+            }
+            if (chartDonutInstance.current) {
+                chartDonutInstance.current.destroy();
+                chartDonutInstance.current = null;
+            }
         };
     }, [yearFilter, periodFilter, roomTypeFilter, donutMode, historicalRevenue, bookings, rooms, transactions, canViewRev]);
 
-    // Export Excel via SheetJS
-    const handleExportExcel = mode => {
+    // Export Excel via SheetJS direct import (2 sheets preserved)
+    const handleExportExcel = (mode) => {
         if (!canViewRev) {
-            addToast('Từ chối quyền hạn', 'Tài khoản không có quyền trích xuất dữ liệu doanh thu.', 'danger');
+            addToast?.('Từ chối quyền hạn', 'Tài khoản không có quyền trích xuất dữ liệu doanh thu.', 'danger');
             return;
         }
 
-        if (typeof window.XLSX !== 'undefined') {
-            const XLSX = window.XLSX;
-            const wb = XLSX.utils.book_new();
+        const wb = XLSX.utils.book_new();
 
-            const summarySheetData = [
-                ["THE GRAND HORIZON LUXURY RESORT & HOTEL"],
-                ["BÁO CÁO KẾT QUẢ KINH DOANH & TỔNG HỢP DOANH THU 3 NĂM (2024 - 2026)"],
-                [`Thời gian xuất: ${new Date().toLocaleString('vi-VN')} | Đơn vị tính: VNĐ | Kiểm toán: Ban Tài Chính Khách Sạn`],
-                [],
-                [
-                    "Tháng / Kỳ Báo Cáo",
-                    "Doanh Thu 2024 (VNĐ)",
-                    "Doanh Thu 2025 (VNĐ)",
-                    "Doanh Thu 2026 (VNĐ)",
-                    "Tăng Trưởng 2025 vs 2024",
-                    "Tăng Trưởng 2026 vs 2025",
-                    "Đêm Phòng (2026)",
-                    "Tỷ Lệ Lấp Đầy (2026)",
-                    "Giá TB ADR (2026) (VNĐ)"
-                ]
-            ];
+        const summarySheetData = [
+            ['THE GRAND HORIZON LUXURY RESORT & HOTEL'],
+            ['BÁO CÁO KẾT QUẢ KINH DOANH & TỔNG HỢP DOANH THU 3 NĂM (2024 - 2026)'],
+            [`Thời gian xuất: ${new Date().toLocaleString('vi-VN')} | Đơn vị tính: VNĐ | Kiểm toán: Ban Tài Chính Khách Sạn`],
+            [],
+            [
+                'Tháng / Kỳ Báo Cáo',
+                'Doanh Thu 2024 (VNĐ)',
+                'Doanh Thu 2025 (VNĐ)',
+                'Doanh Thu 2026 (VNĐ)',
+                'Tăng Trưởng 2025 vs 2024',
+                'Tăng Trưởng 2026 vs 2025',
+                'Đêm Phòng (2026)',
+                'Tỷ Lệ Lấp Đầy (2026)',
+                'Giá TB ADR (2026) (VNĐ)',
+            ],
+        ];
 
-            let tot24 = 0, tot25 = 0, tot26 = 0, totNights26 = 0, totOcc26 = 0;
-            for (let m = 1; m <= 12; m++) {
-                const d24 = historicalRevenue.monthly.find(x => x.year === 2024 && x.month === m) || { total: 0 };
-                const d25 = historicalRevenue.monthly.find(x => x.year === 2025 && x.month === m) || { total: 0 };
-                const d26 = historicalRevenue.monthly.find(x => x.year === 2026 && x.month === m) || { total: 0, nights: 0, occ: 0, adr: 0 };
+        let tot24 = 0;
+        let tot25 = 0;
+        let tot26 = 0;
+        let totNights26 = 0;
+        let totOcc26 = 0;
 
-                let t24 = d24.total;
-                let t25 = d25.total;
-                let t26 = d26.total;
+        for (let m = 1; m <= 12; m++) {
+            const d24 = monthlyData.find((x) => x.year === 2024 && x.month === m) || { total: 0 };
+            const d25 = monthlyData.find((x) => x.year === 2025 && x.month === m) || { total: 0 };
+            const d26 = monthlyData.find((x) => x.year === 2026 && x.month === m) || {
+                total: 0,
+                nights: 0,
+                occ: 0,
+                adr: 0,
+            };
 
-                tot24 += t24;
-                tot25 += t25;
-                tot26 += t26;
-                totNights26 += d26.nights;
-                totOcc26 += d26.occ || 0;
+            const t24 = d24.total;
+            const t25 = d25.total;
+            const t26 = d26.total;
 
-                const g25_24 = t24 > 0 ? (((t25 - t24) / t24) * 100).toFixed(1) + '%' : 'N/A';
-                const g26_25 = t25 > 0 ? (((t26 - t25) / t25) * 100).toFixed(1) + '%' : 'N/A';
+            tot24 += t24;
+            tot25 += t25;
+            tot26 += t26;
+            totNights26 += d26.nights;
+            totOcc26 += d26.occ || 0;
 
-                summarySheetData.push([
-                    `Tháng ${m < 10 ? '0' + m : m}`,
-                    t24, t25, t26, g25_24, g26_25, d26.nights, d26.occ + '%', d26.adr
-                ]);
-            }
-
-            const grandG25_24 = tot24 > 0 ? (((tot25 - tot24) / tot24) * 100).toFixed(1) + '%' : 'N/A';
-            const grandG26_25 = tot25 > 0 ? (((tot26 - tot25) / tot25) * 100).toFixed(1) + '%' : 'N/A';
-            const grandADR = totNights26 > 0 ? Math.round(tot26 / totNights26) : 0;
-            const excelGrandOcc26 = Math.round(totOcc26 / 12);
+            const g25_24 = t24 > 0 ? (((t25 - t24) / t24) * 100).toFixed(1) + '%' : 'N/A';
+            const g26_25 = t25 > 0 ? (((t26 - t25) / t25) * 100).toFixed(1) + '%' : 'N/A';
 
             summarySheetData.push([
-                "TỔNG CỘNG CẢ NĂM", tot24, tot25, tot26, grandG25_24, grandG26_25, totNights26, `${excelGrandOcc26}%`, grandADR
+                `Tháng ${m < 10 ? '0' + m : m}`,
+                t24,
+                t25,
+                t26,
+                g25_24,
+                g26_25,
+                d26.nights,
+                d26.occ + '%',
+                d26.adr,
             ]);
-
-            const wsSummary = XLSX.utils.aoa_to_sheet(summarySheetData);
-            wsSummary['!cols'] = [
-                { wch: 18 }, { wch: 22 }, { wch: 22 }, { wch: 22 }, { wch: 22 }, { wch: 22 }, { wch: 18 }, { wch: 18 }, { wch: 22 }
-            ];
-            XLSX.utils.book_append_sheet(wb, wsSummary, "BaoCao_TongHop_3Nam");
-
-            // Sheet 2: Chi tiết giao dịch thực tế
-            const bookingMap = new Map((bookings || []).map(b => [b.id, b]));
-            const allTx = (transactions || []).map(t => {
-                const b = bookingMap.get(t.bookingId);
-                const dateStr = t.date || t.createdAt || '';
-                const yearMatch = String(dateStr).match(/(20\d{2})/);
-                const parsedYear = t.year || (yearMatch ? Number(yearMatch[1]) : new Date().getFullYear());
-                const nights = b?.nights || 1;
-                const serviceAmount = b?.minibar || 0;
-                const totalAmount = b?.totalAmount ?? t.amount ?? 0;
-                const roomAmount = Math.max(0, totalAmount - serviceAmount);
-                return {
-                    id: t.id || '',
-                    bookingId: t.bookingId || '',
-                    date: dateStr || '---',
-                    year: parsedYear,
-                    customerName: t.customerName || b?.customerName || '---',
-                    cccd: b?.cccd || '---',
-                    phone: b?.phone || '---',
-                    roomName: b?.roomName || '---',
-                    nights,
-                    roomAmount,
-                    serviceAmount,
-                    depositAmount: b?.depositAmount || 0,
-                    totalAmount,
-                    method: t.method || '---',
-                    status: b?.status || t.status || t.type || 'Đã ghi nhận'
-                };
-            });
-            const txSheetData = [
-                ["Mã Giao Dịch", "Mã Booking", "Thời Gian", "Năm", "Họ Tên Khách", "Số CCCD", "Số ĐT", "Hạng Phòng", "Đêm", "Tiền Phòng", "Dịch Vụ", "Tiền Cọc", "Tổng Tiền", "Phương Thức", "Trạng Thái"]
-            ];
-            allTx.forEach(t => {
-                txSheetData.push([
-                    t.id, t.bookingId, t.date, t.year, t.customerName, t.cccd, t.phone, t.roomName, t.nights, t.roomAmount, t.serviceAmount, t.depositAmount, t.totalAmount, t.method, t.status
-                ]);
-            });
-
-            const wsTx = XLSX.utils.aoa_to_sheet(txSheetData);
-            XLSX.utils.book_append_sheet(wb, wsTx, "ChiTiet_GiaoDich");
-
-            const fileName = mode === 'detailed'
-                ? `Grand_Hotel_Chi_Tiet_Giao_Dich_3_Nam_2024_2026.xlsx`
-                : `Grand_Hotel_Bao_Cao_Doanh_Thu_3_Nam_2024_2026.xlsx`;
-
-            XLSX.writeFile(wb, fileName);
-            addToast('Xuất Excel Thành Công', `Đã tải xuống bảng tính: ${fileName}`, 'success');
-        } else {
-            addToast('Thông báo', 'Đang nạp thư viện xuất Excel, vui lòng thử lại sau giây lát.', 'info');
         }
+
+        const grandG25_24 = tot24 > 0 ? (((tot25 - tot24) / tot24) * 100).toFixed(1) + '%' : 'N/A';
+        const grandG26_25 = tot25 > 0 ? (((tot26 - tot25) / tot25) * 100).toFixed(1) + '%' : 'N/A';
+        const grandADR = totNights26 > 0 ? Math.round(tot26 / totNights26) : 0;
+        const excelGrandOcc26 = Math.round(totOcc26 / 12);
+
+        summarySheetData.push([
+            'TỔNG CỘNG CẢ NĂM',
+            tot24,
+            tot25,
+            tot26,
+            grandG25_24,
+            grandG26_25,
+            totNights26,
+            `${excelGrandOcc26}%`,
+            grandADR,
+        ]);
+
+        const wsSummary = XLSX.utils.aoa_to_sheet(summarySheetData);
+        wsSummary['!cols'] = [
+            { wch: 18 },
+            { wch: 22 },
+            { wch: 22 },
+            { wch: 22 },
+            { wch: 22 },
+            { wch: 22 },
+            { wch: 18 },
+            { wch: 18 },
+            { wch: 22 },
+        ];
+        XLSX.utils.book_append_sheet(wb, wsSummary, 'BaoCao_TongHop_3Nam');
+
+        // Sheet 2: Chi tiết giao dịch thực tế
+        const bookingMap = new Map((bookings || []).map((b) => [b.id, b]));
+        const allTx = (transactions || []).map((t) => {
+            const b = bookingMap.get(t.bookingId);
+            const dateStr = t.date || t.createdAt || '';
+            const yearMatch = String(dateStr).match(/(20\d{2})/);
+            const parsedYear = t.year || (yearMatch ? Number(yearMatch[1]) : new Date().getFullYear());
+            const nights = b?.nights || 1;
+            const serviceAmount = b?.minibar || 0;
+            const totalAmount = b?.totalAmount ?? t.amount ?? 0;
+            const roomAmount = Math.max(0, totalAmount - serviceAmount);
+            return {
+                id: t.id || '',
+                bookingId: t.bookingId || '',
+                date: dateStr || '---',
+                year: parsedYear,
+                customerName: t.customerName || b?.customerName || '---',
+                cccd: b?.cccd || '---',
+                phone: b?.phone || '---',
+                roomName: b?.roomName || '---',
+                nights,
+                roomAmount,
+                serviceAmount,
+                depositAmount: b?.depositAmount || 0,
+                totalAmount,
+                method: t.method || '---',
+                status: b?.status || t.status || t.type || 'Đã ghi nhận',
+            };
+        });
+
+        const txSheetData = [
+            [
+                'Mã Giao Dịch',
+                'Mã Booking',
+                'Thời Gian',
+                'Năm',
+                'Họ Tên Khách',
+                'Số CCCD',
+                'Số ĐT',
+                'Hạng Phòng',
+                'Đêm',
+                'Tiền Phòng',
+                'Dịch Vụ',
+                'Tiền Cọc',
+                'Tổng Tiền',
+                'Phương Thức',
+                'Trạng Thái',
+            ],
+        ];
+        allTx.forEach((t) => {
+            txSheetData.push([
+                t.id,
+                t.bookingId,
+                t.date,
+                t.year,
+                t.customerName,
+                t.cccd,
+                t.phone,
+                t.roomName,
+                t.nights,
+                t.roomAmount,
+                t.serviceAmount,
+                t.depositAmount,
+                t.totalAmount,
+                t.method,
+                t.status,
+            ]);
+        });
+
+        const wsTx = XLSX.utils.aoa_to_sheet(txSheetData);
+        XLSX.utils.book_append_sheet(wb, wsTx, 'ChiTiet_GiaoDich');
+
+        const fileName =
+            mode === 'detailed'
+                ? 'Grand_Hotel_Chi_Tiet_Giao_Dich_3_Nam_2024_2026.xlsx'
+                : 'Grand_Hotel_Bao_Cao_Doanh_Thu_3_Nam_2024_2026.xlsx';
+
+        XLSX.writeFile(wb, fileName);
+        addToast?.('Xuất Excel Thành Công', `Đã tải xuống bảng tính: ${fileName}`, 'success');
     };
 
     // Matrix rows computation
-    let grand24 = 0, grand25 = 0, grand26 = 0, grandNights26 = 0, grandOccSum26 = 0;
+    let grand24 = 0;
+    let grand25 = 0;
+    let grand26 = 0;
+    let grandNights26 = 0;
+    let grandOccSum26 = 0;
     const matrixRows = [];
-    for (let m = 1; m <= 12; m++) {
-        const d24 = historicalRevenue.monthly.find(x => x.year === 2024 && x.month === m) || { total: 0 };
-        const d25 = historicalRevenue.monthly.find(x => x.year === 2025 && x.month === m) || { total: 0 };
-        const d26 = historicalRevenue.monthly.find(x => x.year === 2026 && x.month === m) || { total: 0, nights: 0, occ: 0, adr: 0 };
 
-        let t24 = d24.total;
-        let t25 = d25.total;
-        let t26 = d26.total;
+    for (let m = 1; m <= 12; m++) {
+        const d24 = monthlyData.find((x) => x.year === 2024 && x.month === m) || { total: 0 };
+        const d25 = monthlyData.find((x) => x.year === 2025 && x.month === m) || { total: 0 };
+        const d26 = monthlyData.find((x) => x.year === 2026 && x.month === m) || {
+            total: 0,
+            nights: 0,
+            occ: 0,
+            adr: 0,
+        };
+
+        const t24 = d24.total;
+        const t25 = d25.total;
+        const t26 = d26.total;
 
         grand24 += t24;
         grand25 += t25;
@@ -438,379 +645,617 @@ export default function DashboardView({
         const growth26_25 = t25 > 0 ? (((t26 - t25) / t25) * 100).toFixed(1) : 0;
         matrixRows.push({
             month: m,
-            t24, t25, t26,
+            t24,
+            t25,
+            t26,
             growth: growth26_25,
             nights: d26.nights,
             occ: d26.occ,
             adr: d26.adr,
-            isIncluded: targetMonths.includes(m)
+            isIncluded: targetMonths.includes(m),
         });
     }
+
     const grandGrowth = grand25 > 0 ? (((grand26 - grand25) / grand25) * 100).toFixed(1) : 0;
     const grandADR = grandNights26 > 0 ? Math.round(grand26 / grandNights26) : 0;
     const grandOcc26 = Math.round(grandOccSum26 / 12);
 
+    const kpiStripCols =
+        canViewRev && canViewKpi
+            ? 'grid-cols-1 md:grid-cols-5'
+            : canViewRev
+                ? 'grid-cols-1 md:grid-cols-4'
+                : 'grid-cols-1';
+
+    const quickRoomCols =
+        canViewKpi && canViewRev
+            ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+            : canViewKpi
+                ? 'grid-cols-1 sm:grid-cols-3'
+                : 'grid-cols-1';
+
+    const renderGrowthBadge = (growth) => {
+        const num = Number(growth);
+        if (num > 0) {
+            return (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-available-bg text-status-available-text font-mono text-[11px] font-medium tabular-nums">
+                    <ArrowUp size={11} weight="bold" aria-hidden="true" />
+                    +{growth}%
+                </span>
+            );
+        }
+        if (num < 0) {
+            return (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-occupied-bg text-status-occupied-text font-mono text-[11px] font-medium tabular-nums">
+                    <ArrowDown size={11} weight="bold" aria-hidden="true" />
+                    {growth}%
+                </span>
+            );
+        }
+        return (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-recessed text-on-surface-muted font-mono text-[11px] font-medium tabular-nums">
+                {growth}%
+            </span>
+        );
+    };
+
+    const recentBookings = (bookings || []).slice(0, 5);
+
     return (
-        <div id="dashboard" className="admin-page-panel active">
-            {/* Toolbar Báo cáo doanh thu 3 năm - Chỉ hiển thị khi có quyền view_revenue */}
+        <div id="dashboard" className="flex flex-col gap-6">
+            {/* Toolbar lọc & xuất Excel (chỉ hiển thị khi có quyền view_revenue) */}
             {canViewRev && (
-                <div className="revenue-toolbar-card">
-                    <div className="rev-tool-title">
-                        <h3><i className="fa-solid fa-chart-line" style={{ color: 'var(--gold-primary)' }}></i> BÁO CÁO DOANH THU & CHỈ SỐ TÀI CHÍNH 3 NĂM (2024 - 2026)</h3>
-                        <p>Hệ thống thống kê lũy kế thời gian thực, đối soát tăng trưởng doanh thu & xuất file Excel phục vụ kiểm toán tài chính (MVC Architecture)</p>
-                    </div>
-                    <div className="rev-filters-wrap">
-                        <select
-                            value={yearFilter}
-                            onChange={e => setYearFilter(e.target.value)}
-                            className="rev-select"
-                            title="Chọn năm thống kê"
-                        >
-                            <option value="ALL">Tất Cả 3 Năm (2024 - 2026)</option>
-                            <option value="2026">Năm 2026 (Năm hiện tại)</option>
-                            <option value="2025">Năm 2025</option>
-                            <option value="2024">Năm 2024</option>
-                        </select>
-                        <select
-                            value={periodFilter}
-                            onChange={e => setPeriodFilter(e.target.value)}
-                            className="rev-select"
-                            title="Chọn kỳ báo cáo"
-                        >
-                            <option value="ALL">Cả Năm (12 Tháng)</option>
-                            <option value="Q1">Quý 1 (Tháng 1 - 3)</option>
-                            <option value="Q2">Quý 2 (Tháng 4 - 6)</option>
-                            <option value="Q3">Quý 3 (Tháng 7 - 9)</option>
-                            <option value="Q4">Quý 4 (Tháng 10 - 12)</option>
-                        </select>
-                        <select
-                            value={roomTypeFilter}
-                            onChange={e => setRoomTypeFilter(e.target.value)}
-                            className="rev-select"
-                            title="Chọn hạng phòng"
-                        >
-                            <option value="ALL">Tất Cả Hạng Phòng</option>
-                            <option value="Deluxe">Deluxe Ocean View</option>
-                            <option value="Suite">Premier Family Suite</option>
-                            <option value="Executive">Executive Club Suite</option>
-                            <option value="Villa">Presidential Ocean Villa</option>
-                        </select>
-                        <button
-                            className="btn-excel"
-                            onClick={() => handleExportExcel('summary')}
-                            title="Tải xuống bảng tổng hợp doanh thu 3 năm định dạng chuẩn Excel .xlsx"
-                        >
-                            <i className="fa-solid fa-file-excel"></i> Xuất Excel Báo Cáo 3 Năm (.xlsx)
-                        </button>
-                        <button
-                            className="btn btn-outline-gold"
-                            onClick={() => handleExportExcel('detailed')}
-                            style={{ fontSize: '0.85rem' }}
-                            title="Xuất toàn bộ danh sách giao dịch khách lưu trú"
-                        >
-                            <i className="fa-solid fa-file-invoice-dollar"></i> Xuất Chi Tiết Giao Dịch
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {/* 5 Financial KPIs - Chỉ hiển thị các thẻ được phân quyền */}
-            {(canViewRev || canViewKpi) && (
-                <div className="rev-kpi-grid">
-                    {canViewRev && (
-                        <div className="rev-kpi-card">
-                            <div className="rev-kpi-header">
-                                <span className="rev-kpi-label">Tổng Doanh Thu Thuần</span>
-                                <div className="rev-kpi-icon" style={{ background: 'var(--gold-light)', color: 'var(--gold-dark)' }}>
-                                    <i className="fa-solid fa-sack-dollar"></i>
-                                </div>
-                            </div>
-                            <div className="rev-kpi-value" style={{ color: 'var(--gold-dark)' }}>
-                                {formatVND(totalRev)}
-                            </div>
-                            <div>
-                                <span className="rev-kpi-badge positive">
-                                    <i className="fa-solid fa-arrow-trend-up"></i> {yoyGrowthText}
-                                </span>
-                                <div className="rev-kpi-sub">Lũy kế theo bộ lọc</div>
-                            </div>
+                <section className="bg-surface border border-hairline rounded-card p-4 sm:p-5 flex flex-col gap-4">
+                    <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                            <ChartLineUp size={20} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
+                            <h2 className="font-headline text-[17px] leading-[24px] font-semibold text-on-surface">
+                                Báo cáo doanh thu &amp; chỉ số tài chính 3 năm (2024–2026)
+                            </h2>
                         </div>
-                    )}
-
-                    {canViewRev && (
-                        <div className="rev-kpi-card blue">
-                            <div className="rev-kpi-header">
-                                <span className="rev-kpi-label">Tiền Phòng vs Dịch Vụ</span>
-                                <div className="rev-kpi-icon" style={{ background: '#e0f2fe', color: '#0284c7' }}>
-                                    <i className="fa-solid fa-hotel"></i>
-                                </div>
-                            </div>
-                            <div className="rev-kpi-value" style={{ fontSize: '1.35rem' }}>
-                                {formatVND(totalRoomRev)}
-                            </div>
-                            <div className="rev-kpi-sub">
-                                Dịch vụ & Minibar: {formatVND(totalServiceRev)} ({Math.round((totalServiceRev / (totalRev || 1)) * 100)}%)
-                            </div>
-                        </div>
-                    )}
-
-                    {canViewKpi && (
-                        <div className="rev-kpi-card emerald">
-                            <div className="rev-kpi-header">
-                                <span className="rev-kpi-label">Số Đêm Phòng & Lấp Đầy</span>
-                                <div className="rev-kpi-icon" style={{ background: '#d1fae5', color: '#059669' }}>
-                                    <i className="fa-solid fa-bed"></i>
-                                </div>
-                            </div>
-                            <div className="rev-kpi-value" style={{ color: '#059669' }}>
-                                {totalNights.toLocaleString('vi-VN')} Đêm
-                            </div>
-                            <div className="rev-kpi-sub">Tỷ lệ lấp đầy TB: {avgOcc}%</div>
-                        </div>
-                    )}
-
-                    {canViewRev && (
-                        <div className="rev-kpi-card purple">
-                            <div className="rev-kpi-header">
-                                <span className="rev-kpi-label">Chỉ Số ADR & RevPAR</span>
-                                <div className="rev-kpi-icon" style={{ background: '#ede9fe', color: '#7c3aed' }}>
-                                    <i className="fa-solid fa-chart-pie"></i>
-                                </div>
-                            </div>
-                            <div className="rev-kpi-value" style={{ color: '#7c3aed', fontSize: '1.35rem' }}>
-                                ADR: {formatVND(adr)}
-                            </div>
-                            <div className="rev-kpi-sub">RevPAR: {formatVND(revPar)} / phòng</div>
-                        </div>
-                    )}
-
-                    {canViewRev && (
-                        <div className="rev-kpi-card amber">
-                            <div className="rev-kpi-header">
-                                <span className="rev-kpi-label">Dòng Tiền Cọc & Thực Thu</span>
-                                <div className="rev-kpi-icon" style={{ background: '#fef3c7', color: '#d97706' }}>
-                                    <i className="fa-solid fa-money-bill-transfer"></i>
-                                </div>
-                            </div>
-                            <div className="rev-kpi-value" style={{ fontSize: '1.35rem', color: '#d97706' }}>
-                                Cọc: {formatVND(totalDeposit)}
-                            </div>
-                            <div className="rev-kpi-sub">Thực thu thanh toán: {formatVND(settled)}</div>
-                        </div>
-                    )}
-                </div>
-            )}
-
-            {/* Charts Grid - Chỉ hiển thị khi có quyền view_revenue */}
-            {canViewRev && (
-                <div className="charts-container-grid">
-                    <div className="chart-card">
-                        <div className="chart-card-header">
-                            <h4><i className="fa-solid fa-chart-column" style={{ color: 'var(--gold-primary)' }}></i> Xu Hướng Doanh Thu 12 Tháng & So Sánh Tăng Trưởng 3 Năm</h4>
-                            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                                <span style={{ display: 'inline-block', width: '10px', height: '10px', background: '#94a3b8', borderRadius: '50%', marginRight: '4px' }}></span> 2024
-                                <span style={{ display: 'inline-block', width: '10px', height: '10px', background: '#3b82f6', borderRadius: '50%', marginLeft: '10px', marginRight: '4px' }}></span> 2025
-                                <span style={{ display: 'inline-block', width: '10px', height: '10px', background: '#d4af37', borderRadius: '50%', marginLeft: '10px', marginRight: '4px' }}></span> 2026
-                            </div>
-                        </div>
-                        <div className="chart-canvas-box">
-                            <canvas ref={chartTrendRef}></canvas>
-                        </div>
+                        <p className="font-body text-body-sm text-on-surface-muted">
+                            Thống kê lũy kế thời gian thực từ sổ cái giao dịch, đối soát tăng trưởng và trích xuất kiểm toán Excel.
+                        </p>
                     </div>
 
-                    <div className="chart-card">
-                        <div className="chart-card-header">
-                            <h4><i className="fa-solid fa-pie-chart" style={{ color: '#0284c7' }}></i> Tỷ Trọng Theo Hạng Phòng</h4>
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-hairline">
+                        <div className="flex flex-wrap items-center gap-2.5">
                             <select
-                                value={donutMode}
-                                onChange={e => setDonutMode(e.target.value)}
-                                className="rev-select"
-                                style={{ padding: '4px 8px', fontSize: '0.78rem' }}
+                                value={yearFilter}
+                                onChange={(e) => setYearFilter(e.target.value)}
+                                aria-label="Chọn năm thống kê"
+                                className={`${SELECT_CLASS} font-mono text-mono-xs`}
                             >
-                                <option value="room">Theo Hạng Phòng</option>
-                                <option value="payment">Theo Kênh Thanh Toán</option>
+                                <option value="ALL">Năm: ALL (2024–2026)</option>
+                                <option value="2026">Năm: 2026</option>
+                                <option value="2025">Năm: 2025</option>
+                                <option value="2024">Năm: 2024</option>
+                            </select>
+
+                            <select
+                                value={periodFilter}
+                                onChange={(e) => setPeriodFilter(e.target.value)}
+                                aria-label="Chọn kỳ báo cáo"
+                                className={`${SELECT_CLASS} font-mono text-mono-xs`}
+                            >
+                                <option value="ALL">Kỳ: Cả năm (12 tháng)</option>
+                                <option value="Q1">Quý 1 (T1–T3)</option>
+                                <option value="Q2">Quý 2 (T4–T6)</option>
+                                <option value="Q3">Quý 3 (T7–T9)</option>
+                                <option value="Q4">Quý 4 (T10–T12)</option>
+                            </select>
+
+                            <select
+                                value={roomTypeFilter}
+                                onChange={(e) => setRoomTypeFilter(e.target.value)}
+                                aria-label="Chọn hạng phòng"
+                                className={`${SELECT_CLASS} font-body text-body-sm`}
+                            >
+                                <option value="ALL">Hạng phòng: Tất cả</option>
+                                <option value="Villa">Villa</option>
+                                <option value="Suite">Suite</option>
+                                <option value="Superior">Superior</option>
+                                <option value="Standard">Standard</option>
                             </select>
                         </div>
-                        <div className="chart-canvas-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <canvas ref={chartDonutRef}></canvas>
+
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            <Button
+                                variant="primary"
+                                size="md"
+                                leftIcon={<FileXls size={18} weight="regular" aria-hidden="true" />}
+                                onClick={() => handleExportExcel('summary')}
+                                title="Tải xuống bảng tổng hợp doanh thu 3 năm định dạng chuẩn Excel .xlsx"
+                            >
+                                Xuất Excel 3 năm (.xlsx)
+                            </Button>
+
+                            <Button
+                                variant="secondary"
+                                size="md"
+                                leftIcon={<DownloadSimple size={18} weight="regular" aria-hidden="true" />}
+                                onClick={() => handleExportExcel('detailed')}
+                                title="Xuất toàn bộ danh sách giao dịch khách lưu trú"
+                            >
+                                Xuất chi tiết giao dịch
+                            </Button>
                         </div>
                     </div>
-                </div>
+                </section>
             )}
 
-            {/* Matrix Table - Chỉ hiển thị khi có quyền view_revenue */}
-            {canViewRev && (
-                <div className="table-card" style={{ marginBottom: '25px' }}>
-                    <div className="table-header-box">
-                        <div>
-                            <h3 className="table-title"><i className="fa-solid fa-table-list" style={{ color: 'var(--gold-primary)' }}></i> Bảng Ma Trận Doanh Thu 12 Tháng & Tăng Trưởng Lũy Kế</h3>
-                            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                                So sánh đối soát chi tiết từng tháng qua các năm 2024, 2025, 2026 và các chỉ số vận hành
+            {/* 5-Column Architectural KPI Strip (Density 8) */}
+            {(canViewRev || canViewKpi) && (
+                <section
+                    aria-label="Chỉ số tài chính trọng yếu"
+                    className={`bg-surface border border-hairline rounded-card grid ${kpiStripCols} divide-y md:divide-y-0 md:divide-x divide-hairline overflow-hidden`}
+                >
+                    {canViewRev && (
+                        <div className="p-4 xl:p-5 border-t-2 border-primary flex flex-col justify-between gap-2">
+                            <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
+                                Tổng doanh thu thuần
+                            </p>
+                            <p className="font-mono text-[16px] xl:text-[18px] leading-[24px] font-semibold text-primary tabular-nums break-words">
+                                {formatVND(totalRev)}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-soft text-primary font-mono text-[11px] font-medium tabular-nums">
+                                    <TrendUp size={12} weight="bold" aria-hidden="true" />
+                                    {yoyGrowthText}
+                                </span>
+                                <span className="font-mono text-mono-xs text-on-surface-subtle">
+                                    Lũy kế bộ lọc
+                                </span>
+                            </div>
+                        </div>
+                    )}
+
+                    {canViewRev && (
+                        <div className="p-4 xl:p-5 flex flex-col justify-between gap-2">
+                            <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
+                                Tiền phòng vs Dịch vụ
+                            </p>
+                            <p className="font-mono text-[16px] xl:text-[18px] leading-[24px] font-semibold text-on-surface tabular-nums break-words">
+                                {formatVND(totalRoomRev)}
+                            </p>
+                            <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
+                                Dịch vụ &amp; Minibar: {formatVND(totalServiceRev)} (
+                                {Math.round((totalServiceRev / (totalRev || 1)) * 100)}%)
                             </p>
                         </div>
-                        <button className="btn btn-sm btn-excel" onClick={() => handleExportExcel('summary')}>
-                            <i className="fa-solid fa-file-excel"></i> Xuất Bảng Này Sang Excel
-                        </button>
-                    </div>
-                    <div className="matrix-table-wrap">
-                        <table className="matrix-table">
-                            <thead>
-                                <tr>
-                                    <th>Tháng</th>
-                                    <th>Doanh Thu 2024 (₫)</th>
-                                    <th>Doanh Thu 2025 (₫)</th>
-                                    <th>Doanh Thu 2026 (₫)</th>
-                                    <th>Tăng Trưởng 26 vs 25</th>
-                                    <th>Đêm Phòng (2026)</th>
-                                    <th>Tỷ Lệ Lấp Đầy</th>
-                                    <th>Giá TB ADR (2026)</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {matrixRows.map(row => (
-                                    <tr key={row.month} style={{ opacity: row.isIncluded ? 1 : 0.45 }}>
-                                        <td><strong>Tháng {row.month < 10 ? '0' + row.month : row.month}</strong></td>
-                                        <td>{formatVND(row.t24)}</td>
-                                        <td>{formatVND(row.t25)}</td>
-                                        <td><strong style={{ color: 'var(--gold-dark)' }}>{formatVND(row.t26)}</strong></td>
-                                        <td>
-                                            {row.growth > 0 ? (
-                                                <span className="growth-badge-up"><i className="fa-solid fa-arrow-up"></i> +{row.growth}%</span>
-                                            ) : (
-                                                <span className="growth-badge-neutral">{row.growth}%</span>
-                                            )}
-                                        </td>
-                                        <td>{row.nights} đêm</td>
-                                        <td>{row.occ}%</td>
-                                        <td>{formatVND(row.adr)}</td>
-                                    </tr>
-                                ))}
-                                <tr className="row-total">
-                                    <td><strong>TỔNG CỘNG CẢ NĂM</strong></td>
-                                    <td>{formatVND(grand24)}</td>
-                                    <td>{formatVND(grand25)}</td>
-                                    <td><strong>{formatVND(grand26)}</strong></td>
-                                    <td><span className="growth-badge-up"><i className="fa-solid fa-arrow-up"></i> +{grandGrowth}%</span></td>
-                                    <td>{grandNights26.toLocaleString('vi-VN')} đêm</td>
-                                    <td>{grandOcc26}%</td>
-                                    <td>{formatVND(grandADR)}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            )}
-
-            {/* Quick Room Status KPIs */}
-            {(canViewKpi || canViewRev) && (
-                <div className="kpi-grid">
-                    {canViewKpi && (
-                        <>
-                            <div className="kpi-card">
-                                <div className="kpi-info">
-                                    <h4>Tổng Số Phòng</h4>
-                                    <div className="kpi-val">{totalRooms}</div>
-                                    <div className="kpi-sub">Hệ thống phòng lưu trú</div>
-                                </div>
-                                <div className="kpi-icon-box" style={{ background: '#e0f2fe', color: '#0284c7' }}>
-                                    <i className="fa-solid fa-building"></i>
-                                </div>
-                            </div>
-                            <div className="kpi-card">
-                                <div className="kpi-info">
-                                    <h4>Phòng Đang Trống</h4>
-                                    <div className="kpi-val" style={{ color: 'var(--success)' }}>{availableRooms}</div>
-                                    <div className="kpi-sub">{reservedRooms} phòng đang chờ nhận</div>
-                                </div>
-                                <div className="kpi-icon-box" style={{ background: 'var(--success-light)', color: 'var(--success)' }}>
-                                    <i className="fa-solid fa-door-open"></i>
-                                </div>
-                            </div>
-                            <div className="kpi-card">
-                                <div className="kpi-info">
-                                    <h4>Phòng Đang Thuê</h4>
-                                    <div className="kpi-val" style={{ color: 'var(--danger)' }}>{occupiedRooms}</div>
-                                    <div className="kpi-sub">Tỷ lệ lấp đầy: {occRate}%</div>
-                                </div>
-                                <div className="kpi-icon-box" style={{ background: 'var(--danger-light)', color: 'var(--danger)' }}>
-                                    <i className="fa-solid fa-user-check"></i>
-                                </div>
-                            </div>
-                        </>
                     )}
-                    {canViewRev && (
-                        <div className="kpi-card">
-                            <div className="kpi-info">
-                                <h4>Thực Thu Tiền Về</h4>
-                                <div className="kpi-val" style={{ color: 'var(--gold-dark)' }}>
-                                    {formatVND(totalCollected)}
-                                </div>
-                                <div className="kpi-sub">
-                                    Cọc đang giữ: {formatVND(totalDepositHolding)}
-                                </div>
-                            </div>
-                            <div className="kpi-icon-box" style={{ background: 'var(--gold-light)', color: 'var(--gold-dark)' }}>
-                                <i className="fa-solid fa-sack-dollar"></i>
-                            </div>
+
+                    {canViewKpi && (
+                        <div className="p-4 xl:p-5 flex flex-col justify-between gap-2">
+                            <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
+                                Số đêm phòng &amp; Lấp đầy
+                            </p>
+                            <p className="font-mono text-[16px] xl:text-[18px] leading-[24px] font-semibold text-on-surface tabular-nums">
+                                {totalNights.toLocaleString('vi-VN')} đêm
+                            </p>
+                            <p className="font-mono text-mono-xs text-status-available-text tabular-nums">
+                                Tỷ lệ lấp đầy TB: {avgOcc}%
+                            </p>
                         </div>
                     )}
-                </div>
+
+                    {canViewRev && (
+                        <div className="p-4 xl:p-5 flex flex-col justify-between gap-2">
+                            <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
+                                Chỉ số ADR &amp; RevPAR
+                            </p>
+                            <p className="font-mono text-[16px] xl:text-[18px] leading-[24px] font-semibold text-on-surface tabular-nums break-words">
+                                {formatVND(adr)}
+                            </p>
+                            <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
+                                RevPAR: {formatVND(revPar)} / phòng
+                            </p>
+                        </div>
+                    )}
+
+                    {canViewRev && (
+                        <div className="p-4 xl:p-5 flex flex-col justify-between gap-2">
+                            <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
+                                Dòng tiền cọc &amp; Thực thu
+                            </p>
+                            <p className="font-mono text-[16px] xl:text-[18px] leading-[24px] font-semibold text-on-surface tabular-nums break-words">
+                                {formatVND(totalDeposit)}
+                            </p>
+                            <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
+                                Thực thu: {formatVND(settled)}
+                            </p>
+                        </div>
+                    )}
+                </section>
             )}
 
-            {/* Recent Bookings - Chỉ hiển thị khi có quyền manage_bookings */}
-            {canManageBookings && (
-                <div className="table-card">
-                    <div className="table-header-box">
-                        <h3 className="table-title">Các Đơn Đặt Phòng Mới Nhất & Đối Soát CCCD</h3>
-                        <button className="btn btn-sm btn-blue" onClick={() => onNavigateTab('bookings-management')}>
-                            Xem Tất Cả Đơn Đặt
-                        </button>
+            {/* 2 Biểu đồ Chart.js (8/12 + 4/12) */}
+            {canViewRev && (
+                <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className="lg:col-span-8 bg-surface border border-hairline rounded-card p-5 flex flex-col gap-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 className="font-headline text-[17px] leading-[24px] font-semibold text-on-surface">
+                                    Xu hướng doanh thu 3 năm (2024–2026)
+                                </h3>
+                                <p className="font-body text-[13px] text-on-surface-muted mt-0.5">
+                                    So sánh đối soát 12 tháng theo đường chuẩn kiến trúc
+                                </p>
+                            </div>
+                            <span className="font-mono text-mono-xs text-on-surface-subtle">
+                                Đơn vị: Triệu VND
+                            </span>
+                        </div>
+                        <div className="h-[280px] sm:h-[320px] relative">
+                            <canvas ref={chartTrendRef} aria-label="Biểu đồ xu hướng doanh thu 3 năm" />
+                        </div>
                     </div>
-                    <div className="data-table-wrap">
-                        <table className="data-table">
+
+                    <div className="lg:col-span-4 bg-surface border border-hairline rounded-card p-5 flex flex-col gap-4">
+                        <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <ChartPieSlice
+                                    size={18}
+                                    weight="regular"
+                                    className="text-primary shrink-0"
+                                    aria-hidden="true"
+                                />
+                                <h3 className="font-headline text-[17px] leading-[24px] font-semibold text-on-surface truncate">
+                                    Cơ cấu tỷ trọng
+                                </h3>
+                            </div>
+                            <select
+                                value={donutMode}
+                                onChange={(e) => setDonutMode(e.target.value)}
+                                aria-label="Chọn chế độ biểu đồ tròn"
+                                className="min-h-[36px] rounded-control border border-hairline bg-surface px-2.5 font-label text-[12px] text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                            >
+                                <option value="room">Theo hạng phòng</option>
+                                <option value="payment">Theo kênh thanh toán</option>
+                            </select>
+                        </div>
+                        <div className="h-[280px] sm:h-[320px] relative flex items-center justify-center">
+                            <canvas ref={chartDonutRef} aria-label="Biểu đồ cơ cấu doanh thu" />
+                        </div>
+                    </div>
+                </section>
+            )}
+
+            {/* Bảng Ma Trận 12 Tháng */}
+            {canViewRev && (
+                <section className="bg-surface border border-hairline rounded-card overflow-hidden">
+                    <div className="px-5 py-4 border-b border-hairline flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-start gap-2.5">
+                            <Table size={20} weight="regular" className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                            <div>
+                                <h3 className="font-headline text-[17px] leading-[24px] font-semibold text-on-surface">
+                                    Bảng ma trận doanh thu 12 tháng &amp; tăng trưởng lũy kế
+                                </h3>
+                                <p className="font-body text-[13px] text-on-surface-muted mt-0.5">
+                                    Đối soát chi tiết từng tháng qua các năm 2024, 2025, 2026 và chỉ số vận hành
+                                </p>
+                            </div>
+                        </div>
+
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<FileXls size={16} weight="regular" aria-hidden="true" />}
+                            onClick={() => handleExportExcel('summary')}
+                        >
+                            Xuất bảng Excel
+                        </Button>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse min-w-[880px]">
                             <thead>
-                                <tr>
-                                    <th>Mã Đơn</th>
-                                    <th>Khách Hàng (CCCD)</th>
-                                    <th>Phòng</th>
-                                    {canViewRev && <th>Tổng Tiền</th>}
-                                    {canViewRev && <th>Đã Cọc</th>}
-                                    <th>Trạng Thái</th>
-                                    <th>Thao Tác</th>
+                                <tr className="bg-surface-recessed border-b border-hairline">
+                                    <th className="sticky left-0 z-10 bg-surface-recessed border-r border-hairline px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
+                                        Tháng
+                                    </th>
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
+                                        Doanh thu 2024
+                                    </th>
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
+                                        Doanh thu 2025
+                                    </th>
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-primary text-right">
+                                        Doanh thu 2026
+                                    </th>
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
+                                        Tăng trưởng 26 vs 25
+                                    </th>
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
+                                        Đêm phòng (2026)
+                                    </th>
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
+                                        Lấp đầy
+                                    </th>
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
+                                        Giá TB ADR (2026)
+                                    </th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                {bookings.slice(0, 5).map(b => {
-                                    const badgeClass = b.status === 'Đã check-in' ? 'badge-occupied' : (b.status === 'Đã hoàn thành' ? 'badge-available' : 'badge-reserved');
+                            <tbody className="divide-y divide-hairline">
+                                {matrixRows.map((row) => {
+                                    const dimCls = row.isIncluded ? '' : 'opacity-45';
                                     return (
-                                        <tr key={b.id}>
-                                            <td><strong>{b.id}</strong></td>
-                                            <td>{b.customerName} <br /><small style={{ color: 'var(--text-muted)' }}>CCCD: {b.cccd || '---'}</small></td>
-                                            <td>Phòng {b.roomId}</td>
-                                            {canViewRev && <td><strong>{formatVND(b.totalAmount)}</strong></td>}
-                                            {canViewRev && (
-                                                <td>
-                                                    <span className="status-badge badge-deposit">{formatVND(b.paidAmount ?? 0)}</span>
-                                                    {(Number(b.depositAmount) || 0) > (Number(b.paidAmount) || 0) && b.status === 'Chờ check-in' && (
-                                                        <div style={{ fontSize: '0.7rem', color: '#b45309', marginTop: '3px', fontWeight: 600 }}>
-                                                            Chờ duyệt {formatVND(b.depositAmount)}
-                                                        </div>
-                                                    )}
-                                                </td>
-                                            )}
-                                            <td><span className={`status-badge ${badgeClass}`}><span className="status-dot"></span> {b.status}</span></td>
-                                            <td>
-                                                <button className="btn btn-sm btn-outline-gold" onClick={() => onNavigateTab('bookings-management')}>
-                                                    Chi tiết
-                                                </button>
+                                        <tr
+                                            key={row.month}
+                                            className="hover:bg-canvas transition-colors duration-150"
+                                        >
+                                            <td className="sticky left-0 z-10 bg-surface border-r border-hairline px-4 py-3 font-label text-label-md font-semibold text-on-surface whitespace-nowrap">
+                                                <span className={dimCls}>
+                                                    Tháng {row.month < 10 ? '0' + row.month : row.month}
+                                                </span>
+                                            </td>
+                                            <td
+                                                className={`px-4 py-3 font-mono text-mono-md text-on-surface-muted tabular-nums text-right whitespace-nowrap ${dimCls}`}
+                                            >
+                                                {formatVND(row.t24)}
+                                            </td>
+                                            <td
+                                                className={`px-4 py-3 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap ${dimCls}`}
+                                            >
+                                                {formatVND(row.t25)}
+                                            </td>
+                                            <td
+                                                className={`px-4 py-3 font-mono text-mono-md font-semibold text-primary tabular-nums text-right whitespace-nowrap ${dimCls}`}
+                                            >
+                                                {formatVND(row.t26)}
+                                            </td>
+                                            <td className={`px-4 py-3 text-right whitespace-nowrap ${dimCls}`}>
+                                                {renderGrowthBadge(row.growth)}
+                                            </td>
+                                            <td
+                                                className={`px-4 py-3 font-mono text-mono-md text-on-surface-muted tabular-nums text-right whitespace-nowrap ${dimCls}`}
+                                            >
+                                                {row.nights.toLocaleString('vi-VN')} đêm
+                                            </td>
+                                            <td
+                                                className={`px-4 py-3 font-mono text-mono-md text-on-surface-muted tabular-nums text-right whitespace-nowrap ${dimCls}`}
+                                            >
+                                                {row.occ}%
+                                            </td>
+                                            <td
+                                                className={`px-4 py-3 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap ${dimCls}`}
+                                            >
+                                                {formatVND(row.adr)}
                                             </td>
                                         </tr>
                                     );
                                 })}
+
+                                <tr className="bg-surface-recessed border-t border-hairline font-semibold">
+                                    <td className="sticky left-0 z-10 bg-surface-recessed border-r border-hairline px-4 py-3.5 font-mono text-mono-xs uppercase tracking-wider text-on-surface whitespace-nowrap">
+                                        Tổng cộng cả năm
+                                    </td>
+                                    <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap">
+                                        {formatVND(grand24)}
+                                    </td>
+                                    <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap">
+                                        {formatVND(grand25)}
+                                    </td>
+                                    <td className="px-4 py-3.5 font-mono text-mono-md font-semibold text-primary tabular-nums text-right whitespace-nowrap">
+                                        {formatVND(grand26)}
+                                    </td>
+                                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                                        {renderGrowthBadge(grandGrowth)}
+                                    </td>
+                                    <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap">
+                                        {grandNights26.toLocaleString('vi-VN')} đêm
+                                    </td>
+                                    <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap">
+                                        {grandOcc26}%
+                                    </td>
+                                    <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap">
+                                        {formatVND(grandADR)}
+                                    </td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
-                </div>
+                </section>
+            )}
+
+            {/* 4 chỉ số phòng nhanh */}
+            {(canViewKpi || canViewRev) && (
+                <section
+                    aria-label="Chỉ số vận hành phòng hiện tại"
+                    className={`bg-surface border border-hairline rounded-card grid ${quickRoomCols} divide-y sm:divide-y-0 sm:divide-x divide-hairline overflow-hidden`}
+                >
+                    {canViewKpi && (
+                        <>
+                            <div className="p-4 sm:p-5 flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
+                                        Tổng số phòng
+                                    </p>
+                                    <p className="font-mono text-title-md text-on-surface font-semibold tabular-nums mt-1">
+                                        {totalRooms}
+                                    </p>
+                                    <p className="font-body text-[12px] text-on-surface-muted mt-1">
+                                        Hệ thống phòng lưu trú
+                                    </p>
+                                </div>
+                                <span className="w-10 h-10 rounded-control bg-status-info-bg text-status-info-text flex items-center justify-center shrink-0">
+                                    <Buildings size={20} weight="regular" aria-hidden="true" />
+                                </span>
+                            </div>
+
+                            <div className="p-4 sm:p-5 flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
+                                        Phòng đang trống
+                                    </p>
+                                    <p className="font-mono text-title-md text-status-available-text font-semibold tabular-nums mt-1">
+                                        {availableRooms}
+                                    </p>
+                                    <p className="font-mono text-mono-xs text-on-surface-muted tabular-nums mt-1">
+                                        {reservedRooms} phòng chờ nhận
+                                    </p>
+                                </div>
+                                <span className="w-10 h-10 rounded-control bg-status-available-bg text-status-available-text flex items-center justify-center shrink-0">
+                                    <DoorOpen size={20} weight="regular" aria-hidden="true" />
+                                </span>
+                            </div>
+
+                            <div className="p-4 sm:p-5 flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
+                                        Phòng đang thuê
+                                    </p>
+                                    <p className="font-mono text-title-md text-status-occupied-text font-semibold tabular-nums mt-1">
+                                        {occupiedRooms}
+                                    </p>
+                                    <p className="font-mono text-mono-xs text-on-surface-muted tabular-nums mt-1">
+                                        Tỷ lệ lấp đầy: {occRate}%
+                                    </p>
+                                </div>
+                                <span className="w-10 h-10 rounded-control bg-status-occupied-bg text-status-occupied-text flex items-center justify-center shrink-0">
+                                    <UserCheck size={20} weight="regular" aria-hidden="true" />
+                                </span>
+                            </div>
+                        </>
+                    )}
+
+                    {canViewRev && (
+                        <div className="p-4 sm:p-5 flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                                <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
+                                    Thực thu tiền về
+                                </p>
+                                <p className="font-mono text-title-md text-primary font-semibold tabular-nums mt-1 break-words">
+                                    {formatVND(totalCollected)}
+                                </p>
+                                <p className="font-mono text-mono-xs text-on-surface-muted tabular-nums mt-1">
+                                    Cọc đang giữ: {formatVND(totalDepositHolding)}
+                                </p>
+                            </div>
+                            <span className="w-10 h-10 rounded-control bg-primary-soft text-primary flex items-center justify-center shrink-0">
+                                <Wallet size={20} weight="regular" aria-hidden="true" />
+                            </span>
+                        </div>
+                    )}
+                </section>
+            )}
+
+            {/* 5 đơn đặt phòng gần nhất */}
+            {canManageBookings && (
+                <section className="bg-surface border border-hairline rounded-card overflow-hidden">
+                    <div className="px-5 py-4 border-b border-hairline flex flex-wrap items-center justify-between gap-3">
+                        <h3 className="font-headline text-[17px] leading-[24px] font-semibold text-on-surface">
+                            5 đơn đặt phòng gần nhất &amp; đối soát CCCD
+                        </h3>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            rightIcon={<ArrowRight size={15} weight="regular" aria-hidden="true" />}
+                            onClick={() => onNavigateTab('bookings-management')}
+                        >
+                            Xem tất cả đơn đặt
+                        </Button>
+                    </div>
+
+                    {recentBookings.length === 0 ? (
+                        <EmptyState
+                            compact
+                            icon={CalendarBlank}
+                            title="Chưa có đơn đặt phòng nào"
+                            description="Đơn đặt phòng mới từ khách hàng hoặc lễ tân sẽ hiển thị tại đây theo thời gian thực."
+                            actionLabel="Mở quản lý đặt phòng"
+                            onAction={() => onNavigateTab('bookings-management')}
+                        />
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse min-w-[740px]">
+                                <thead>
+                                    <tr className="bg-surface-recessed border-b border-hairline">
+                                        <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
+                                            Mã đơn
+                                        </th>
+                                        <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
+                                            Khách hàng &amp; CCCD
+                                        </th>
+                                        <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
+                                            Phòng
+                                        </th>
+                                        {canViewRev && (
+                                            <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
+                                                Tổng tiền
+                                            </th>
+                                        )}
+                                        {canViewRev && (
+                                            <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
+                                                Đã cọc
+                                            </th>
+                                        )}
+                                        <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
+                                            Trạng thái
+                                        </th>
+                                        <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
+                                            Thao tác
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-hairline">
+                                    {recentBookings.map((b) => (
+                                        <tr
+                                            key={b.id}
+                                            className="hover:bg-canvas transition-colors duration-150"
+                                        >
+                                            <td className="px-4 py-3.5 font-mono text-mono-md font-semibold text-on-surface tabular-nums whitespace-nowrap">
+                                                {b.id}
+                                            </td>
+                                            <td className="px-4 py-3.5">
+                                                <div className="font-body text-body-sm font-medium text-on-surface">
+                                                    {b.customerName}
+                                                </div>
+                                                <div className="font-mono text-mono-xs text-on-surface-subtle tabular-nums mt-0.5">
+                                                    CCCD: {b.cccd || '---'}
+                                                </div>
+                                            </td>
+                                            <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface-muted tabular-nums whitespace-nowrap">
+                                                Phòng {b.roomId}
+                                            </td>
+                                            {canViewRev && (
+                                                <td className="px-4 py-3.5 font-mono text-mono-md font-semibold text-on-surface tabular-nums text-right whitespace-nowrap">
+                                                    {formatVND(b.totalAmount)}
+                                                </td>
+                                            )}
+                                            {canViewRev && (
+                                                <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                                                    <div className="font-mono text-mono-md font-medium text-primary tabular-nums">
+                                                        {formatVND(b.paidAmount ?? 0)}
+                                                    </div>
+                                                    {(Number(b.depositAmount) || 0) > (Number(b.paidAmount) || 0) &&
+                                                        b.status === 'Chờ check-in' && (
+                                                            <div className="font-mono text-[11px] text-status-pending-text tabular-nums mt-0.5">
+                                                                Chờ duyệt {formatVND(b.depositAmount)}
+                                                            </div>
+                                                        )}
+                                                </td>
+                                            )}
+                                            <td className="px-4 py-3.5 whitespace-nowrap">
+                                                <StatusPill status={b.status} size="sm" />
+                                            </td>
+                                            <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                                                <Button
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    onClick={() => onNavigateTab('bookings-management')}
+                                                >
+                                                    Chi tiết
+                                                </Button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
             )}
         </div>
     );

@@ -7,17 +7,62 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
+import {
+    CalendarBlank,
+    Check,
+    Checks,
+    ClockCountdown,
+    IdentificationCard,
+    MagnifyingGlass,
+    Plus,
+    Receipt,
+    X,
+} from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
+import {
+    Button,
+    EmptyState,
+    SkeletonBlock,
+    StatusPill,
+    TableSkeletonRows,
+} from '../../components/ui/index.js';
 import PaginationView from '../common/PaginationView.jsx';
 
+function getBookingFinancials(booking) {
+    const paidAmt =
+        booking.paidAmount !== undefined && booking.paidAmount !== null
+            ? Number(booking.paidAmount)
+            : 0;
+    const registeredDep = Number(booking.depositAmount) || 0;
+    const isPendingDeposit =
+        registeredDep > paidAmt &&
+        booking.status !== 'Đã hủy' &&
+        booking.status !== 'Đã hoàn thành' &&
+        booking.status !== 'Hết hạn giữ chỗ';
+    const remainingAmt =
+        booking.remainingAmount !== undefined && booking.remainingAmount !== null
+            ? Number(booking.remainingAmount)
+            : Math.max(0, (Number(booking.totalAmount) || 0) - paidAmt);
+
+    return { paidAmt, registeredDep, isPendingDeposit, remainingAmt };
+}
+
+function formatHoldExpiry(isoInstant) {
+    if (!isoInstant) return '';
+    const dt = new Date(isoInstant);
+    if (Number.isNaN(dt.getTime())) return String(isoInstant);
+    const pad2 = (n) => String(n).padStart(2, '0');
+    return `${pad2(dt.getHours())}:${pad2(dt.getMinutes())} ${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}`;
+}
+
 export default function BookingsView({
-    bookings,
+    bookings = [],
     checkPermission,
     onQuickWalkInBooking,
     onOpenCccdView,
     onConfirmCheckIn,
     onOpenCheckoutModal,
-    onCancelBooking
+    onCancelBooking,
 }) {
     const PAGE_SIZE = 10;
     const [searchVal, setSearchVal] = useState('');
@@ -28,21 +73,48 @@ export default function BookingsView({
     const [isLoadingMore, setIsLoadingMore] = useState(false);
     const sentinelRef = useRef(null);
 
-    const canCheckInOut = checkPermission('room_checkin_checkout');
-    const canCancel = checkPermission('cancel_booking');
-    const canViewRev = checkPermission('view_revenue');
-    const canCreateBooking = checkPermission('create_booking');
+    const canCheckInOut = Boolean(checkPermission?.('room_checkin_checkout'));
+    const canCancel = Boolean(checkPermission?.('cancel_booking'));
+    const canViewRev = Boolean(checkPermission?.('view_revenue'));
+    const canCreateBooking = Boolean(checkPermission?.('create_booking'));
     const showActionColumn = canCheckInOut || canCancel;
 
+    const statusCounts = bookings.reduce(
+        (acc, b) => {
+            if (b.status === 'Đang giữ chỗ') acc.holding += 1;
+            else if (b.status === 'Chờ check-in') acc.pendingCheckIn += 1;
+            else if (b.status === 'Đã check-in') acc.checkedIn += 1;
+            else if (b.status === 'Đã hoàn thành') acc.completed += 1;
+            else if (b.status === 'Hết hạn giữ chỗ') acc.expiredHold += 1;
+            else if (b.status === 'Đã hủy') acc.cancelled += 1;
+            return acc;
+        },
+        {
+            holding: 0,
+            pendingCheckIn: 0,
+            checkedIn: 0,
+            completed: 0,
+            expiredHold: 0,
+            cancelled: 0,
+        }
+    );
+
+    const pendingDepositCount = bookings.reduce(
+        (count, b) => (getBookingFinancials(b).isPendingDeposit ? count + 1 : count),
+        0
+    );
+
     // Lọc danh sách đơn đặt phòng theo từ khóa và trạng thái
-    const filteredBookings = bookings.filter(b => {
+    const filteredBookings = bookings.filter((b) => {
         const q = searchVal.trim().toLowerCase();
-        const matchSearch = !q ||
-            (b.id && b.id.toLowerCase().includes(q)) ||
+        const matchSearch =
+            !q ||
+            (b.id && String(b.id).toLowerCase().includes(q)) ||
             (b.customerName && b.customerName.toLowerCase().includes(q)) ||
-            (b.phone && b.phone.includes(q)) ||
-            (b.cccd && b.cccd.includes(q)) ||
-            (b.roomId && String(b.roomId).toLowerCase().includes(q));
+            (b.phone && String(b.phone).toLowerCase().includes(q)) ||
+            (b.cccd && String(b.cccd).toLowerCase().includes(q)) ||
+            (b.roomId && String(b.roomId).toLowerCase().includes(q)) ||
+            (b.roomName && b.roomName.toLowerCase().includes(q));
         const matchStatus = statusFilter === 'ALL' || b.status === statusFilter;
         return matchSearch && matchStatus;
     });
@@ -62,30 +134,35 @@ export default function BookingsView({
     }, [totalPages, currentPage]);
 
     // Dữ liệu hiển thị: 10 đơn của trang hiện tại (nếu phân trang) hoặc lũy tiến (nếu lazy load)
-    const visibleBookings = viewMode === 'paginate'
-        ? filteredBookings.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-        : filteredBookings.slice(0, loadedCount);
+    const visibleBookings =
+        viewMode === 'paginate'
+            ? filteredBookings.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+            : filteredBookings.slice(0, loadedCount);
 
     const hasMore = loadedCount < filteredBookings.length;
+    const hasActiveFilter = Boolean(searchVal.trim() || statusFilter !== 'ALL');
 
     // Xử lý nạp thêm 10 đơn tiếp theo
     const handleLoadMore = () => {
         if (isLoadingMore || !hasMore) return;
         setIsLoadingMore(true);
         setTimeout(() => {
-            setLoadedCount(prev => prev + PAGE_SIZE);
+            setLoadedCount((prev) => prev + PAGE_SIZE);
             setIsLoadingMore(false);
         }, 220);
     };
 
     // IntersectionObserver: Tự động nạp tiếp 10 đơn khi người dùng cuộn đến đáy bảng trong chế độ Lazy Load
     useEffect(() => {
-        if (viewMode !== 'lazy' || !sentinelRef.current || !hasMore) return;
-        const observer = new IntersectionObserver(entries => {
-            if (entries[0].isIntersecting && !isLoadingMore && hasMore) {
-                handleLoadMore();
-            }
-        }, { threshold: 0.1 });
+        if (viewMode !== 'lazy' || !sentinelRef.current || !hasMore) return undefined;
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries[0].isIntersecting && !isLoadingMore && hasMore) {
+                    handleLoadMore();
+                }
+            },
+            { threshold: 0.1 }
+        );
 
         observer.observe(sentinelRef.current);
         return () => observer.disconnect();
@@ -96,227 +173,541 @@ export default function BookingsView({
         setCurrentPage(page);
     };
 
-    // Tính tổng số cột để colspan khi rỗng
-    let totalCols = 6;
-    if (canViewRev) totalCols += 3;
-    if (showActionColumn) totalCols += 1;
+    const handleResetFilters = () => {
+        setSearchVal('');
+        setStatusFilter('ALL');
+    };
+
+    const renderBookingActions = (b, isMobile = false) => {
+        const size = isMobile ? 'md' : 'sm';
+
+        if (b.status === 'Đang giữ chỗ') {
+            if (!canCancel) {
+                return isMobile ? null : (
+                    <span className="font-mono text-mono-xs text-on-surface-subtle">—</span>
+                );
+            }
+            return (
+                <Button
+                    variant="danger"
+                    size={size}
+                    leftIcon={<X size={15} weight="bold" aria-hidden="true" />}
+                    onClick={() => onCancelBooking(b.id)}
+                    title="Hủy giữ chỗ"
+                    className={isMobile ? 'flex-1' : ''}
+                >
+                    Hủy giữ chỗ
+                </Button>
+            );
+        }
+
+        if (b.status === 'Chờ check-in') {
+            if (!canCheckInOut && !canCancel) return null;
+            return (
+                <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                    {canCheckInOut && (
+                        <Button
+                            variant="primary"
+                            size={size}
+                            leftIcon={<Check size={15} weight="bold" aria-hidden="true" />}
+                            onClick={() => onConfirmCheckIn(b.id, b.roomId)}
+                            className={isMobile ? 'flex-1' : ''}
+                        >
+                            Check-in
+                        </Button>
+                    )}
+                    {canCancel && (
+                        <Button
+                            variant="danger"
+                            size={size}
+                            leftIcon={<X size={15} weight="bold" aria-hidden="true" />}
+                            onClick={() => onCancelBooking(b.id)}
+                            title="Hủy đơn"
+                        >
+                            Hủy đơn
+                        </Button>
+                    )}
+                </div>
+            );
+        }
+
+        if (b.status === 'Đã check-in') {
+            if (!canCheckInOut) {
+                return isMobile ? null : (
+                    <span className="font-mono text-mono-xs text-on-surface-subtle">—</span>
+                );
+            }
+            return (
+                <Button
+                    variant="primary"
+                    size={size}
+                    leftIcon={<Receipt size={15} weight="regular" aria-hidden="true" />}
+                    onClick={() => onOpenCheckoutModal(b.roomId)}
+                    className={isMobile ? 'flex-1' : ''}
+                >
+                    Trả phòng &amp; Thu tiền
+                </Button>
+            );
+        }
+
+        if (isMobile) return null;
+
+        const terminalLabel =
+            b.status === 'Đã hủy'
+                ? 'Đã hủy'
+                : b.status === 'Hết hạn giữ chỗ'
+                    ? 'Hết hạn giữ chỗ'
+                    : 'Đã hoàn tất';
+
+        return (
+            <span className="inline-flex items-center gap-1 font-label text-[12px] text-on-surface-subtle whitespace-nowrap">
+                <Checks size={15} weight="regular" aria-hidden="true" />
+                <span>{terminalLabel}</span>
+            </span>
+        );
+    };
+
+    // Tính tổng số cột để colspan khi rỗng & skeleton
+    const totalCols = 6 + (canViewRev ? 3 : 0) + (showActionColumn ? 1 : 0);
 
     return (
-        <div id="bookings-management" className="admin-page-panel active">
-            <div className="table-card">
-                <div className="table-header-box">
-                    <div>
-                        <h3 className="table-title">Quản Lý Toàn Bộ Đơn Đặt Phòng & Định Danh CCCD</h3>
-                        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                            Theo dõi tiền cọc, xem chi tiết CCCD & ảnh mặt trước/sau để khai báo tạm trú
-                        </p>
-                    </div>
-                    <div className="room-filter-bar">
+        <div id="bookings-management" className="flex flex-col gap-5">
+            {/* Pending Deposit Callout */}
+            {canViewRev && pendingDepositCount > 0 && (
+                <div className="bg-status-pending-bg/60 border border-hairline rounded-card px-4 py-3 flex items-center gap-3">
+                    <ClockCountdown
+                        size={20}
+                        weight="regular"
+                        className="text-status-pending-text shrink-0"
+                        aria-hidden="true"
+                    />
+                    <span className="font-body text-body-sm text-on-surface">
+                        Có <strong className="font-mono tabular-nums">{pendingDepositCount}</strong>{' '}
+                        đơn đặt phòng đang chờ xác nhận tiền cọc VietQR từ sổ cái.
+                    </span>
+                </div>
+            )}
+
+            {/* Filter & Action Bar */}
+            <div className="bg-surface border border-hairline rounded-card p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
+                    <div className="relative w-full sm:w-80">
+                        <MagnifyingGlass
+                            size={17}
+                            weight="regular"
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-subtle"
+                        />
                         <input
                             type="text"
-                            className="search-input"
-                            placeholder="Tìm mã đơn / tên khách / CCCD / phòng..."
+                            aria-label="Tìm kiếm đơn đặt phòng"
+                            placeholder="Tìm mã đơn, tên khách, SĐT, CCCD, phòng..."
                             value={searchVal}
-                            onChange={e => setSearchVal(e.target.value)}
+                            onChange={(e) => setSearchVal(e.target.value)}
+                            className="min-h-[44px] w-full rounded-control border border-hairline bg-surface pl-10 pr-3.5 font-body text-body-sm text-on-surface placeholder:text-on-surface-subtle focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                         />
-                        <select
-                            className="search-input"
-                            style={{ width: '170px' }}
-                            value={statusFilter}
-                            onChange={e => setStatusFilter(e.target.value)}
-                        >
-                            <option value="ALL">Tất cả trạng thái</option>
-                            <option value="Chờ check-in">Chờ check-in</option>
-                            <option value="Đã check-in">Đã check-in</option>
-                            <option value="Đã hoàn thành">Đã hoàn thành</option>
-                            <option value="Đã hủy">Đã hủy</option>
-                        </select>
-                        {canCreateBooking && (
-                            <button className="btn btn-gold btn-sm" onClick={onQuickWalkInBooking}>
-                                <i className="fa-solid fa-plus"></i> Tạo Đơn Đặt Trực Tiếp (Walk-in)
-                            </button>
-                        )}
                     </div>
+
+                    <select
+                        aria-label="Lọc theo trạng thái đơn"
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        className="min-h-[44px] w-full sm:w-auto sm:min-w-[210px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                    >
+                        <option value="ALL">Tất cả trạng thái ({bookings.length})</option>
+                        <option value="Đang giữ chỗ">Đang giữ chỗ ({statusCounts.holding})</option>
+                        <option value="Chờ check-in">Chờ check-in ({statusCounts.pendingCheckIn})</option>
+                        <option value="Đã check-in">Đã check-in ({statusCounts.checkedIn})</option>
+                        <option value="Đã hoàn thành">Đã hoàn thành ({statusCounts.completed})</option>
+                        <option value="Hết hạn giữ chỗ">Hết hạn giữ chỗ ({statusCounts.expiredHold})</option>
+                        <option value="Đã hủy">Đã hủy ({statusCounts.cancelled})</option>
+                    </select>
                 </div>
 
-                <div className="data-table-wrap">
-                    <table className="data-table">
+                {canCreateBooking && (
+                    <Button
+                        variant="primary"
+                        size="md"
+                        leftIcon={<Plus size={18} weight="bold" aria-hidden="true" />}
+                        onClick={onQuickWalkInBooking}
+                        className="w-full sm:w-auto"
+                    >
+                        Tạo đơn Walk-in
+                    </Button>
+                )}
+            </div>
+
+            {/* Responsive Bookings List + Pagination */}
+            <div className="flex flex-col gap-3 md:gap-0 md:bg-surface md:border md:border-hairline md:rounded-card md:overflow-hidden">
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
                         <thead>
-                            <tr>
-                                <th>Mã Đơn</th>
-                                <th>Khách Hàng</th>
-                                <th>Số CCCD / Hộ Chiếu</th>
-                                <th>Hồ Sơ CCCD</th>
-                                <th>Phòng</th>
-                                {canViewRev && <th>Tổng Tiền</th>}
-                                {canViewRev && <th>Đã Cọc</th>}
-                                {canViewRev && <th>Còn Lại</th>}
-                                <th>Trạng Thái</th>
-                                {showActionColumn && <th>Xử Lý</th>}
+                            <tr className="bg-surface-recessed border-b border-hairline">
+                                <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                    Mã đơn
+                                </th>
+                                <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                    Khách hàng
+                                </th>
+                                <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                    Số CCCD
+                                </th>
+                                <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                    Hồ sơ CCCD
+                                </th>
+                                <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                    Phòng
+                                </th>
+                                {canViewRev && (
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
+                                        Tổng tiền
+                                    </th>
+                                )}
+                                {canViewRev && (
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
+                                        Đã cọc
+                                    </th>
+                                )}
+                                {canViewRev && (
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
+                                        Còn lại
+                                    </th>
+                                )}
+                                <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                    Trạng thái
+                                </th>
+                                {showActionColumn && (
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
+                                        Xử lý
+                                    </th>
+                                )}
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="divide-y divide-hairline">
                             {visibleBookings.length === 0 ? (
                                 <tr>
-                                    <td colSpan={totalCols} style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
-                                        <i className="fa-solid fa-receipt" style={{ fontSize: '2.2rem', marginBottom: '10px', opacity: 0.4 }}></i>
-                                        <p style={{ margin: 0, fontWeight: 500 }}>Không tìm thấy đơn đặt phòng nào phù hợp với điều kiện tìm kiếm.</p>
+                                    <td colSpan={totalCols} className="p-2">
+                                        <EmptyState
+                                            compact
+                                            icon={CalendarBlank}
+                                            title="Không tìm thấy đơn đặt phòng nào"
+                                            description="Không có đơn đặt phòng phù hợp với từ khóa hoặc trạng thái đang chọn."
+                                            actionLabel={hasActiveFilter ? 'Đặt lại bộ lọc' : undefined}
+                                            onAction={hasActiveFilter ? handleResetFilters : undefined}
+                                        />
                                     </td>
                                 </tr>
                             ) : (
-                                visibleBookings.map(b => {
-                                    const paidAmt = b.paidAmount !== undefined && b.paidAmount !== null ? Number(b.paidAmount) : 0;
-                                    const registeredDep = Number(b.depositAmount) || 0;
-                                    const isPendingDeposit = registeredDep > paidAmt && b.status !== 'Đã hủy' && b.status !== 'Đã hoàn thành';
-                                    const remainingAmt = b.remainingAmount !== undefined && b.remainingAmount !== null
-                                        ? Number(b.remainingAmount)
-                                        : Math.max(0, (Number(b.totalAmount) || 0) - paidAmt);
-
-                                    let badgeClass = 'badge-reserved';
-                                    if (b.status === 'Đã check-in') badgeClass = 'badge-occupied';
-                                    if (b.status === 'Đã hoàn thành') badgeClass = 'badge-available';
-                                    if (b.status === 'Đã hủy') badgeClass = 'badge-cleaning';
-
-                                    let actionNode = null;
-                                    if (b.status === 'Chờ check-in') {
-                                        actionNode = (
-                                            <div style={{ display: 'flex', gap: '6px' }}>
-                                                {canCheckInOut && (
-                                                    <button className="btn btn-sm btn-blue" onClick={() => onConfirmCheckIn(b.roomId)}>
-                                                        <i className="fa-solid fa-check"></i> Check-in
-                                                    </button>
-                                                )}
-                                                {canCancel && (
-                                                    <button className="btn btn-sm btn-dark" onClick={() => onCancelBooking(b.id)} title="Hủy đơn">
-                                                        <i className="fa-solid fa-xmark"></i>
-                                                    </button>
-                                                )}
-                                            </div>
-                                        );
-                                    } else if (b.status === 'Đã check-in') {
-                                        if (canCheckInOut) {
-                                            actionNode = (
-                                                <button className="btn btn-sm btn-gold" onClick={() => onOpenCheckoutModal(b.roomId)}>
-                                                    <i className="fa-solid fa-receipt"></i> Trả Phòng & Thu Tiền
-                                                </button>
-                                            );
-                                        }
-                                    } else {
-                                        actionNode = (
-                                            <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                                                <i className="fa-solid fa-check-double"></i> Đã hoàn tất
-                                            </span>
-                                        );
-                                    }
+                                visibleBookings.map((b) => {
+                                    const { paidAmt, registeredDep, isPendingDeposit, remainingAmt } =
+                                        getBookingFinancials(b);
 
                                     return (
-                                        <tr key={b.id}>
-                                            <td><strong>{b.id}</strong></td>
-                                            <td>
-                                                <strong>{b.customerName}</strong><br />
-                                                <small style={{ color: 'var(--text-muted)' }}>{b.phone}</small>
+                                        <tr
+                                            key={b.id}
+                                            className="hover:bg-canvas transition-colors duration-150"
+                                        >
+                                            <td className="px-4 py-3.5 font-mono text-mono-md font-semibold text-on-surface tabular-nums whitespace-nowrap">
+                                                {b.id}
                                             </td>
-                                            <td>
-                                                <strong style={{ color: 'var(--navy-dark)', letterSpacing: '0.5px' }}>
-                                                    {b.cccd || '---'}
-                                                </strong>
+                                            <td className="px-4 py-3.5">
+                                                <div className="font-body text-body-sm font-medium text-on-surface">
+                                                    {b.customerName}
+                                                </div>
+                                                <div className="font-mono text-mono-xs text-on-surface-subtle tabular-nums mt-0.5">
+                                                    {b.phone || '---'}
+                                                </div>
                                             </td>
-                                            <td>
-                                                <button
-                                                    className="btn btn-sm btn-outline-gold"
+                                            <td className="px-4 py-3.5 font-mono text-mono-md font-medium text-on-surface tabular-nums whitespace-nowrap">
+                                                {b.cccd || '---'}
+                                            </td>
+                                            <td className="px-4 py-3.5 whitespace-nowrap">
+                                                <Button
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    leftIcon={
+                                                        <IdentificationCard
+                                                            size={15}
+                                                            weight="regular"
+                                                            aria-hidden="true"
+                                                        />
+                                                    }
                                                     onClick={() => onOpenCccdView(b)}
                                                     title="Xem CCCD và ảnh 2 mặt"
                                                 >
-                                                    <i className="fa-solid fa-id-card"></i> Xem CCCD
-                                                </button>
+                                                    Xem CCCD
+                                                </Button>
                                             </td>
-                                            <td>Phòng {b.roomId}</td>
+                                            <td className="px-4 py-3.5 whitespace-nowrap">
+                                                <div className="font-mono text-mono-md text-on-surface tabular-nums">
+                                                    Phòng {b.roomId}
+                                                </div>
+                                                {(b.checkIn || b.checkOut) && (
+                                                    <div className="font-mono text-mono-xs text-on-surface-subtle tabular-nums mt-0.5">
+                                                        {b.checkIn || '---'} – {b.checkOut || '---'}
+                                                    </div>
+                                                )}
+                                            </td>
                                             {canViewRev && (
-                                                <td>
-                                                    <strong style={{ color: 'var(--gold-dark)' }}>
-                                                        {formatVND(b.totalAmount)}
-                                                    </strong>
+                                                <td className="px-4 py-3.5 font-mono text-mono-md font-semibold text-on-surface tabular-nums text-right whitespace-nowrap">
+                                                    {formatVND(b.totalAmount)}
                                                 </td>
                                             )}
                                             {canViewRev && (
-                                                <td>
-                                                    <span className="status-badge badge-deposit">
+                                                <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                                                    <div className="font-mono text-mono-md font-medium text-primary tabular-nums">
                                                         {formatVND(paidAmt)}
-                                                    </span>
+                                                    </div>
                                                     {isPendingDeposit && (
-                                                        <div style={{ fontSize: '0.72rem', color: '#b45309', marginTop: '4px', fontWeight: 600 }}>
-                                                            Chờ duyệt cọc: {formatVND(registeredDep)}
+                                                        <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-pending-bg text-status-pending-text font-mono text-[11px] font-medium tabular-nums">
+                                                            <ClockCountdown
+                                                                size={12}
+                                                                weight="regular"
+                                                                aria-hidden="true"
+                                                            />
+                                                            <span>
+                                                                Chờ duyệt cọc: {formatVND(registeredDep)}
+                                                            </span>
                                                         </div>
                                                     )}
                                                 </td>
                                             )}
                                             {canViewRev && (
-                                                <td>
-                                                    <strong style={{ color: 'var(--danger)' }}>
-                                                        {formatVND(remainingAmt)}
-                                                    </strong>
+                                                <td
+                                                    className={`px-4 py-3.5 font-mono text-mono-md font-semibold tabular-nums text-right whitespace-nowrap ${
+                                                        remainingAmt > 0
+                                                            ? 'text-status-occupied-text'
+                                                            : 'text-on-surface-subtle'
+                                                    }`}
+                                                >
+                                                    {formatVND(remainingAmt)}
                                                 </td>
                                             )}
-                                            <td>
-                                                <span className={`status-badge ${badgeClass}`}>
-                                                    <span className="status-dot"></span> {b.status}
-                                                </span>
+                                            <td className="px-4 py-3.5 whitespace-nowrap">
+                                                <div className="flex flex-col items-start gap-1">
+                                                    <StatusPill status={b.status} size="sm" />
+                                                    {b.status === 'Đang giữ chỗ' && b.holdExpiresAt && (
+                                                        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-status-info-text tabular-nums">
+                                                            <ClockCountdown
+                                                                size={12}
+                                                                weight="regular"
+                                                                aria-hidden="true"
+                                                            />
+                                                            <span>
+                                                                Giữ đến: {formatHoldExpiry(b.holdExpiresAt)}
+                                                            </span>
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </td>
-                                            {showActionColumn && <td>{actionNode}</td>}
+                                            {showActionColumn && (
+                                                <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                                                    {renderBookingActions(b, false)}
+                                                </td>
+                                            )}
                                         </tr>
                                     );
                                 })
                             )}
 
-                            {/* Dòng hiệu ứng Lazy Loading Shimmer khi nạp tiếp 10 đơn */}
-                            {isLoadingMore && (
-                                <>
-                                    <tr className="lazy-skeleton-row">
-                                        <td><div className="skeleton-shimmer" style={{ width: '70px' }}></div></td>
-                                        <td><div className="skeleton-shimmer" style={{ width: '130px' }}></div></td>
-                                        <td><div className="skeleton-shimmer" style={{ width: '100px' }}></div></td>
-                                        <td><div className="skeleton-shimmer" style={{ width: '90px' }}></div></td>
-                                        <td><div className="skeleton-shimmer" style={{ width: '70px' }}></div></td>
-                                        {canViewRev && <td><div className="skeleton-shimmer" style={{ width: '90px' }}></div></td>}
-                                        {canViewRev && <td><div className="skeleton-shimmer" style={{ width: '90px' }}></div></td>}
-                                        {canViewRev && <td><div className="skeleton-shimmer" style={{ width: '90px' }}></div></td>}
-                                        <td><div className="skeleton-shimmer" style={{ width: '80px' }}></div></td>
-                                        {showActionColumn && <td><div className="skeleton-shimmer" style={{ width: '100px' }}></div></td>}
-                                    </tr>
-                                    <tr className="lazy-skeleton-row">
-                                        <td><div className="skeleton-shimmer" style={{ width: '65px' }}></div></td>
-                                        <td><div className="skeleton-shimmer" style={{ width: '120px' }}></div></td>
-                                        <td><div className="skeleton-shimmer" style={{ width: '95px' }}></div></td>
-                                        <td><div className="skeleton-shimmer" style={{ width: '85px' }}></div></td>
-                                        <td><div className="skeleton-shimmer" style={{ width: '65px' }}></div></td>
-                                        {canViewRev && <td><div className="skeleton-shimmer" style={{ width: '85px' }}></div></td>}
-                                        {canViewRev && <td><div className="skeleton-shimmer" style={{ width: '85px' }}></div></td>}
-                                        {canViewRev && <td><div className="skeleton-shimmer" style={{ width: '85px' }}></div></td>}
-                                        <td><div className="skeleton-shimmer" style={{ width: '75px' }}></div></td>
-                                        {showActionColumn && <td><div className="skeleton-shimmer" style={{ width: '95px' }}></div></td>}
-                                    </tr>
-                                </>
-                            )}
+                            {isLoadingMore && <TableSkeletonRows rows={2} columns={totalCols} />}
                         </tbody>
                     </table>
-                    {/* Phần tử Sentinel để theo dõi cuộn đáy khi dùng Lazy Load */}
-                    {viewMode === 'lazy' && hasMore && <div ref={sentinelRef} className="lazy-sentinel"></div>}
                 </div>
 
-                {/* Thanh Phân Trang & Lazy Loading Chuẩn 5 Sao */}
-                <PaginationView
-                    currentPage={currentPage}
-                    pageSize={PAGE_SIZE}
-                    totalItems={filteredBookings.length}
-                    loadedCount={loadedCount}
-                    onPageChange={handlePageChange}
-                    onLoadMore={handleLoadMore}
-                    hasMore={hasMore}
-                    isLoadingMore={isLoadingMore}
-                    viewMode={viewMode}
-                    onToggleViewMode={setViewMode}
-                    itemLabel="đơn đặt phòng"
-                />
+                {/* Mobile Card List */}
+                <div className="md:hidden flex flex-col gap-3">
+                    {visibleBookings.length === 0 ? (
+                        <EmptyState
+                            icon={CalendarBlank}
+                            title="Không tìm thấy đơn đặt phòng nào"
+                            description="Không có đơn đặt phòng phù hợp với từ khóa hoặc trạng thái đang chọn."
+                            actionLabel={hasActiveFilter ? 'Đặt lại bộ lọc' : undefined}
+                            onAction={hasActiveFilter ? handleResetFilters : undefined}
+                        />
+                    ) : (
+                        visibleBookings.map((b) => {
+                            const { paidAmt, registeredDep, isPendingDeposit, remainingAmt } =
+                                getBookingFinancials(b);
+                            const mobileActionNode = showActionColumn
+                                ? renderBookingActions(b, true)
+                                : null;
+
+                            return (
+                                <article
+                                    key={b.id}
+                                    className="bg-surface border border-hairline rounded-card p-4 flex flex-col gap-3"
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <span className="font-mono text-mono-md font-semibold text-on-surface tabular-nums">
+                                            {b.id}
+                                        </span>
+                                        <div className="flex flex-col items-end gap-1 shrink-0">
+                                            <StatusPill status={b.status} size="sm" />
+                                            {b.status === 'Đang giữ chỗ' && b.holdExpiresAt && (
+                                                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-status-info-text tabular-nums">
+                                                    <ClockCountdown
+                                                        size={12}
+                                                        weight="regular"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>
+                                                        Giữ đến: {formatHoldExpiry(b.holdExpiresAt)}
+                                                    </span>
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col gap-1">
+                                        <p className="font-body text-body-sm font-medium text-on-surface">
+                                            {b.customerName} ·{' '}
+                                            <span className="font-mono text-on-surface-muted">
+                                                Phòng {b.roomId}
+                                            </span>
+                                        </p>
+                                        <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
+                                            SĐT: {b.phone || '---'} · CCCD: {b.cccd || '---'}
+                                        </p>
+                                        {(b.checkIn || b.checkOut) && (
+                                            <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
+                                                Lưu trú: {b.checkIn || '---'} – {b.checkOut || '---'}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {canViewRev && (
+                                        <div className="flex flex-col gap-2">
+                                            <div className="bg-canvas border border-hairline rounded-control p-2.5 grid grid-cols-3 gap-2">
+                                                <div className="min-w-0">
+                                                    <div className="font-mono text-[10px] uppercase text-on-surface-subtle">
+                                                        Tổng tiền
+                                                    </div>
+                                                    <div className="font-mono text-mono-xs font-semibold text-on-surface tabular-nums mt-0.5 truncate">
+                                                        {formatVND(b.totalAmount)}
+                                                    </div>
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <div className="font-mono text-[10px] uppercase text-on-surface-subtle">
+                                                        Đã cọc
+                                                    </div>
+                                                    <div className="font-mono text-mono-xs font-semibold text-primary tabular-nums mt-0.5 truncate">
+                                                        {formatVND(paidAmt)}
+                                                    </div>
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <div className="font-mono text-[10px] uppercase text-on-surface-subtle">
+                                                        Còn lại
+                                                    </div>
+                                                    <div
+                                                        className={`font-mono text-mono-xs font-semibold tabular-nums mt-0.5 truncate ${
+                                                            remainingAmt > 0
+                                                                ? 'text-status-occupied-text'
+                                                                : 'text-on-surface-subtle'
+                                                        }`}
+                                                    >
+                                                        {formatVND(remainingAmt)}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {isPendingDeposit && (
+                                                <div className="px-2.5 py-1.5 rounded-control bg-status-pending-bg text-status-pending-text font-mono text-[11px] font-medium tabular-nums inline-flex items-center gap-1.5">
+                                                    <ClockCountdown
+                                                        size={14}
+                                                        weight="regular"
+                                                        className="shrink-0"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>
+                                                        Chờ duyệt cọc: {formatVND(registeredDep)}
+                                                    </span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-hairline">
+                                        <Button
+                                            variant="secondary"
+                                            size="md"
+                                            leftIcon={
+                                                <IdentificationCard
+                                                    size={16}
+                                                    weight="regular"
+                                                    aria-hidden="true"
+                                                />
+                                            }
+                                            onClick={() => onOpenCccdView(b)}
+                                            className="flex-1"
+                                        >
+                                            Xem CCCD
+                                        </Button>
+                                        {mobileActionNode}
+                                    </div>
+                                </article>
+                            );
+                        })
+                    )}
+
+                    {isLoadingMore && (
+                        <>
+                            <div
+                                aria-hidden="true"
+                                className="bg-surface border border-hairline rounded-card p-4 flex flex-col gap-3"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <SkeletonBlock className="h-5 w-32" />
+                                    <SkeletonBlock className="h-6 w-24" rounded="full" />
+                                </div>
+                                <SkeletonBlock className="h-4 w-48" />
+                                <SkeletonBlock className="h-12 w-full" />
+                                <div className="flex gap-2 pt-2.5 border-t border-hairline">
+                                    <SkeletonBlock className="h-11 flex-1" />
+                                    <SkeletonBlock className="h-11 flex-1" />
+                                </div>
+                            </div>
+                            <div
+                                aria-hidden="true"
+                                className="bg-surface border border-hairline rounded-card p-4 flex flex-col gap-3"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <SkeletonBlock className="h-5 w-28" />
+                                    <SkeletonBlock className="h-6 w-24" rounded="full" />
+                                </div>
+                                <SkeletonBlock className="h-4 w-44" />
+                                <SkeletonBlock className="h-12 w-full" />
+                                <div className="flex gap-2 pt-2.5 border-t border-hairline">
+                                    <SkeletonBlock className="h-11 flex-1" />
+                                    <SkeletonBlock className="h-11 flex-1" />
+                                </div>
+                            </div>
+                        </>
+                    )}
+                </div>
+
+                {/* Shared Lazy-Load Sentinel (outside hidden md:block / md:hidden) */}
+                {viewMode === 'lazy' && hasMore && (
+                    <div ref={sentinelRef} className="h-1" aria-hidden="true" />
+                )}
+
+                {/* Pagination Footer */}
+                <div className="bg-surface border border-hairline rounded-card overflow-hidden md:border-0 md:rounded-none">
+                    <PaginationView
+                        currentPage={currentPage}
+                        pageSize={PAGE_SIZE}
+                        totalItems={filteredBookings.length}
+                        loadedCount={loadedCount}
+                        onPageChange={handlePageChange}
+                        onLoadMore={handleLoadMore}
+                        hasMore={hasMore}
+                        isLoadingMore={isLoadingMore}
+                        viewMode={viewMode}
+                        onToggleViewMode={setViewMode}
+                        itemLabel="đơn đặt phòng"
+                    />
+                </div>
             </div>
         </div>
     );

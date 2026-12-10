@@ -2,112 +2,559 @@
  * ============================================================================
  * VIEW: LandingRoomsView
  * ============================================================================
- * Bộ lọc danh mục phòng nghỉ và danh sách thẻ phòng khách sạn 5 sao
+ * Bộ lọc danh mục phòng nghỉ và danh sách thẻ phòng bố cục bất đối xứng
  */
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import {
+    Bed,
+    Buildings,
+    CalendarBlank,
+    CalendarCheck,
+    Clock,
+    Compass,
+    LockSimple,
+    Ruler,
+    Users,
+} from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
+import { Button, EmptyState, RoomCardSkeleton, StatusPill } from '../../components/ui/index.js';
 
-export default function LandingRoomsView({
-    rooms,
-    currentFilter,
-    onFilterChange,
-    onBookRoom
-}) {
-    const filterOptions = [
-        { label: 'Tất Cả Phòng', value: 'ALL' },
-        { label: 'Standard', value: 'Standard' },
-        { label: 'Superior Ocean', value: 'Superior' },
-        { label: 'Executive Suite', value: 'Suite' },
-        { label: 'Presidential Villa', value: 'Villa' }
+const FILTER_OPTIONS = [
+    { label: 'Tất cả', value: 'ALL' },
+    { label: 'Standard', value: 'Standard' },
+    { label: 'Superior', value: 'Superior' },
+    { label: 'Suite', value: 'Suite' },
+    { label: 'Villa', value: 'Villa' },
+];
+
+const SPRING = { type: 'spring', stiffness: 100, damping: 20 };
+
+const AVAILABILITY_STATES = new Set(['AVAILABLE', 'HELD', 'BOOKED', 'MAINTENANCE']);
+
+function parseIsoYmd(isoStr) {
+    if (!isoStr || typeof isoStr !== 'string') return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr.trim());
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    const check = new Date(Date.UTC(year, month - 1, day));
+    if (
+        check.getUTCFullYear() !== year ||
+        check.getUTCMonth() + 1 !== month ||
+        check.getUTCDate() !== day
+    ) {
+        return null;
+    }
+    return { year, month, day };
+}
+
+function daysBetweenIso(checkIn, checkOut) {
+    const start = parseIsoYmd(checkIn);
+    const end = parseIsoYmd(checkOut);
+    if (!start || !end) return 1;
+    const utcStart = Date.UTC(start.year, start.month - 1, start.day);
+    const utcEnd = Date.UTC(end.year, end.month - 1, end.day);
+    const diff = Math.round((utcEnd - utcStart) / 86400000);
+    return Math.max(1, diff);
+}
+
+function resolveAvailabilityState(room) {
+    if (room?.availabilityState && AVAILABILITY_STATES.has(room.availabilityState)) {
+        return room.availabilityState;
+    }
+    if (room?.status === 'Bảo trì') return 'MAINTENANCE';
+    if (room?.status === 'Trống') return 'AVAILABLE';
+    return 'BOOKED';
+}
+
+function getLeadDescription(room) {
+    if (room?.description) return room.description;
+    if (room?.desc) return room.desc;
+    if (room?.type === 'Villa') {
+        return 'Biệt thự hồ bơi riêng với sân hiên đá tự nhiên và phòng khách mở hướng thẳng ra vịnh biển.';
+    }
+    if (room?.type === 'Suite') {
+        return 'Không gian phòng Suite rộng thoáng đón ánh sáng tự nhiên cùng phòng tiếp khách riêng biệt.';
+    }
+    return 'Không gian nghỉ dưỡng tối giản vật liệu tự nhiên, cách âm chuẩn 5 sao và đầy đủ tiện nghi lưu trú.';
+}
+
+function selectLeadIndex(rooms) {
+    if (!Array.isArray(rooms) || rooms.length === 0) return -1;
+
+    const matchers = [
+        (r) => r.type === 'Villa' && resolveAvailabilityState(r) === 'AVAILABLE',
+        (r) => r.type === 'Villa',
+        (r) => r.type === 'Suite' && resolveAvailabilityState(r) === 'AVAILABLE',
+        (r) => r.type === 'Suite',
+        (r) => resolveAvailabilityState(r) === 'AVAILABLE',
     ];
 
-    const filteredRooms = currentFilter === 'ALL'
-        ? rooms
-        : rooms.filter(r => r.type === currentFilter);
+    for (const matcher of matchers) {
+        const idx = rooms.findIndex(matcher);
+        if (idx !== -1) return idx;
+    }
+
+    return 0;
+}
+
+function RoomPhoto({ src, alt, className = '' }) {
+    const [hasError, setHasError] = useState(false);
+
+    if (!src || hasError) {
+        return (
+            <div
+                aria-label={alt}
+                className={`bg-surface-recessed flex flex-col items-center justify-center gap-2 text-on-surface-subtle p-6 ${className}`}
+            >
+                <Buildings size={32} weight="regular" aria-hidden="true" />
+                <span className="font-mono text-mono-xs uppercase tracking-[0.08em]">
+                    Ảnh kiến trúc phòng
+                </span>
+            </div>
+        );
+    }
 
     return (
-        <section id="rooms" className="section">
-            <div className="section-header">
-                <span className="section-tag">Bộ Sưu Tập Phòng Nghỉ</span>
-                <h2 className="section-title">Không Gian Nghỉ Dưỡng Hoàn Mỹ</h2>
-                <p className="section-desc">
-                    Mỗi căn phòng tại Grand Hotel là một tuyệt tác kiến trúc kết hợp giữa nét cổ điển quý phái và tiện nghi hiện đại bậc nhất thế giới.
-                </p>
-            </div>
+        <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            onError={() => setHasError(true)}
+            className={className}
+        />
+    );
+}
 
-            <div className="filter-tabs">
-                {filterOptions.map(opt => (
-                    <button
-                        key={opt.value}
-                        className={`filter-btn ${currentFilter === opt.value ? 'active' : ''}`}
-                        onClick={() => onFilterChange(opt.value)}
+function RoomSpecs({ room, iconSize = 16 }) {
+    const specs = [
+        { Icon: Bed, text: room.beds || '1 Giường King' },
+        { Icon: Ruler, text: room.size || '42 m²' },
+        { Icon: Users, text: `Tối đa ${room.maxGuests || 2} khách` },
+        { Icon: Compass, text: room.view || 'Hướng biển' },
+    ];
+
+    return (
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 font-body text-body-sm text-on-surface-muted">
+            {specs.map(({ Icon, text }, idx) => (
+                <span key={idx} className="inline-flex items-center gap-2 min-w-0">
+                    <Icon size={iconSize} weight="regular" className="text-on-surface-subtle shrink-0" aria-hidden="true" />
+                    <span className="truncate">{text}</span>
+                </span>
+            ))}
+        </div>
+    );
+}
+
+export default function LandingRoomsView({
+    rooms = [],
+    availabilityRooms = [],
+    searchParams = null,
+    isLoadingAvailability = false,
+    onApplySuggestedDates,
+    currentFilter = 'ALL',
+    onFilterChange,
+    onBookRoom,
+    isLoading = false,
+}) {
+    const shouldReduceMotion = useReducedMotion();
+
+    const normalizedFilter = currentFilter === 'Tất cả' ? 'ALL' : currentFilter;
+
+    const sourceRooms = useMemo(() => {
+        if (Array.isArray(availabilityRooms) && availabilityRooms.length > 0) {
+            return availabilityRooms;
+        }
+        return Array.isArray(rooms) ? rooms : [];
+    }, [availabilityRooms, rooms]);
+
+    const filteredRooms = useMemo(() => {
+        if (!Array.isArray(sourceRooms)) return [];
+        if (!normalizedFilter || normalizedFilter === 'ALL') return sourceRooms;
+        return sourceRooms.filter((r) => r.type === normalizedFilter);
+    }, [sourceRooms, normalizedFilter]);
+
+    const nights = useMemo(() => {
+        if (searchParams?.checkIn && searchParams?.checkOut) {
+            return daysBetweenIso(searchParams.checkIn, searchParams.checkOut);
+        }
+        const fromRoom = sourceRooms.find((r) => Number(r?.nights) > 0)?.nights;
+        return Math.max(1, Number(fromRoom) || 1);
+    }, [searchParams?.checkIn, searchParams?.checkOut, sourceRooms]);
+
+    const availableCount = useMemo(
+        () => filteredRooms.filter((r) => resolveAvailabilityState(r) === 'AVAILABLE').length,
+        [filteredRooms]
+    );
+
+    const { leadRoom, restRooms } = useMemo(() => {
+        const idx = selectLeadIndex(filteredRooms);
+        if (idx === -1) return { leadRoom: null, restRooms: [] };
+        return {
+            leadRoom: filteredRooms[idx],
+            restRooms: filteredRooms.filter((_, i) => i !== idx),
+        };
+    }, [filteredRooms]);
+
+    const getRevealProps = (delaySec = 0) => {
+        if (shouldReduceMotion) {
+            return {};
+        }
+        return {
+            initial: { opacity: 0, y: 18 },
+            whileInView: { opacity: 1, y: 0 },
+            viewport: { once: true, amount: 0.15 },
+            transition: { ...SPRING, delay: delaySec },
+        };
+    };
+
+    const renderAvailabilityBadge = (room) => {
+        const state = resolveAvailabilityState(room);
+        if (state === 'AVAILABLE') {
+            return <StatusPill tone="available" label="Còn trống" />;
+        }
+        if (state === 'HELD') {
+            return <StatusPill tone="pending" label="Đang giữ chỗ" />;
+        }
+        if (state === 'MAINTENANCE') {
+            return <StatusPill tone="neutral" label="Bảo trì" />;
+        }
+        return <StatusPill tone="occupied" label="Đã kín ngày này" />;
+    };
+
+    const renderAvailabilityNote = (room) => {
+        const state = resolveAvailabilityState(room);
+        if (state === 'HELD') {
+            return (
+                <div className="bg-status-pending-bg/70 text-status-pending-text rounded-control px-3 py-2 font-body text-[12px] leading-[16px] flex items-center gap-2">
+                    <Clock size={15} weight="fill" className="shrink-0" aria-hidden="true" />
+                    <span>Có khách đang chờ thanh toán VietQR</span>
+                </div>
+            );
+        }
+        if (state === 'BOOKED' && room?.nextAvailableDate) {
+            return (
+                <div className="bg-surface-recessed text-on-surface-muted rounded-control px-3 py-2 font-body text-[12px] leading-[16px] flex items-center gap-2">
+                    <CalendarCheck size={15} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
+                    <span>
+                        {'Trống lại từ '}
+                        <span className="font-mono font-semibold text-on-surface tabular-nums">
+                            {room.nextAvailableDate}
+                        </span>
+                    </span>
+                </div>
+            );
+        }
+        return null;
+    };
+
+    const renderPriceBlock = (room, isLead = false) => {
+        const state = resolveAvailabilityState(room);
+        const estimatedTotal =
+            Number(room?.estimatedTotal) > 0 && Number(room?.nights) === nights
+                ? Number(room.estimatedTotal)
+                : (Number(room?.price) || 0) * nights;
+
+        return (
+            <div className="min-w-0">
+                <div>
+                    <span
+                        className={[
+                            'font-mono font-semibold text-on-surface tabular-nums',
+                            isLead ? 'text-title-md' : 'text-mono-md',
+                        ].join(' ')}
                     >
-                        {opt.label}
-                    </button>
-                ))}
+                        {formatVND(room.price)}
+                    </span>
+                    <span className="font-body text-body-sm text-on-surface-subtle">
+                        {' '}/ đêm
+                    </span>
+                </div>
+                {state === 'AVAILABLE' && (
+                    <p className="font-mono text-mono-xs text-primary tabular-nums mt-0.5">
+                        {`Tổng dự kiến (${nights} đêm): ${formatVND(estimatedTotal)}`}
+                    </p>
+                )}
             </div>
+        );
+    };
 
-            <div className="room-grid" id="landingRoomGrid">
-                {filteredRooms.map(room => {
-                    const isAvailable = room.status === 'Trống';
+    const renderBookingButton = (room) => {
+        const state = resolveAvailabilityState(room);
 
-                    let badgeNode;
-                    if (room.status === 'Trống') {
-                        badgeNode = <span className="status-badge badge-available"><span className="status-dot"></span> Còn trống</span>;
-                    } else if (room.status === 'Đang thuê') {
-                        badgeNode = <span className="status-badge badge-occupied"><span className="status-dot"></span> Đang thuê</span>;
-                    } else if (room.status === 'Đã đặt') {
-                        badgeNode = <span className="status-badge badge-reserved"><span className="status-dot"></span> Đã đặt</span>;
-                    } else {
-                        badgeNode = <span className="status-badge badge-cleaning"><span className="status-dot"></span> Đang dọn</span>;
-                    }
+        if (state === 'AVAILABLE') {
+            return (
+                <Button
+                    variant="primary"
+                    size="md"
+                    onClick={() => onBookRoom?.(room)}
+                    className="px-5 shrink-0"
+                >
+                    Đặt phòng
+                </Button>
+            );
+        }
 
-                    return (
-                        <div key={room.id} className="room-card">
-                            <div className="room-status-top">{badgeNode}</div>
-                            <div className="room-img-wrap">
-                                {room.image ? (
-                                    <img src={room.image} alt={room.name} className="room-img" />
-                                ) : (
-                                    <div className="room-img" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#e2e8f0', color: '#64748b', fontSize: '0.85rem' }}>
-                                        <span>Chưa có ảnh phòng</span>
-                                    </div>
-                                )}
-                                <div className="room-overlay">
-                                    <span className="room-num">
-                                        <i className="fa-solid fa-key" style={{ color: 'var(--gold-primary)' }}></i> PHÒNG {room.id}
-                                    </span>
-                                </div>
-                            </div>
-                            <div className="room-content">
-                                <span className="room-type">{room.type}</span>
-                                <h3 className="room-name">{room.name}</h3>
-                                <div className="room-amenities">
-                                    <div className="amenity-item"><i className="fa-solid fa-bed"></i> {room.beds}</div>
-                                    <div className="amenity-item"><i className="fa-solid fa-maximize"></i> {room.size}</div>
-                                    <div className="amenity-item"><i className="fa-solid fa-user-group"></i> Tối đa {room.maxGuests} khách</div>
-                                    <div className="amenity-item"><i className="fa-solid fa-mountain-sun"></i> {room.view}</div>
-                                </div>
-                                <div className="room-footer">
-                                    <div className="price-box">
-                                        <span className="price-val">{formatVND(room.price)}</span>
-                                        <span className="price-unit">mỗi đêm (chưa VAT)</span>
-                                    </div>
-                                    {isAvailable ? (
-                                        <button className="btn btn-gold btn-sm" onClick={() => onBookRoom(room)}>
-                                            <i className="fa-solid fa-calendar-plus"></i> Đặt Ngay
-                                        </button>
-                                    ) : (
-                                        <button className="btn btn-dark btn-sm" disabled style={{ opacity: 0.6, cursor: 'not-allowed' }}>
-                                            <i className="fa-solid fa-lock"></i> Hết phòng
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
+        if (state === 'HELD') {
+            return (
+                <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => onBookRoom?.(room)}
+                    leftIcon={<CalendarBlank size={16} weight="regular" aria-hidden="true" />}
+                    className="shrink-0"
+                >
+                    Xem lịch ngày khác
+                </Button>
+            );
+        }
+
+        if (state === 'BOOKED') {
+            return (
+                <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+                    {room?.nextAvailableDate && (
+                        <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => onApplySuggestedDates?.(room.nextAvailableDate, nights)}
+                        >
+                            {`Đổi sang ${room.nextAvailableDate}`}
+                        </Button>
+                    )}
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onBookRoom?.(room)}
+                    >
+                        Xem lịch
+                    </Button>
+                </div>
+            );
+        }
+
+        return (
+            <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                title="Phòng hiện đang bảo trì"
+                className="min-h-[44px] px-4 rounded-control bg-surface-recessed border border-hairline text-on-surface-subtle font-label text-label-md whitespace-nowrap inline-flex items-center justify-center gap-1.5 opacity-75 cursor-not-allowed shrink-0"
+            >
+                <LockSimple size={15} weight="regular" aria-hidden="true" />
+                <span>Bảo trì</span>
+            </button>
+        );
+    };
+
+    return (
+        <section id="rooms" className="py-[clamp(3rem,7vw,6rem)] border-t border-hairline bg-canvas">
+            <div className="max-w-[1400px] mx-auto px-4 md:px-8">
+                {/* Vertically Stacked Section Header (No eyebrow, no split header) */}
+                <div className="flex flex-col gap-2.5 mb-8">
+                    <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface text-balance">
+                        Bộ sưu tập phòng nghỉ
+                    </h2>
+                    <p className="font-body text-body-md text-on-surface-muted max-w-[60ch] text-pretty">
+                        Không gian lưu trú được thiết kế theo tỷ lệ kiến trúc mở, đón ánh sáng tự nhiên và tầm nhìn vịnh biển.
+                    </p>
+                </div>
+
+                {/* Filter Strip */}
+                <div
+                    role="tablist"
+                    aria-label="Lọc theo hạng phòng"
+                    className="flex items-center gap-2 overflow-x-auto pb-2 mb-6"
+                >
+                    {FILTER_OPTIONS.map((opt) => {
+                        const isActive = normalizedFilter === opt.value;
+                        return (
+                            <button
+                                key={opt.value}
+                                type="button"
+                                role="tab"
+                                aria-selected={isActive}
+                                onClick={() => onFilterChange?.(opt.value)}
+                                className={[
+                                    'min-h-[44px] px-5 rounded-control font-label text-label-md whitespace-nowrap transition-colors duration-150 cursor-pointer shrink-0',
+                                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                                    isActive
+                                        ? 'bg-primary text-on-primary border border-transparent'
+                                        : 'bg-surface border border-hairline text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface',
+                                ].join(' ')}
+                            >
+                                {opt.label}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {/* Search Date-Range Summary Bar */}
+                {searchParams?.checkIn && searchParams?.checkOut && (
+                    <div className="mb-6 px-4 py-3 rounded-control bg-surface border border-hairline flex flex-wrap items-center justify-between gap-3 shadow-card">
+                        <div className="flex flex-wrap items-center gap-2 text-body-sm text-on-surface min-w-0">
+                            <CalendarBlank size={18} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
+                            <span className="font-label text-label-md text-on-surface-muted">
+                                Lịch tìm kiếm:
+                            </span>
+                            <span className="font-mono text-mono-md font-semibold text-on-surface tabular-nums">
+                                {`${searchParams.checkIn} → ${searchParams.checkOut} (${nights} đêm)`}
+                            </span>
+                            {searchParams?.guests && (
+                                <span className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
+                                    {`· ${searchParams.guests} khách`}
+                                </span>
+                            )}
                         </div>
-                    );
-                })}
+                        {isLoadingAvailability ? (
+                            <span className="font-mono text-mono-xs text-on-surface-subtle">
+                                Đang kiểm tra lịch trống...
+                            </span>
+                        ) : (
+                            <StatusPill
+                                tone={availableCount > 0 ? 'available' : 'occupied'}
+                                label={`${availableCount}/${filteredRooms.length} phòng còn trống`}
+                                size="sm"
+                            />
+                        )}
+                    </div>
+                )}
+
+                {/* Rooms Content */}
+                {isLoading || (isLoadingAvailability && sourceRooms.length === 0) ? (
+                    <div className="flex flex-col gap-8">
+                        <RoomCardSkeleton featured />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <RoomCardSkeleton />
+                            <RoomCardSkeleton />
+                        </div>
+                    </div>
+                ) : filteredRooms.length === 0 ? (
+                    <EmptyState
+                        icon={Bed}
+                        title={
+                            sourceRooms.length === 0
+                                ? 'Chưa có dữ liệu phòng nghỉ'
+                                : 'Không tìm thấy phòng phù hợp'
+                        }
+                        description={
+                            sourceRooms.length === 0
+                                ? 'Hệ thống đang đồng bộ danh sách phòng từ máy chủ. Quý khách vui lòng thử lại sau ít phút.'
+                                : `Hiện không có hạng phòng ${normalizedFilter} trong danh mục. Vui lòng chọn bộ lọc khác để tiếp tục.`
+                        }
+                        actionLabel={sourceRooms.length > 0 && normalizedFilter !== 'ALL' ? 'Xem tất cả phòng' : undefined}
+                        onAction={
+                            sourceRooms.length > 0 && normalizedFilter !== 'ALL'
+                                ? () => onFilterChange?.('ALL')
+                                : undefined
+                        }
+                    />
+                ) : (
+                    <div
+                        id="landingRoomGrid"
+                        className={[
+                            'flex flex-col gap-8',
+                            isLoadingAvailability ? 'opacity-65 transition-opacity duration-150' : '',
+                        ]
+                            .filter(Boolean)
+                            .join(' ')}
+                    >
+                        {/* Featured Lead Room: Full-Width Horizontal Split Card */}
+                        {leadRoom && (
+                            <motion.article
+                                key={leadRoom.id}
+                                {...getRevealProps(0)}
+                                className="bg-surface border border-hairline rounded-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 shadow-card"
+                            >
+                                <div className="lg:col-span-7 bg-surface-recessed overflow-hidden">
+                                    <RoomPhoto
+                                        src={leadRoom.image}
+                                        alt={`${leadRoom.name} - Phòng ${leadRoom.id}`}
+                                        className="w-full h-full aspect-[16/10] lg:aspect-auto min-h-[260px] lg:min-h-[380px] lg:max-h-[460px] object-cover"
+                                    />
+                                </div>
+
+                                <div className="lg:col-span-5 p-6 lg:p-8 flex flex-col justify-between gap-6">
+                                    <div className="flex flex-col gap-4">
+                                        <div className="flex items-center justify-between gap-3">
+                                            <span className="font-mono text-mono-xs uppercase tracking-[0.08em] text-on-surface-subtle tabular-nums">
+                                                PHÒNG {leadRoom.id} · {leadRoom.type}
+                                            </span>
+                                            {renderAvailabilityBadge(leadRoom)}
+                                        </div>
+
+                                        <h3 className="font-headline text-headline-lg-mobile text-on-surface text-balance">
+                                            {leadRoom.name}
+                                        </h3>
+
+                                        <p className="font-body text-body-sm text-on-surface-muted text-pretty">
+                                            {getLeadDescription(leadRoom)}
+                                        </p>
+
+                                        <div className="pt-1">
+                                            <RoomSpecs room={leadRoom} iconSize={18} />
+                                        </div>
+
+                                        {renderAvailabilityNote(leadRoom)}
+                                    </div>
+
+                                    <footer className="pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3">
+                                        {renderPriceBlock(leadRoom, true)}
+                                        {renderBookingButton(leadRoom)}
+                                    </footer>
+                                </div>
+                            </motion.article>
+                        )}
+
+                        {/* Remaining Rooms: 2-Column Asymmetric Grid */}
+                        {restRooms.length > 0 && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
+                                {restRooms.map((room, index) => (
+                                    <motion.article
+                                        key={room.id}
+                                        {...getRevealProps(Math.min((index % 2) * 0.05 + 0.04, 0.16))}
+                                        className="bg-surface border border-hairline rounded-card overflow-hidden flex flex-col justify-between shadow-card"
+                                    >
+                                        <div>
+                                            <div className="bg-surface-recessed overflow-hidden">
+                                                <RoomPhoto
+                                                    src={room.image}
+                                                    alt={`${room.name} - Phòng ${room.id}`}
+                                                    className="w-full aspect-[16/10] object-cover"
+                                                />
+                                            </div>
+
+                                            <div className="p-6 flex flex-col gap-4">
+                                                <div className="flex items-center justify-between gap-3">
+                                                    <span className="font-mono text-mono-xs uppercase tracking-[0.08em] text-on-surface-subtle tabular-nums">
+                                                        PHÒNG {room.id} · {room.type}
+                                                    </span>
+                                                    {renderAvailabilityBadge(room)}
+                                                </div>
+
+                                                <h3 className="font-headline text-title-md text-on-surface text-balance">
+                                                    {room.name}
+                                                </h3>
+
+                                                <RoomSpecs room={room} iconSize={16} />
+
+                                                {renderAvailabilityNote(room)}
+                                            </div>
+                                        </div>
+
+                                        <footer className="px-6 py-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3 mt-auto">
+                                            {renderPriceBlock(room, false)}
+                                            {renderBookingButton(room)}
+                                        </footer>
+                                    </motion.article>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
         </section>
     );
