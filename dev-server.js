@@ -21,12 +21,25 @@ function cleanSource(filePath) {
     const lines = content.split('\n');
     const filtered = [];
 
+    let inImport = false;
     for (let line of lines) {
         const stripped = line.trim();
-        if (stripped.startsWith('import ') || (stripped.startsWith('from ') && stripped.includes('import '))) {
+        if (inImport) {
+            if (/\bfrom\s+['"][^'"]+['"]\s*;?\s*$/.test(stripped) || /^['"][^'"]+['"]\s*;?\s*$/.test(stripped)) {
+                inImport = false;
+            }
             continue;
         }
-        if (stripped.startsWith('} from ')) {
+        if (stripped.startsWith('import ')) {
+            const isSingleLineImport =
+                /^import\s+['"][^'"]+['"]\s*;?\s*$/.test(stripped) ||
+                /\bfrom\s+['"][^'"]+['"]\s*;?\s*$/.test(stripped);
+            if (!isSingleLineImport) {
+                inImport = true;
+            }
+            continue;
+        }
+        if (stripped.startsWith('from ') && stripped.includes('import ')) {
             continue;
         }
         if (stripped.startsWith('export default function ')) {
@@ -200,7 +213,6 @@ const ALLOWED_STATIC_ROUTES = new Map([
     ['/', 'index.html'],
     ['/index.html', 'index.html'],
     ['/react.html', 'react.html'],
-    ['/de.html', 'de.html'],
     ['/favicon.ico', 'favicon.ico']
 ]);
 

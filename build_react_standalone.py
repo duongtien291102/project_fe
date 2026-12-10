@@ -9,13 +9,23 @@ def clean_source(file_path):
         content = f.read()
     lines = content.split('\n')
     filtered = []
+    in_import = False
     for line in lines:
         stripped = line.strip()
-        # Skip import lines
-        if stripped.startswith('import ') or (stripped.startswith('from ') and 'import ' in stripped):
+        # Skip single-line and multi-line import blocks
+        if in_import:
+            if re.search(r'\bfrom\s+[\'"][^\'"]+[\'"]\s*;?\s*$', stripped) or re.match(r'^[\'"][^\'"]+[\'"]\s*;?\s*$', stripped):
+                in_import = False
             continue
-        # Handle multi-line imports if any
-        if stripped.startswith('} from '):
+        if stripped.startswith('import '):
+            is_single_line = (
+                re.match(r'^import\s+[\'"][^\'"]+[\'"]\s*;?\s*$', stripped)
+                or re.search(r'\bfrom\s+[\'"][^\'"]+[\'"]\s*;?\s*$', stripped)
+            )
+            if not is_single_line:
+                in_import = True
+            continue
+        if stripped.startswith('from ') and 'import ' in stripped:
             continue
         # Replace export default function / export default
         if stripped.startswith('export default function '):
