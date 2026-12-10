@@ -1029,7 +1029,7 @@ export function useHotelController() {
         const {
             room, customerName, phone, cccd, dob,
             cccdDate, cccdPlace, cccdFront, cccdBack,
-            checkIn, checkOut, nights, addons,
+            checkIn, checkOut, nights, guestCount, addons,
             grandTotal, depositNeeded, paymentMethod, isWalkIn,
             idempotencyKey: providedIdempotencyKey
         } = bookingPayload;
@@ -1060,6 +1060,7 @@ export function useHotelController() {
             checkIn,
             checkOut,
             nights,
+            guestCount: guestCount != null && Number.isFinite(Number(guestCount)) ? Number(guestCount) : null,
             addons,
             minibar: 0,
             totalAmount: grandTotal,
@@ -1101,7 +1102,11 @@ export function useHotelController() {
         }
         setBookings(prev => [created, ...prev.filter(b => b.id !== created.id)]);
 
-        if (created.status === 'Đang giữ chỗ') {
+        const shouldShowQrModal =
+            created.status === 'Đang giữ chỗ' ||
+            (!isWalkIn && paymentMethod === 'VietQR' && depositNeeded > 0);
+
+        if (shouldShowQrModal) {
             const paymentInfo = {
                 booking: created,
                 amount: created.depositAmount ?? depositNeeded,
@@ -1163,6 +1168,23 @@ export function useHotelController() {
         const targetBookingId = currentPending.bookingId || bookingObj.id;
         const depositAmt = currentPending.amount ?? bookingObj.depositAmount ?? 0;
         const customerName = currentPending.customerName || bookingObj.customerName || currentUserRef.current?.name || '';
+
+        // Chế độ QR giả lập khi đơn không ở trạng thái Saga giữ chỗ
+        if (bookingObj.status !== 'Đang giữ chỗ') {
+            setPendingBookingPayment(null);
+            closeModal();
+            addToast(
+                'Đặt phòng thành công!',
+                `Đã ghi nhận thông báo chuyển khoản ${formatVND(depositAmt)} qua VietQR (giả lập — chờ lễ tân xác nhận).`,
+                'success'
+            );
+            syncAtlasData(currentUserRef.current, authTokenRef.current, {
+                notifyNewBookings: false,
+                lightSync: true
+            });
+            fetchAvailability();
+            return { ok: true, simulated: true };
+        }
         const now = new Date();
         const txPayload = {
             customerName,

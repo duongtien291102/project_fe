@@ -123,6 +123,7 @@ export default function BookingModal({
     );
     const [dateError, setDateError] = useState('');
     const [conflictInfo, setConflictInfo] = useState(null);
+    const [calendarConflictDates, setCalendarConflictDates] = useState([]);
     const conflictRef = useRef(null);
 
     const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey());
@@ -139,6 +140,7 @@ export default function BookingModal({
     useEffect(() => {
         if (isOpen) {
             setIdempotencyKey(createIdempotencyKey());
+            setCalendarConflictDates([]);
         }
     }, [isOpen, activeRoom?.id, checkIn, checkOut]);
 
@@ -236,6 +238,9 @@ export default function BookingModal({
         if (pickup) selectedAddons.push('Đưa Đón Sân Bay');
         if (spa) selectedAddons.push('Lotus Spa');
 
+        const parsedGuests = Number(initialGuests);
+        const guestCount = Number.isFinite(parsedGuests) && parsedGuests > 0 ? parsedGuests : null;
+
         setIsSubmitting(true);
         try {
             const res = await onSubmitBooking?.({
@@ -248,6 +253,7 @@ export default function BookingModal({
                 checkIn,
                 checkOut,
                 nights,
+                guestCount,
                 addons: selectedAddons,
                 grandTotal,
                 depositNeeded,
@@ -323,6 +329,7 @@ export default function BookingModal({
                         form={formId}
                         variant="primary"
                         loading={isSubmitting}
+                        disabled={calendarConflictDates.length > 0}
                         leftIcon={
                             willShowQr ? (
                                 <QrCode size={18} weight="regular" aria-hidden="true" />
@@ -487,6 +494,7 @@ export default function BookingModal({
                         checkIn={checkIn}
                         checkOut={checkOut}
                         minDate={isWalkIn ? undefined : todayStr}
+                        onRangeConflictChange={setCalendarConflictDates}
                         onSelectRange={({ checkIn: ci, checkOut: co }) => {
                             setCheckIn(ci);
                             setCheckOut(co);
@@ -494,6 +502,19 @@ export default function BookingModal({
                             setConflictInfo(null);
                         }}
                     />
+                    {calendarConflictDates.length > 0 && !conflictInfo && (
+                        <div
+                            role="alert"
+                            className="bg-status-occupied-bg/55 border border-status-occupied-dot/35 rounded-control p-3 flex items-start gap-2.5 text-[13px] leading-[18px] text-status-occupied-text"
+                        >
+                            <WarningCircle size={18} weight="fill" className="shrink-0 mt-0.5 text-status-occupied-dot" aria-hidden="true" />
+                            <span>
+                                Khoảng ngày đang chọn có đêm đã kín lịch (
+                                <span className="font-mono font-semibold">{calendarConflictDates.join(', ')}</span>
+                                ). Vui lòng chọn ngày trống trên lịch trước khi đặt phòng.
+                            </span>
+                        </div>
+                    )}
                 </div>
 
                 {/* 409 Conflict Recovery Card */}

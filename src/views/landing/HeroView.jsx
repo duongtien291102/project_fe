@@ -53,14 +53,14 @@ export default function HeroView({
 
                         {/* 2. Headline (max 2 lines on desktop, inline photo punctuation at cap-height) */}
                         <h1 className="font-headline text-[clamp(2.125rem,4.1vw,3.75rem)] leading-[1.12] tracking-[-0.03em] font-semibold text-on-surface pb-1 text-balance">
-                            Kiến trúc nghỉ dưỡng
+                            Kiến trúc nghỉ dưỡng{' '}
                             <img
                                 src="/images/hero-inline-suite.jpg"
                                 alt="Không gian phòng Suite hướng biển"
                                 width={148}
                                 height={70}
                                 className="hidden md:inline-block align-middle mx-2.5 -mt-1.5 h-[0.86em] w-[1.8em] rounded-control object-cover border border-hairline"
-                            />
+                            />{' '}
                             bên vịnh biển tĩnh lặng.
                         </h1>
 

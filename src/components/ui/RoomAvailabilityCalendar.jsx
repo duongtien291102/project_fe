@@ -72,6 +72,7 @@ export function RoomAvailabilityCalendar({
     checkIn = '',
     checkOut = '',
     onSelectRange,
+    onRangeConflictChange,
     minDate,
     className = '',
 }) {
@@ -164,6 +165,25 @@ export function RoomAvailabilityCalendar({
 
     const bookedSet = calendarState.roomId === roomId ? calendarState.booked : new Set();
     const heldSet = calendarState.roomId === roomId ? calendarState.held : new Set();
+
+    useEffect(() => {
+        if (!onRangeConflictChange) return;
+        if (calendarState.roomId !== roomId || !parseIsoYmd(checkIn) || !parseIsoYmd(checkOut) || checkIn >= checkOut) {
+            onRangeConflictChange([]);
+            return;
+        }
+        const conflicts = [];
+        let cursor = checkIn;
+        let guard = 0;
+        while (cursor && cursor < checkOut && guard < 366) {
+            if (calendarState.booked.has(cursor) || calendarState.held.has(cursor)) {
+                conflicts.push(cursor);
+            }
+            cursor = addDaysIso(cursor, 1);
+            guard += 1;
+        }
+        onRangeConflictChange(conflicts);
+    }, [roomId, calendarState, checkIn, checkOut, onRangeConflictChange]);
 
     const calendarCells = useMemo(() => {
         const daysCount = getMonthDaysCount(viewMonth.year, viewMonth.month);
