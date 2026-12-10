@@ -41,7 +41,10 @@ jobs:
               'set -e
                echo "Deploy Frontend len /opt/hotel-frontend..."
                cd /opt/hotel-frontend
+               git checkout -- index.html react.html 2>/dev/null || true
                git pull origin main
+               npm ci --no-audit --no-fund
+               npm run build
                systemctl restart hotel-frontend
                sleep 3
                systemctl is-active hotel-frontend

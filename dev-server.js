@@ -158,6 +158,9 @@ ${cssContent}
     fs.writeFileSync(path.join(__dirname, 'index.html'), html, 'utf-8');
 }
 
+const hasViteConfig = fs.existsSync(path.join(__dirname, 'vite.config.js'));
+const distDir = path.join(__dirname, 'dist');
+
 // Nếu chỉ chạy build: `node dev-server.js --build`
 if (process.argv.includes('--build')) {
     buildStandalone();
@@ -165,42 +168,49 @@ if (process.argv.includes('--build')) {
     process.exit(0);
 }
 
-// Build lần đầu khi khởi động dev server
-try {
-    buildStandalone();
-} catch (err) {
-    console.error('❌ Lỗi khi build từ src/:', err.message);
-}
+if (!hasViteConfig) {
+    // Build lần đầu khi khởi động dev server (chỉ dùng cho chế độ standalone không có Vite)
+    try {
+        buildStandalone();
+    } catch (err) {
+        console.error('❌ Lỗi khi build từ src/:', err.message);
+    }
 
-// Theo dõi thay đổi trong thư mục src/ để tự động cập nhật index.html
-const srcDir = path.join(__dirname, 'src');
-if (fs.existsSync(srcDir)) {
-    let debounceTimer = null;
-    fs.watch(srcDir, { recursive: true }, (eventType, filename) => {
-        if (!filename) return;
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-            try {
-                buildStandalone();
-                console.log(`🔄 [MVC Hot-Rebuild] Đã cập nhật từ thay đổi: src/${filename}`);
-            } catch (err) {
-                console.error(`❌ Lỗi build khi sửa ${filename}:`, err.message);
-            }
-        }, 120);
-    });
+    // Theo dõi thay đổi trong thư mục src/ để tự động cập nhật index.html
+    const srcDir = path.join(__dirname, 'src');
+    if (fs.existsSync(srcDir)) {
+        let debounceTimer = null;
+        fs.watch(srcDir, { recursive: true }, (eventType, filename) => {
+            if (!filename) return;
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                try {
+                    buildStandalone();
+                    console.log(`🔄 [MVC Hot-Rebuild] Đã cập nhật từ thay đổi: src/${filename}`);
+                } catch (err) {
+                    console.error(`❌ Lỗi build khi sửa ${filename}:`, err.message);
+                }
+            }, 120);
+        });
+    }
 }
 
 const MIME_TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
     '.js': 'application/javascript; charset=utf-8',
+    '.mjs': 'application/javascript; charset=utf-8',
     '.jsx': 'application/javascript; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
     '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
     '.svg': 'image/svg+xml',
-    '.ico': 'image/x-icon'
+    '.ico': 'image/x-icon',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.ttf': 'font/ttf'
 };
 
 const SECURITY_HEADERS = {
@@ -217,6 +227,7 @@ const ALLOWED_STATIC_ROUTES = new Map([
 ]);
 
 const rootResolved = path.resolve(__dirname);
+const distResolved = path.resolve(distDir);
 
 const server = http.createServer((req, res) => {
     const rawPath = (req.url || '/').split('?')[0];
@@ -235,15 +246,26 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    const mappedFile = ALLOWED_STATIC_ROUTES.get(decodedPath);
-    if (!mappedFile) {
-        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
-        res.end('404 Not Found');
-        return;
+    let filePath = null;
+    if (hasViteConfig && fs.existsSync(path.join(distResolved, 'index.html'))) {
+        const relativePath = decodedPath === '/' ? 'index.html' : decodedPath.replace(/^\/+/, '');
+        const candidate = path.resolve(distResolved, relativePath);
+        if (candidate.startsWith(distResolved + path.sep) && fs.existsSync(candidate) && !fs.statSync(candidate).isDirectory()) {
+            filePath = candidate;
+        } else if (!path.extname(relativePath)) {
+            filePath = path.join(distResolved, 'index.html');
+        }
+    } else {
+        const mappedFile = ALLOWED_STATIC_ROUTES.get(decodedPath);
+        if (mappedFile) {
+            const candidate = path.resolve(__dirname, mappedFile);
+            if (candidate.startsWith(rootResolved + path.sep) && fs.existsSync(candidate) && !fs.statSync(candidate).isDirectory()) {
+                filePath = candidate;
+            }
+        }
     }
 
-    const filePath = path.resolve(__dirname, mappedFile);
-    if (!filePath.startsWith(rootResolved + path.sep) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    if (!filePath) {
         res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
         res.end('404 Not Found');
         return;
