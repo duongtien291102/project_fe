@@ -129,7 +129,7 @@ export default function AuditLogsView({
                 ) : filteredLogs.length === 0 ? (
                     <div className="p-8">
                         <EmptyState
-                            icon={<ClockCounterClockwise size={32} weight="regular" />}
+                            icon={ClockCounterClockwise}
                             title="Chưa có nhật ký hoạt động phù hợp"
                             description="Mọi thao tác quản lý phòng, đặt phòng, duyệt giao dịch, nhân sự và phân quyền sẽ được ghi lại tại đây."
                         />
