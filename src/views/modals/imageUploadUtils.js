@@ -1,0 +1,93 @@
+/**
+ * ============================================================================
+ * UTIL: imageUploadUtils
+ * ============================================================================
+ * Xác thực định dạng, dung lượng ảnh CCCD và chuyển đổi sang DataURL.
+ * Trả về kết quả có cấu trúc để hiển thị lỗi inline, không dùng hộp thoại trình duyệt.
+ */
+
+export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const MAX_CCCD_FILE_BYTES = 2 * 1024 * 1024; // 2MB
+
+/**
+ * Kiểm tra tính hợp lệ của tệp ảnh CCCD trước khi đọc.
+ * @param {File | null | undefined} file
+ * @returns {{ ok: boolean, error: string | null }}
+ */
+export function validateImageFile(file) {
+    if (!file) {
+        return { ok: false, error: 'Chưa chọn tệp ảnh.' };
+    }
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+        return {
+            ok: false,
+            error: 'Định dạng ảnh không hợp lệ. Vui lòng chọn ảnh JPG, PNG hoặc WEBP.',
+        };
+    }
+    if (file.size > MAX_CCCD_FILE_BYTES) {
+        return {
+            ok: false,
+            error: 'Dung lượng ảnh vượt quá 2MB. Vui lòng chọn ảnh nhẹ hơn.',
+        };
+    }
+    return { ok: true, error: null };
+}
+
+/**
+ * Đọc tệp ảnh đã qua kiểm tra thành chuỗi DataURL.
+ * @param {File | null | undefined} file
+ * @returns {Promise<{ ok: boolean, dataUrl: string | null, error: string | null }>}
+ */
+export function readValidatedImageFile(file) {
+    const validation = validateImageFile(file);
+    if (!validation.ok) {
+        return Promise.resolve({
+            ok: false,
+            dataUrl: null,
+            error: validation.error,
+        });
+    }
+
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            resolve({
+                ok: true,
+                dataUrl: String(ev?.target?.result || ''),
+                error: null,
+            });
+        };
+        reader.onerror = () => {
+            resolve({
+                ok: false,
+                dataUrl: null,
+                error: 'Không thể đọc tệp ảnh. Vui lòng thử lại.',
+            });
+        };
+        reader.onabort = () => {
+            resolve({
+                ok: false,
+                dataUrl: null,
+                error: 'Quá trình đọc tệp ảnh đã bị hủy.',
+            });
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+/**
+ * Xử lý sự kiện onChange của <input type="file"> và reset input để chọn lại được cùng tệp.
+ * @param {import('react').ChangeEvent<HTMLInputElement>} event
+ * @returns {Promise<{ ok: boolean, dataUrl: string | null, error: string | null, cancelled?: boolean }>}
+ */
+export async function handleImageInputChange(event) {
+    const input = event?.target;
+    const file = input?.files?.[0];
+    if (input) {
+        input.value = '';
+    }
+    if (!file) {
+        return { ok: false, dataUrl: null, error: null, cancelled: true };
+    }
+    return readValidatedImageFile(file);
+}

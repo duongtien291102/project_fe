@@ -2,10 +2,20 @@
  * ============================================================================
  * VIEW: AdminTopbarView
  * ============================================================================
- * Thanh công cụ phía trên của trang quản trị: Tiêu đề, chọn nhanh vai trò & đăng xuất
+ * Thanh công cụ phía trên của trang quản trị (Unified Light Mode):
+ * Tiêu đề, Live Sync, thẻ nhân sự, mô phỏng vai trò (SysAdmin) & chuông SSE.
  */
 
 import React, { useState, useEffect, useRef } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import {
+    Bell,
+    BellSlash,
+    CalendarCheck,
+    List,
+    QrCode,
+    ShieldCheck,
+} from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
 
 function formatNotificationTime(ts) {
@@ -18,10 +28,20 @@ function formatNotificationTime(ts) {
     return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 }
 
+function getStaffInitials(name) {
+    const raw = (name || 'QT').trim();
+    if (!raw) return 'QT';
+    const parts = raw.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+        return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
+    }
+    return raw.slice(0, 2).toUpperCase();
+}
+
 export default function AdminTopbarView({
     title,
-    staffUsers,
-    rolesConfig,
+    staffUsers = [],
+    rolesConfig = [],
     activeStaffId,
     currentUser,
     isSysAdminUser,
@@ -29,35 +49,34 @@ export default function AdminTopbarView({
     onSwitchActiveStaff,
     onToggleSidebar,
     lastSyncedAt,
-    isSyncing,
-    onManualRefresh,
     notifications = [],
     unreadNotificationsCount = 0,
     isRealtimeConnected = false,
     bellShakeTick = 0,
     onNotificationClick,
-    onMarkAllNotificationsRead
+    onMarkAllNotificationsRead,
 }) {
+    const shouldReduceMotion = useReducedMotion();
     const [isNotifOpen, setIsNotifOpen] = useState(false);
     const [notifFilter, setNotifFilter] = useState('all');
     const [isRinging, setIsRinging] = useState(false);
     const notifWrapRef = useRef(null);
 
     useEffect(() => {
-        if (bellShakeTick <= 0) return;
+        if (bellShakeTick <= 0) return undefined;
         setIsRinging(true);
         const timer = setTimeout(() => setIsRinging(false), 900);
         return () => clearTimeout(timer);
     }, [bellShakeTick]);
 
     useEffect(() => {
-        if (!isNotifOpen) return;
-        const handleOutside = e => {
+        if (!isNotifOpen) return undefined;
+        const handleOutside = (e) => {
             if (notifWrapRef.current && !notifWrapRef.current.contains(e.target)) {
                 setIsNotifOpen(false);
             }
         };
-        const handleEsc = e => {
+        const handleEsc = (e) => {
             if (e.key === 'Escape') setIsNotifOpen(false);
         };
         document.addEventListener('mousedown', handleOutside);
@@ -68,237 +87,377 @@ export default function AdminTopbarView({
         };
     }, [isNotifOpen]);
 
-    const visibleNotifications = notifFilter === 'unread'
-        ? notifications.filter(n => !n.isRead)
-        : notifications;
+    const visibleNotifications =
+        notifFilter === 'unread' ? notifications.filter((n) => !n.isRead) : notifications;
+
     const canSwitchRoles = Boolean(
         isSysAdminUser ||
-        currentUser?.roleId === 'ROLE_SYSADMIN' ||
-        (Array.isArray(currentUser?.roles) && currentUser.roles.includes('ROLE_SYSADMIN'))
+            currentUser?.roleId === 'ROLE_SYSADMIN' ||
+            (Array.isArray(currentUser?.roles) && currentUser.roles.includes('ROLE_SYSADMIN'))
     );
-    const activeStaff = (canSwitchRoles && staffUsers.find(s => s.id === activeStaffId)) || currentUser || staffUsers[0];
+
+    const activeStaff =
+        (canSwitchRoles && staffUsers.find((s) => s.id === activeStaffId)) ||
+        currentUser ||
+        staffUsers[0];
     const activeStaffName = activeStaff?.name || activeStaff?.fullName || activeStaff?.username || '';
-    const activeStaffRoleId = normalizeRoleId(activeStaff?.roleId || (Array.isArray(activeStaff?.roles) && activeStaff.roles[0]) || '');
-    const activeStaffRoles = Array.isArray(activeStaff?.roles) ? activeStaff.roles.map(normalizeRoleId).filter(Boolean) : [];
-    const activeRole = rolesConfig.find(role => normalizeRoleId(role.id) === activeStaffRoleId || activeStaffRoles.includes(normalizeRoleId(role.id)));
+    const activeStaffRoleId = normalizeRoleId(
+        activeStaff?.roleId || (Array.isArray(activeStaff?.roles) && activeStaff.roles[0]) || ''
+    );
+    const activeStaffRoles = Array.isArray(activeStaff?.roles)
+        ? activeStaff.roles.map(normalizeRoleId).filter(Boolean)
+        : [];
+    const activeRole = rolesConfig.find(
+        (role) =>
+            normalizeRoleId(role.id) === activeStaffRoleId ||
+            activeStaffRoles.includes(normalizeRoleId(role.id))
+    );
+
+    const displayName =
+        currentUser?.name ||
+        currentUser?.fullName ||
+        currentUser?.username ||
+        activeStaffName ||
+        'Quản Trị Viên';
+    const displayRoleName =
+        activeRole?.name || currentUser?.roleName || activeStaffRoleId || 'Quản Trị Viên';
+    const initials = getStaffInitials(displayName);
+    const syncTimeText = lastSyncedAt
+        ? lastSyncedAt.toLocaleTimeString('vi-VN', {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+          })
+        : null;
 
     return (
-        <header className="admin-topbar">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                <button
-                    className="admin-menu-toggle"
-                    onClick={onToggleSidebar}
-                    title="Mở menu quản trị"
-                    aria-label="Toggle menu"
-                >
-                    <i className="fa-solid fa-bars"></i>
-                </button>
-                <h2 className="topbar-title" id="adminHeaderTitle">{title}</h2>
-            </div>
-
-            <div className="topbar-actions">
+        <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:bg-surface border-b border-hairline px-4 lg:px-8 flex items-center justify-between gap-3">
+            {/* Trái: Nút mở drawer mobile + tiêu đề */}
+            <div className="flex items-center gap-3 min-w-0">
                 <button
                     type="button"
-                    className="btn-sync-live"
-                    onClick={onManualRefresh}
-                    disabled={isSyncing}
-                    title="Tự động cập nhật đơn mới mỗi 8 giây. Bấm để tải mới ngay."
+                    onClick={onToggleSidebar}
+                    title="Mở menu quản trị"
+                    aria-label="Mở menu quản trị"
+                    className="lg:hidden w-11 h-11 min-h-[44px] min-w-[44px] rounded-control border border-hairline bg-surface hover:bg-surface-recessed flex items-center justify-center text-on-surface transition-colors duration-150 shrink-0 cursor-pointer"
                 >
-                    <span className="sync-live-dot"></span>
-                    <i className={`fa-solid fa-arrows-rotate ${isSyncing ? 'fa-spin' : ''}`}></i>
-                    <span>
-                        {isSyncing
-                            ? 'Đang đồng bộ...'
-                            : lastSyncedAt
-                                ? `Đồng bộ ${lastSyncedAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
-                                : 'Đồng bộ'}
+                    <List size={20} weight="regular" aria-hidden="true" />
+                </button>
+                <h1
+                    id="adminHeaderTitle"
+                    className="font-headline text-[16px] sm:text-title-md text-on-surface truncate"
+                >
+                    {title}
+                </h1>
+            </div>
+
+            {/* Phải: Realtime Status + Thẻ nhân sự + Mô phỏng vai trò (SysAdmin) + Chuông SSE */}
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                {/* Chỉ báo đồng bộ Realtime SSE (không nút bấm thủ công) */}
+                <div
+                    role="status"
+                    aria-live="polite"
+                    title={
+                        isRealtimeConnected
+                            ? `Đang đồng bộ thời gian thực (SSE)${syncTimeText ? ` • Cập nhật lúc ${syncTimeText}` : ''}`
+                            : 'Mất kết nối SSE — đang tự động kết nối lại & đồng bộ nền'
+                    }
+                    className={[
+                        'min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3 rounded-full border inline-flex items-center gap-2 select-none transition-colors duration-150',
+                        isRealtimeConnected
+                            ? 'bg-primary-soft border-primary-border text-primary'
+                            : 'bg-status-pending-bg border-hairline text-status-pending-text',
+                    ].join(' ')}
+                >
+                    <span
+                        aria-hidden="true"
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                            isRealtimeConnected
+                                ? 'bg-primary animate-pulse'
+                                : 'bg-status-pending-dot'
+                        }`}
+                    />
+                    <span className="font-mono text-mono-xs font-semibold whitespace-nowrap">
+                        {isRealtimeConnected ? 'Realtime' : 'Đang kết nối lại...'}
+                    </span>
+                </div>
+
+                {/* Thẻ định danh nhân sự (Squircle avatar + tên + vai trò) */}
+                <button
+                    type="button"
+                    onClick={() => onNavigateTab && onNavigateTab('users-management')}
+                    title="Bấm để mở trang Danh sách Quản Trị Viên & Nhân Sự"
+                    className="hidden md:inline-flex items-center gap-2.5 min-h-[44px] px-2.5 pr-3.5 rounded-control border border-hairline bg-surface hover:bg-surface-recessed transition-colors duration-150 cursor-pointer text-left"
+                >
+                    <span className="w-8 h-8 rounded-control bg-primary-soft border border-primary-border text-primary font-mono text-mono-xs font-semibold flex items-center justify-center shrink-0">
+                        {initials}
+                    </span>
+                    <span className="flex flex-col leading-tight min-w-0">
+                        <span className="font-label text-label-md font-semibold text-on-surface truncate max-w-[140px]">
+                            {displayName}
+                        </span>
+                        <span className="font-mono text-mono-xs text-on-surface-subtle truncate max-w-[140px]">
+                            {displayRoleName}
+                        </span>
                     </span>
                 </button>
 
-                {/* Thẻ định danh tài khoản Quản trị / Sysadmin */}
-                <div
-                    className="admin-user-pill"
-                    onClick={() => onNavigateTab && onNavigateTab('users-management')}
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '10px',
-                        padding: '6px 14px',
-                        background: '#f8fafc',
-                        border: '1.5px solid var(--gold-primary)',
-                        borderRadius: '30px',
-                        boxShadow: '0 2px 8px rgba(212, 175, 55, 0.15)',
-                        cursor: 'pointer'
-                    }}
-                    title="Bấm để mở trang Danh sách Quản Trị Viên & Nhân Sự"
-                >
+                {/* Dropdown Mô phỏng vai trò — CHỈ hiển thị khi isSysAdminUser / canSwitchRoles */}
+                {canSwitchRoles && (
                     <div
-                        className="user-avatar"
-                        style={{
-                            width: '32px',
-                            height: '32px',
-                            background: activeRole?.badgeColor || 'var(--gold-primary)',
-                            color: '#ffffff',
-                            fontWeight: 700,
-                            borderRadius: '50%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '0.85rem'
-                        }}
+                        className="inline-flex items-center gap-1.5"
+                        title="Chuyển vai trò nhân sự để kiểm tra ma trận phân quyền thực tế"
                     >
-                        {(currentUser?.name || currentUser?.fullName || activeStaffName || 'Q').charAt(0).toUpperCase()}
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-                        <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--navy-dark)' }}>
-                            {currentUser?.name || currentUser?.fullName || currentUser?.username || activeStaffName || 'Quản Trị Viên'}
-                        </span>
-                        <span style={{ fontSize: '0.72rem', color: activeRole?.badgeColor || 'var(--gold-dark)', fontWeight: 600 }}>
-                            {activeRole?.name || currentUser?.roleName || activeStaffRoleId || 'Quản Trị Viên'}
-                        </span>
-                    </div>
-                </div>
-
-                {canSwitchRoles ? (
-                    <div className="quick-role-switcher" title="Chuyển vai trò nhân sự để kiểm tra ma trận phân quyền thực tế">
-                        <i className="fa-solid fa-user-shield" style={{ color: 'var(--gold-dark)' }}></i>
+                        <ShieldCheck
+                            size={16}
+                            weight="regular"
+                            aria-hidden="true"
+                            className="text-primary shrink-0 hidden xl:block"
+                        />
+                        <label htmlFor="activeRoleSelector" className="sr-only">
+                            Mô phỏng vai trò
+                        </label>
                         <select
                             id="activeRoleSelector"
+                            aria-label="Mô phỏng vai trò"
                             value={activeStaffId}
-                            onChange={e => onSwitchActiveStaff(e.target.value)}
+                            onChange={(e) => onSwitchActiveStaff?.(e.target.value)}
+                            className="min-h-[40px] sm:min-h-[44px] max-w-[148px] sm:max-w-[210px] rounded-control border border-hairline bg-surface px-2.5 sm:px-3 font-mono text-mono-xs text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                         >
-                            {staffUsers.map(s => {
-                                const sRoleId = normalizeRoleId(s.roleId || (Array.isArray(s.roles) && s.roles[0]) || '');
-                                const sRoles = Array.isArray(s.roles) ? s.roles.map(normalizeRoleId).filter(Boolean) : [];
-                                const r = rolesConfig.find(role => normalizeRoleId(role.id) === sRoleId || sRoles.includes(normalizeRoleId(role.id)));
+                            {staffUsers.map((s) => {
+                                const sRoleId = normalizeRoleId(
+                                    s.roleId || (Array.isArray(s.roles) && s.roles[0]) || ''
+                                );
+                                const sRoles = Array.isArray(s.roles)
+                                    ? s.roles.map(normalizeRoleId).filter(Boolean)
+                                    : [];
+                                const r = rolesConfig.find(
+                                    (role) =>
+                                        normalizeRoleId(role.id) === sRoleId ||
+                                        sRoles.includes(normalizeRoleId(role.id))
+                                );
                                 const sName = s.name || s.fullName || s.username || s.id;
                                 return (
                                     <option key={s.id} value={s.id}>
-                                        {sName} ({r ? r.name : (sRoleId || 'Nhân sự')})
+                                        {sName} ({r ? r.name : sRoleId || 'Nhân sự'})
                                     </option>
                                 );
                             })}
                         </select>
                     </div>
-                ) : (
-                    <div className="quick-role-switcher" style={{ cursor: 'default' }} title="Vai trò làm việc hiện tại">
-                        <i className="fa-solid fa-user-shield" style={{ color: 'var(--gold-dark)' }}></i>
-                        <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--navy-dark)' }}>
-                            {activeRole?.name || currentUser?.roleName || activeStaffRoleId || 'Nhân sự'}
-                        </span>
-                    </div>
                 )}
 
-                {/* Nút Chuông Thông Báo Realtime bên phải Header */}
-                <div className="notification-bell-wrap" ref={notifWrapRef}>
+                {/* Chuông Thông Báo Realtime SSE */}
+                <div className="relative" ref={notifWrapRef}>
                     <button
                         type="button"
-                        className={`notification-bell-btn ${isNotifOpen ? 'active' : ''} ${isRinging ? 'ringing' : ''}`}
-                        onClick={() => setIsNotifOpen(prev => !prev)}
-                        title={isRealtimeConnected ? 'Thông báo realtime (Đang kết nối trực tiếp)' : 'Thông báo (Tự động đồng bộ)'}
-                        aria-label="Thông báo"
+                        onClick={() => setIsNotifOpen((prev) => !prev)}
+                        aria-expanded={isNotifOpen}
+                        aria-haspopup="menu"
+                        aria-label="Thông báo thời gian thực"
+                        title={
+                            isRealtimeConnected
+                                ? 'Thông báo realtime (Đang kết nối trực tiếp)'
+                                : 'Thông báo (Tự động đồng bộ)'
+                        }
+                        className={[
+                            'relative w-11 h-11 min-h-[44px] min-w-[44px] rounded-control border flex items-center justify-center transition-colors duration-150 cursor-pointer',
+                            isNotifOpen
+                                ? 'bg-primary-soft border-primary-border text-primary'
+                                : 'bg-surface border-hairline text-on-surface hover:bg-surface-recessed',
+                        ].join(' ')}
                     >
-                        <i className="fa-solid fa-bell"></i>
+                        <motion.span
+                            animate={
+                                isRinging && !shouldReduceMotion
+                                    ? { rotate: [0, -14, 14, -10, 10, -4, 4, 0] }
+                                    : { rotate: 0 }
+                            }
+                            transition={{ duration: 0.6 }}
+                            className="inline-flex items-center justify-center"
+                        >
+                            <Bell
+                                size={20}
+                                weight={isNotifOpen ? 'fill' : 'regular'}
+                                aria-hidden="true"
+                            />
+                        </motion.span>
+
                         {unreadNotificationsCount > 0 && (
-                            <span className="notification-bell-badge">
+                            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-status-occupied-dot text-on-primary font-mono text-[10px] leading-none font-semibold flex items-center justify-center tabular-nums ring-2 ring-surface">
                                 {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
                             </span>
                         )}
-                        {isRealtimeConnected && <span className="notification-live-dot"></span>}
+
+                        {isRealtimeConnected && (
+                            <span
+                                aria-hidden="true"
+                                className="absolute bottom-1.5 right-1.5 flex h-2 w-2"
+                            >
+                                <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-status-available-dot opacity-75" />
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-status-available-dot" />
+                            </span>
+                        )}
                     </button>
 
-                    {isNotifOpen && (
-                        <div className="notification-dropdown">
-                            <div className="notification-dropdown-header">
-                                <div className="notification-dropdown-title">
-                                    <i className="fa-solid fa-bell" style={{ color: 'var(--gold-dark)' }}></i>
-                                    <span>Thông Báo Realtime</span>
-                                    <span className={`notification-status-pill ${isRealtimeConnected ? '' : 'polling'}`}>
-                                        {isRealtimeConnected ? '● Trực tuyến' : '● Đồng bộ 8s'}
-                                    </span>
-                                </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <button
-                                        type="button"
-                                        onClick={onManualRefresh}
-                                        disabled={isSyncing}
-                                        title="Làm mới ngay"
-                                        style={{
-                                            border: 'none',
-                                            background: 'transparent',
-                                            color: 'var(--text-secondary)',
-                                            cursor: isSyncing ? 'wait' : 'pointer',
-                                            padding: '4px'
-                                        }}
-                                    >
-                                        <i className={`fa-solid fa-arrows-rotate ${isSyncing ? 'fa-spin' : ''}`}></i>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={onMarkAllNotificationsRead}
-                                        disabled={unreadNotificationsCount === 0}
-                                        style={{
-                                            border: 'none',
-                                            background: 'transparent',
-                                            color: unreadNotificationsCount > 0 ? 'var(--gold-dark)' : 'var(--text-muted)',
-                                            fontSize: '0.76rem',
-                                            fontWeight: 700,
-                                            cursor: unreadNotificationsCount > 0 ? 'pointer' : 'default'
-                                        }}
-                                    >
-                                        Đọc tất cả
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="notification-tabs">
-                                <button
-                                    type="button"
-                                    className={`notification-tab-btn ${notifFilter === 'all' ? 'active' : ''}`}
-                                    onClick={() => setNotifFilter('all')}
-                                >
-                                    Tất cả ({notifications.length})
-                                </button>
-                                <button
-                                    type="button"
-                                    className={`notification-tab-btn ${notifFilter === 'unread' ? 'active' : ''}`}
-                                    onClick={() => setNotifFilter('unread')}
-                                >
-                                    Chưa đọc ({unreadNotificationsCount})
-                                </button>
-                            </div>
-
-                            <div className="notification-list">
-                                {visibleNotifications.length === 0 ? (
-                                    <div className="notification-empty">
-                                        <i className="fa-regular fa-bell-slash" style={{ fontSize: '1.5rem', marginBottom: '8px', display: 'block' }}></i>
-                                        {notifFilter === 'unread' ? 'Không có thông báo chưa đọc.' : 'Chưa có thông báo mới nào.'}
-                                    </div>
-                                ) : (
-                                    visibleNotifications.map(notif => (
-                                        <div
-                                            key={notif.id}
-                                            className={`notification-item ${notif.isRead ? '' : 'unread'}`}
-                                            onClick={() => {
-                                                if (onNotificationClick) onNotificationClick(notif);
-                                                setIsNotifOpen(false);
-                                            }}
+                    <AnimatePresence>
+                        {isNotifOpen && (
+                            <motion.div
+                                initial={{ opacity: 0, y: shouldReduceMotion ? 0 : -6 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: shouldReduceMotion ? 0 : -6 }}
+                                transition={{ duration: 0.16 }}
+                                role="region"
+                                aria-label="Danh sách thông báo SSE"
+                                className="absolute right-0 mt-2 w-[min(92vw,360px)] bg-surface border border-hairline rounded-card shadow-modal z-50 overflow-hidden"
+                            >
+                                {/* Dropdown Header */}
+                                <div className="px-4 py-3 border-b border-hairline flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <Bell
+                                            size={16}
+                                            weight="fill"
+                                            className="text-primary shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        <span className="font-label text-label-md font-semibold text-on-surface truncate">
+                                            Thông báo SSE
+                                        </span>
+                                        <span
+                                            className={[
+                                                'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-mono text-[11px] leading-[14px] whitespace-nowrap',
+                                                isRealtimeConnected
+                                                    ? 'bg-status-available-bg text-status-available-text'
+                                                    : 'bg-surface-recessed text-on-surface-muted',
+                                            ].join(' ')}
                                         >
-                                            <div className={`notification-item-icon ${notif.category === 'payment' ? 'payment' : 'booking'}`}>
-                                                <i className={`fa-solid ${notif.icon || 'fa-bell'}`}></i>
+                                            <span
+                                                aria-hidden="true"
+                                                className={`w-1.5 h-1.5 rounded-full ${
+                                                    isRealtimeConnected
+                                                        ? 'bg-status-available-dot'
+                                                        : 'bg-on-surface-subtle'
+                                                }`}
+                                            />
+                                            <span>{isRealtimeConnected ? 'Trực tuyến' : 'Đồng bộ 8s'}</span>
+                                        </span>
+                                    </div>
+
+                                    <div className="flex items-center gap-1 shrink-0">
+                                        <button
+                                            type="button"
+                                            onClick={onMarkAllNotificationsRead}
+                                            disabled={unreadNotificationsCount === 0}
+                                            className="px-2 py-1 rounded-control font-label text-[12px] font-semibold text-primary hover:bg-primary-soft transition-colors cursor-pointer disabled:text-on-surface-subtle disabled:hover:bg-transparent disabled:cursor-default whitespace-nowrap"
+                                        >
+                                            Đọc tất cả
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* Filter Tabs */}
+                                <div className="px-3 py-2 border-b border-hairline bg-canvas flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => setNotifFilter('all')}
+                                        className={[
+                                            'flex-1 min-h-[34px] px-3 rounded-control font-label text-[12px] transition-colors cursor-pointer whitespace-nowrap',
+                                            notifFilter === 'all'
+                                                ? 'bg-primary-soft text-primary font-semibold border border-primary-border'
+                                                : 'text-on-surface-muted hover:bg-surface-recessed border border-transparent',
+                                        ].join(' ')}
+                                    >
+                                        Tất cả (
+                                        <span className="font-mono tabular-nums">{notifications.length}</span>)
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setNotifFilter('unread')}
+                                        className={[
+                                            'flex-1 min-h-[34px] px-3 rounded-control font-label text-[12px] transition-colors cursor-pointer whitespace-nowrap',
+                                            notifFilter === 'unread'
+                                                ? 'bg-primary-soft text-primary font-semibold border border-primary-border'
+                                                : 'text-on-surface-muted hover:bg-surface-recessed border border-transparent',
+                                        ].join(' ')}
+                                    >
+                                        Chưa đọc (
+                                        <span className="font-mono tabular-nums">
+                                            {unreadNotificationsCount}
+                                        </span>
+                                        )
+                                    </button>
+                                </div>
+
+                                {/* Notification List */}
+                                <div className="divide-y divide-hairline max-h-80 overflow-y-auto">
+                                    {visibleNotifications.length === 0 ? (
+                                        <div className="py-10 px-4 flex flex-col items-center justify-center text-center">
+                                            <div className="w-11 h-11 rounded-control bg-surface-recessed border border-hairline flex items-center justify-center text-on-surface-muted mb-2.5">
+                                                <BellSlash size={22} weight="regular" aria-hidden="true" />
                                             </div>
-                                            <div className="notification-item-body">
-                                                <div className="notification-item-title">{notif.title}</div>
-                                                <div className="notification-item-msg">{notif.message}</div>
-                                                <div className="notification-item-time">{formatNotificationTime(notif.timestamp)}</div>
-                                            </div>
-                                            {!notif.isRead && <span className="notification-unread-dot" title="Chưa đọc"></span>}
+                                            <p className="font-body text-body-sm text-on-surface-muted">
+                                                {notifFilter === 'unread'
+                                                    ? 'Không có thông báo chưa đọc.'
+                                                    : 'Chưa có thông báo mới nào.'}
+                                            </p>
                                         </div>
-                                    ))
-                                )}
-                            </div>
-                        </div>
-                    )}
+                                    ) : (
+                                        visibleNotifications.map((notif) => {
+                                            const isPayment = notif.category === 'payment';
+                                            const Icon = isPayment ? QrCode : CalendarCheck;
+
+                                            return (
+                                                <button
+                                                    key={notif.id}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        onNotificationClick?.(notif);
+                                                        setIsNotifOpen(false);
+                                                    }}
+                                                    className={[
+                                                        'w-full px-4 py-3 flex items-start gap-3 text-left transition-colors duration-150 cursor-pointer',
+                                                        notif.isRead
+                                                            ? 'bg-surface hover:bg-canvas'
+                                                            : 'bg-primary-soft/35 hover:bg-primary-soft/60',
+                                                    ].join(' ')}
+                                                >
+                                                    <span
+                                                        className={[
+                                                            'w-9 h-9 rounded-control flex items-center justify-center shrink-0 mt-0.5',
+                                                            isPayment
+                                                                ? 'bg-status-info-bg text-status-info-text'
+                                                                : 'bg-primary-soft text-primary',
+                                                        ].join(' ')}
+                                                    >
+                                                        <Icon size={17} weight="regular" aria-hidden="true" />
+                                                    </span>
+
+                                                    <span className="min-w-0 flex-1">
+                                                        <span className="block font-label text-label-md font-semibold text-on-surface">
+                                                            {notif.title}
+                                                        </span>
+                                                        <span className="block font-body text-[13px] leading-[18px] text-on-surface-muted mt-0.5 break-words">
+                                                            {notif.message}
+                                                        </span>
+                                                        <span className="block font-mono text-mono-xs text-on-surface-subtle tabular-nums mt-1">
+                                                            {formatNotificationTime(notif.timestamp)}
+                                                        </span>
+                                                    </span>
+
+                                                    {!notif.isRead && (
+                                                        <span
+                                                            title="Chưa đọc"
+                                                            className="w-2 h-2 rounded-full bg-primary shrink-0 mt-2"
+                                                        />
+                                                    )}
+                                                </button>
+                                            );
+                                        })
+                                    )}
+                                </div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
                 </div>
             </div>
         </header>

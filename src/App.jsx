@@ -4,9 +4,9 @@
  * ============================================================================
  * Tuân thủ nghiêm ngặt mô hình kiến trúc MVC (Model - View - Controller).
  * App.jsx đóng vai trò kết nối bộ điều khiển useHotelController với các View hiển thị:
- * - Landing Page Views: Navbar, Hero, LandingRooms, Footer
- * - Admin Panel Views: Sidebar, Topbar, Dashboard, Rooms, Bookings, Ledger, Staff, Permissions
- * - Interactive Dialogs: ModalsView
+ * - Landing Page Views: Navbar, Hero, LandingRooms, AmenitiesBento, Footer
+ * - Admin Panel Views: Sidebar, Topbar, Dashboard, Rooms, Bookings, SagaMonitor, Ledger, Staff, Permissions
+ * - Interactive Dialogs: ModalsView (dispatcher cho 11 modal đã tách file)
  * - Feedback View: ToastView
  */
 
@@ -19,6 +19,7 @@ import ToastView from './views/common/ToastView.jsx';
 import NavbarView from './views/landing/NavbarView.jsx';
 import HeroView from './views/landing/HeroView.jsx';
 import LandingRoomsView from './views/landing/LandingRoomsView.jsx';
+import AmenitiesBentoView from './views/landing/AmenitiesBentoView.jsx';
 import FooterView from './views/landing/FooterView.jsx';
 
 import AdminSidebarView from './views/admin/AdminSidebarView.jsx';
@@ -26,6 +27,7 @@ import AdminTopbarView from './views/admin/AdminTopbarView.jsx';
 import DashboardView from './views/admin/DashboardView.jsx';
 import RoomsView from './views/admin/RoomsView.jsx';
 import BookingsView from './views/admin/BookingsView.jsx';
+import SagaMonitorView from './views/admin/SagaMonitorView.jsx';
 import LedgerView from './views/admin/LedgerView.jsx';
 import StaffView from './views/admin/StaffView.jsx';
 import PermissionsView from './views/admin/PermissionsView.jsx';
@@ -35,15 +37,17 @@ export default function App() {
     const ctrl = useHotelController();
     const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
 
-    const pendingBookingsCount = ctrl.bookings.filter(b => b.status === 'Chờ check-in').length;
+    const pendingBookingsCount = ctrl.bookings.filter(
+        b => b.status === 'Chờ check-in' || b.status === 'Đang giữ chỗ'
+    ).length;
     const pendingTransactionsCount = ctrl.transactions.filter(t => t.status === 'Chờ xác nhận').length;
 
     return (
-        <div className="grand-hotel-react-app">
+        <div className="grand-hotel-react-app min-h-[100dvh] bg-canvas text-on-surface">
             <ToastView toasts={ctrl.toasts} />
 
             {ctrl.viewMode === 'landing' ? (
-                <div id="landing-view">
+                <div id="landing-view" className="min-h-[100dvh] flex flex-col bg-canvas text-on-surface">
                     <NavbarView
                         currentUser={ctrl.currentUser}
                         onOpenAuthModal={() => ctrl.openModal('auth')}
@@ -53,142 +57,154 @@ export default function App() {
                         onLogout={ctrl.handleLogout}
                     />
 
-                    <HeroView
-                        searchParams={ctrl.searchParams}
-                        setSearchParams={ctrl.setSearchParams}
-                        onSearch={ctrl.handleSearch}
-                    />
+                    <main className="flex-1">
+                        <HeroView
+                            searchParams={ctrl.searchParams}
+                            setSearchParams={ctrl.setSearchParams}
+                            onSearch={ctrl.handleSearch}
+                        />
 
-                    <LandingRoomsView
-                        rooms={ctrl.rooms}
-                        currentFilter={ctrl.currentFilter}
-                        onFilterChange={ctrl.setCurrentFilter}
-                        onBookRoom={ctrl.handleBookRoomClick}
-                    />
+                        <LandingRoomsView
+                            rooms={ctrl.rooms}
+                            availabilityRooms={ctrl.availabilityRooms}
+                            searchParams={ctrl.searchParams}
+                            isLoadingAvailability={ctrl.isLoadingAvailability}
+                            onApplySuggestedDates={ctrl.handleApplySuggestedDates}
+                            currentFilter={ctrl.currentFilter}
+                            onFilterChange={ctrl.setCurrentFilter}
+                            onBookRoom={ctrl.handleBookRoomClick}
+                            isLoading={ctrl.isSyncing && ctrl.rooms.length === 0}
+                        />
 
-                    <FooterView />
+                        <AmenitiesBentoView />
+                    </main>
+
+                    <FooterView onShowPolicy={(title, detail) => ctrl.addToast(title, detail, 'info')} />
                 </div>
             ) : (
-                <div id="admin-view" style={{ display: 'block' }}>
-                    <div className="admin-layout">
-                        <div
-                            className={`admin-sidebar-backdrop ${isSidebarOpen ? 'active' : ''}`}
-                            onClick={() => setIsSidebarOpen(false)}
+                <div id="admin-view" className="min-h-[100dvh] bg-canvas text-on-surface flex">
+                    <AdminSidebarView
+                        adminTab={ctrl.adminTab}
+                        isSidebarOpen={isSidebarOpen}
+                        onCloseSidebar={() => setIsSidebarOpen(false)}
+                        onTabChange={ctrl.handleTabChange}
+                        onViewCustomerLanding={() => ctrl.setViewMode('landing')}
+                        checkPermission={ctrl.checkPermission}
+                        onLogout={ctrl.handleLogout}
+                        pendingBookingsCount={pendingBookingsCount}
+                        pendingTransactionsCount={pendingTransactionsCount}
+                    />
+
+                    <div className="flex-1 min-w-0 flex flex-col min-h-[100dvh]">
+                        <AdminTopbarView
+                            title={ADMIN_TAB_TITLES[ctrl.adminTab] || 'Quản Trị'}
+                            staffUsers={ctrl.staffUsers}
+                            rolesConfig={ctrl.rolesConfig}
+                            activeStaffId={ctrl.activeStaffId}
+                            currentUser={ctrl.currentUser}
+                            isSysAdminUser={ctrl.isSysAdminUser}
+                            onNavigateTab={ctrl.handleTabChange}
+                            lastSyncedAt={ctrl.lastSyncedAt}
+                            notifications={ctrl.notifications}
+                            unreadNotificationsCount={ctrl.unreadNotificationsCount}
+                            isRealtimeConnected={ctrl.isRealtimeConnected}
+                            bellShakeTick={ctrl.bellShakeTick}
+                            onNotificationClick={ctrl.handleNotificationClick}
+                            onMarkAllNotificationsRead={ctrl.handleMarkAllNotificationsRead}
+                            onSwitchActiveStaff={id => {
+                                if (!ctrl.isSysAdminUser) return;
+                                ctrl.setActiveStaffId(id);
+                                ctrl.addToast(
+                                    'Chuyển vai trò thành công',
+                                    `Đang thao tác với tư cách: ${ctrl.staffUsers.find(s => s.id === id)?.name}`,
+                                    'info'
+                                );
+                            }}
+                            onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
                         />
 
-                        <AdminSidebarView
-                            adminTab={ctrl.adminTab}
-                            isSidebarOpen={isSidebarOpen}
-                            onCloseSidebar={() => setIsSidebarOpen(false)}
-                            onTabChange={ctrl.handleTabChange}
-                            onViewCustomerLanding={() => ctrl.setViewMode('landing')}
-                            onResetDemoData={ctrl.handleResetDemoData}
-                            checkPermission={ctrl.checkPermission}
-                            onLogout={ctrl.handleLogout}
-                            pendingBookingsCount={pendingBookingsCount}
-                            pendingTransactionsCount={pendingTransactionsCount}
-                        />
+                        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+                            {ctrl.adminTab === 'dashboard' && (
+                                <DashboardView
+                                    rooms={ctrl.rooms}
+                                    bookings={ctrl.bookings}
+                                    transactions={ctrl.transactions}
+                                    historicalRevenue={ctrl.historicalRevenue}
+                                    checkPermission={ctrl.checkPermission}
+                                    onNavigateTab={ctrl.handleTabChange}
+                                    addToast={ctrl.addToast}
+                                />
+                            )}
 
-                        <main className="admin-content">
-                            <AdminTopbarView
-                                title={ADMIN_TAB_TITLES[ctrl.adminTab] || 'Quản Trị'}
-                                staffUsers={ctrl.staffUsers}
-                                rolesConfig={ctrl.rolesConfig}
-                                activeStaffId={ctrl.activeStaffId}
-                                currentUser={ctrl.currentUser}
-                                isSysAdminUser={ctrl.isSysAdminUser}
-                                onNavigateTab={ctrl.handleTabChange}
-                                lastSyncedAt={ctrl.lastSyncedAt}
-                                isSyncing={ctrl.isSyncing}
-                                onManualRefresh={ctrl.handleManualRefresh}
-                                notifications={ctrl.notifications}
-                                unreadNotificationsCount={ctrl.unreadNotificationsCount}
-                                isRealtimeConnected={ctrl.isRealtimeConnected}
-                                bellShakeTick={ctrl.bellShakeTick}
-                                onNotificationClick={ctrl.handleNotificationClick}
-                                onMarkAllNotificationsRead={ctrl.handleMarkAllNotificationsRead}
-                                onSwitchActiveStaff={id => {
-                                    if (!ctrl.isSysAdminUser) return;
-                                    ctrl.setActiveStaffId(id);
-                                    ctrl.addToast(
-                                        'Chuyển vai trò thành công',
-                                        `Đang thao tác với tư cách: ${ctrl.staffUsers.find(s => s.id === id)?.name}`,
-                                        'info'
-                                    );
-                                }}
-                                onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
-                            />
+                            {ctrl.adminTab === 'rooms-management' && (
+                                <RoomsView
+                                    rooms={ctrl.rooms}
+                                    bookings={ctrl.bookings}
+                                    checkPermission={ctrl.checkPermission}
+                                    onOpenNewRoomModal={() => ctrl.openModal('newRoom')}
+                                    onQuickCheckIn={ctrl.handleQuickCheckIn}
+                                    onConfirmCheckIn={ctrl.handleConfirmCheckIn}
+                                    onOpenCheckoutModal={ctrl.handleOpenCheckoutModal}
+                                    onCompleteCleaning={ctrl.handleCompleteCleaning}
+                                    onCancelBooking={ctrl.handleCancelBooking}
+                                />
+                            )}
 
-                            <div className="admin-body">
-                                {ctrl.adminTab === 'dashboard' && (
-                                    <DashboardView
-                                        rooms={ctrl.rooms}
-                                        bookings={ctrl.bookings}
-                                        transactions={ctrl.transactions}
-                                        historicalRevenue={ctrl.historicalRevenue}
-                                        checkPermission={ctrl.checkPermission}
-                                        onNavigateTab={tab => ctrl.setAdminTab(tab)}
-                                        addToast={ctrl.addToast}
-                                    />
-                                )}
+                            {ctrl.adminTab === 'bookings-management' && (
+                                <BookingsView
+                                    bookings={ctrl.bookings}
+                                    checkPermission={ctrl.checkPermission}
+                                    onQuickWalkInBooking={() => ctrl.handleQuickCheckIn()}
+                                    onOpenCccdView={b => ctrl.openModal('adminCccdView', b)}
+                                    onConfirmCheckIn={ctrl.handleConfirmCheckIn}
+                                    onOpenCheckoutModal={ctrl.handleOpenCheckoutModal}
+                                    onCancelBooking={ctrl.handleCancelBooking}
+                                />
+                            )}
 
-                                {ctrl.adminTab === 'rooms-management' && (
-                                    <RoomsView
-                                        rooms={ctrl.rooms}
-                                        checkPermission={ctrl.checkPermission}
-                                        onOpenNewRoomModal={() => ctrl.openModal('newRoom')}
-                                        onQuickCheckIn={ctrl.handleQuickCheckIn}
-                                        onConfirmCheckIn={ctrl.handleConfirmCheckIn}
-                                        onOpenCheckoutModal={ctrl.handleOpenCheckoutModal}
-                                        onCompleteCleaning={ctrl.handleCompleteCleaning}
-                                    />
-                                )}
+                            {ctrl.adminTab === 'saga-monitor' && (
+                                <SagaMonitorView
+                                    sagas={ctrl.sagas}
+                                    rooms={ctrl.rooms}
+                                    isLoading={ctrl.isLoadingSagas}
+                                    isSysAdminUser={ctrl.isSysAdminUser}
+                                    onRefresh={ctrl.fetchSagas}
+                                    onSimulateRollback={ctrl.handleSimulateSagaRollback}
+                                />
+                            )}
 
-                                {ctrl.adminTab === 'bookings-management' && (
-                                    <BookingsView
-                                        bookings={ctrl.bookings}
-                                        checkPermission={ctrl.checkPermission}
-                                        onQuickWalkInBooking={() => ctrl.handleQuickCheckIn()}
-                                        onOpenCccdView={b => ctrl.openModal('adminCccdView', b)}
-                                        onConfirmCheckIn={ctrl.handleConfirmCheckIn}
-                                        onOpenCheckoutModal={ctrl.handleOpenCheckoutModal}
-                                        onCancelBooking={ctrl.handleCancelBooking}
-                                    />
-                                )}
+                            {ctrl.adminTab === 'financial-ledger' && (
+                                <LedgerView
+                                    transactions={ctrl.transactions}
+                                    bookings={ctrl.bookings}
+                                    checkPermission={ctrl.checkPermission}
+                                    onOpenManualTxModal={() => ctrl.openModal('manualTx')}
+                                    onConfirmTransaction={ctrl.handleConfirmTransaction}
+                                />
+                            )}
 
-                                {ctrl.adminTab === 'financial-ledger' && (
-                                    <LedgerView
-                                        transactions={ctrl.transactions}
-                                        bookings={ctrl.bookings}
-                                        checkPermission={ctrl.checkPermission}
-                                        onOpenManualTxModal={() => ctrl.openModal('manualTx')}
-                                        onConfirmTransaction={ctrl.handleConfirmTransaction}
-                                    />
-                                )}
+                            {ctrl.adminTab === 'users-management' && (
+                                <StaffView
+                                    staffUsers={ctrl.staffUsers}
+                                    rolesConfig={ctrl.rolesConfig}
+                                    checkPermission={ctrl.checkPermission}
+                                    onOpenAddStaffModal={() => ctrl.openModal('staff')}
+                                    onOpenEditStaffModal={s => ctrl.openModal('staff', { staff: s })}
+                                    onToggleStaffStatus={ctrl.handleToggleStaffStatus}
+                                    onDeleteStaffUser={ctrl.handleDeleteStaffUser}
+                                />
+                            )}
 
-                                {ctrl.adminTab === 'users-management' && (
-                                    <StaffView
-                                        staffUsers={ctrl.staffUsers}
-                                        rolesConfig={ctrl.rolesConfig}
-                                        checkPermission={ctrl.checkPermission}
-                                        onOpenAddStaffModal={() => ctrl.openModal('staff')}
-                                        onOpenEditStaffModal={s => ctrl.openModal('staff', { staff: s })}
-                                        onToggleStaffStatus={ctrl.handleToggleStaffStatus}
-                                        onDeleteStaffUser={ctrl.handleDeleteStaffUser}
-                                    />
-                                )}
-
-                                {ctrl.adminTab === 'permissions-config' && (
-                                    <PermissionsView
-                                        rolesConfig={ctrl.rolesConfig}
-                                        permissionGroups={PERMISSION_GROUPS}
-                                        onPermissionToggle={ctrl.handlePermissionToggle}
-                                        onOpenNewRoleModal={() => ctrl.openModal('newRole')}
-                                        onResetRolesMatrix={ctrl.handleResetRolesMatrix}
-                                        onSavePermissions={ctrl.handleSavePermissions}
-                                    />
-                                )}
-                            </div>
+                            {ctrl.adminTab === 'permissions-config' && (
+                                <PermissionsView
+                                    rolesConfig={ctrl.rolesConfig}
+                                    permissionGroups={PERMISSION_GROUPS}
+                                    onPermissionToggle={ctrl.handlePermissionToggle}
+                                    onOpenNewRoleModal={() => ctrl.openModal('newRole')}
+                                    onResetRolesMatrix={ctrl.handleResetRolesMatrix}
+                                    onSavePermissions={ctrl.handleSavePermissions}
+                                />
+                            )}
                         </main>
                     </div>
                 </div>
@@ -204,6 +220,9 @@ export default function App() {
                 onUpdateProfileSuccess={ctrl.handleUpdateProfileSuccess}
                 onSubmitBooking={ctrl.handleSubmitBooking}
                 onConfirmQrPaid={ctrl.handleConfirmQrPaid}
+                onCancelHold={ctrl.handleCancelHeldBooking}
+                onCancelCustomerBooking={ctrl.handleCustomerCancelBooking}
+                onResumeQrPayment={ctrl.handleResumeHeldBookingQr}
                 onFinalizeCheckout={ctrl.handleFinalizeCheckout}
                 onCreateManualTx={ctrl.handleCreateManualTx}
                 onCreateRoom={ctrl.handleCreateRoom}
@@ -212,6 +231,9 @@ export default function App() {
                 bookings={ctrl.bookings}
                 rooms={ctrl.rooms}
                 rolesConfig={ctrl.rolesConfig}
+                initialCheckIn={ctrl.searchParams.checkIn}
+                initialCheckOut={ctrl.searchParams.checkOut}
+                initialGuests={ctrl.searchParams.guests}
             />
         </div>
     );
