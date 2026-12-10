@@ -278,6 +278,26 @@ export const ApiService = {
         }
     },
 
+    async getAuditLogs(params = {}) {
+        try {
+            const qs = new URLSearchParams();
+            if (params.entityType) qs.set('entityType', params.entityType);
+            if (params.action) qs.set('action', params.action);
+            if (params.search) qs.set('search', params.search);
+            if (params.limit) qs.set('limit', String(params.limit));
+            const query = qs.toString();
+            const res = await fetch(`${API_BASE_URL}/public/audit-logs${query ? `?${query}` : ''}`, {
+                headers: getAuthHeaders()
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const json = await res.json();
+            return Array.isArray(json.data) ? json.data : [];
+        } catch (err) {
+            console.warn('[ApiService] Không thể lấy nhật ký hoạt động từ BE:', err);
+            return null;
+        }
+    },
+
     async updateBookingStatus(bookingId, status, paidAmount, remainingAmount) {
         try {
             const params = new URLSearchParams({ status });

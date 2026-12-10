@@ -110,7 +110,8 @@ export const ADMIN_TAB_TITLES = {
     'saga-monitor': 'Giám Sát Saga & Giao Dịch Phân Tán',
     'financial-ledger': 'Sổ Quỹ Thu Chi & Giao Dịch Tiền Tệ (VietQR, Tiền Mặt, Thẻ)',
     'users-management': 'Quản Trị Viên & Danh Sách Nhân Sự Nội Bộ',
-    'permissions-config': 'Cấu Hình Ma Trận Phân Quyền Vai Trò'
+    'permissions-config': 'Cấu Hình Ma Trận Phân Quyền Vai Trò',
+    'audit-logs': 'Nhật Ký Hoạt Động Hệ Thống (SysAdmin)'
 };
 
 export function useHotelController() {
@@ -123,6 +124,8 @@ export function useHotelController() {
     const [bookings, setBookings] = useState([]);
     const [sagas, setSagas] = useState([]);
     const [isLoadingSagas, setIsLoadingSagas] = useState(false);
+    const [auditLogs, setAuditLogs] = useState([]);
+    const [isLoadingAuditLogs, setIsLoadingAuditLogs] = useState(false);
     const [staffUsers, setStaffUsers] = useState([]);
     const [rolesConfig, setRolesConfig] = useState([]);
     const [activeStaffId, setActiveStaffId] = useState(() => StorageService.get(STORAGE_KEYS.ACTIVE_STAFF_ID, ''));
@@ -823,6 +826,21 @@ export function useHotelController() {
         }
     };
 
+    const fetchAuditLogs = async (params = {}) => {
+        if (!isSysAdminUser) return null;
+        setIsLoadingAuditLogs(true);
+        try {
+            const data = await ApiService.getAuditLogs(params);
+            if (Array.isArray(data)) {
+                setAuditLogs(data);
+                return data;
+            }
+            return null;
+        } finally {
+            setIsLoadingAuditLogs(false);
+        }
+    };
+
     useEffect(() => {
         fetchAvailability({
             checkIn: searchParams.checkIn,
@@ -841,7 +859,10 @@ export function useHotelController() {
         if (viewMode === 'admin' && adminTab === 'saga-monitor' && authToken) {
             fetchSagas();
         }
-    }, [viewMode, adminTab, authToken]);
+        if (viewMode === 'admin' && adminTab === 'audit-logs' && authToken && isSysAdminUser) {
+            fetchAuditLogs();
+        }
+    }, [viewMode, adminTab, authToken, isSysAdminUser]);
 
     // -------------------------------------------------------------
     // Business Logic: Search
@@ -1907,6 +1928,8 @@ export function useHotelController() {
                 return checkPermission('view_staff') || checkPermission('manage_staff');
             case 'permissions-config':
                 return checkPermission('config_permissions');
+            case 'audit-logs':
+                return isSysAdminUser;
             default:
                 return true;
         }
@@ -1921,7 +1944,8 @@ export function useHotelController() {
                 'saga-monitor',
                 'financial-ledger',
                 'users-management',
-                'permissions-config'
+                'permissions-config',
+                'audit-logs'
             ];
             const firstAllowed = tabOrder.find(t => canAccessAdminTab(t));
             if (firstAllowed) {
@@ -1936,6 +1960,9 @@ export function useHotelController() {
         if (tabId === 'saga-monitor') {
             fetchSagas();
         }
+        if (tabId === 'audit-logs' && isSysAdminUser) {
+            fetchAuditLogs();
+        }
         if (['dashboard', 'rooms-management', 'bookings-management', 'financial-ledger'].includes(tabId)) {
             syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: true });
         }
@@ -1949,6 +1976,8 @@ export function useHotelController() {
         bookings,
         sagas,
         isLoadingSagas,
+        auditLogs,
+        isLoadingAuditLogs,
         pendingBookingPayment,
         staffUsers,
         rolesConfig,
@@ -2019,6 +2048,8 @@ export function useHotelController() {
         handleSavePermissions,
         handleResetDemoData,
         handleManualRefresh,
+        fetchSagas,
+        fetchAuditLogs,
         handleMarkNotificationRead,
         handleMarkAllNotificationsRead,
         handleNotificationClick,

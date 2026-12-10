@@ -31,6 +31,7 @@ import SagaMonitorView from './views/admin/SagaMonitorView.jsx';
 import LedgerView from './views/admin/LedgerView.jsx';
 import StaffView from './views/admin/StaffView.jsx';
 import PermissionsView from './views/admin/PermissionsView.jsx';
+import AuditLogsView from './views/admin/AuditLogsView.jsx';
 import ModalsView from './views/modals/ModalsView.jsx';
 
 export default function App() {
@@ -90,6 +91,7 @@ export default function App() {
                         onTabChange={ctrl.handleTabChange}
                         onViewCustomerLanding={() => ctrl.setViewMode('landing')}
                         checkPermission={ctrl.checkPermission}
+                        isSysAdminUser={ctrl.isSysAdminUser}
                         onLogout={ctrl.handleLogout}
                         pendingBookingsCount={pendingBookingsCount}
                         pendingTransactionsCount={pendingTransactionsCount}
@@ -203,6 +205,14 @@ export default function App() {
                                     onOpenNewRoleModal={() => ctrl.openModal('newRole')}
                                     onResetRolesMatrix={ctrl.handleResetRolesMatrix}
                                     onSavePermissions={ctrl.handleSavePermissions}
+                                />
+                            )}
+
+                            {ctrl.adminTab === 'audit-logs' && ctrl.isSysAdminUser && (
+                                <AuditLogsView
+                                    auditLogs={ctrl.auditLogs}
+                                    isLoading={ctrl.isLoadingAuditLogs}
+                                    onRefresh={() => ctrl.fetchAuditLogs()}
                                 />
                             )}
                         </main>

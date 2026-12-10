@@ -12,6 +12,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
     CalendarCheck,
     ChartLineUp,
+    ClockCounterClockwise,
     DoorOpen,
     GitBranch,
     Globe,
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
     { id: 'financial-ledger', label: 'Sổ quỹ & VietQR', Icon: Receipt, perm: 'manage_finances' },
     { id: 'users-management', label: 'Nhân sự nội bộ', Icon: UsersThree, perm: 'view_staff' },
     { id: 'permissions-config', label: 'Phân quyền RBAC', Icon: ShieldCheck, perm: 'config_permissions' },
+    { id: 'audit-logs', label: 'Nhật ký hoạt động', Icon: ClockCounterClockwise, perm: null },
 ];
 
 export default function AdminSidebarView({
@@ -41,6 +43,7 @@ export default function AdminSidebarView({
     onTabChange,
     onViewCustomerLanding,
     checkPermission,
+    isSysAdminUser = false,
     onLogout,
     pendingBookingsCount = 0,
     pendingTransactionsCount = 0,
@@ -69,6 +72,8 @@ export default function AdminSidebarView({
                 return checkPermission('view_staff') || checkPermission('manage_staff');
             case 'permissions-config':
                 return checkPermission('config_permissions');
+            case 'audit-logs':
+                return Boolean(isSysAdminUser);
             default:
                 return !item.perm || checkPermission(item.perm);
         }
