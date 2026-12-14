@@ -5,31 +5,36 @@
  * Cầu nối giao tiếp HTTP giữa Frontend React và Backend Spring Boot + MongoDB Atlas
  */
 
-import { StorageService, STORAGE_KEYS } from './StorageService.js';
-
 const getApiBaseUrl = () => {
+    const envUrl = import.meta?.env?.VITE_API_BASE_URL;
+    if (envUrl && String(envUrl).trim()) {
+        return String(envUrl).trim().replace(/\/+$/, '');
+    }
     if (typeof window !== 'undefined' && window.location && window.location.hostname) {
-        return `http://${window.location.hostname}:2402/api`;
+        const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const protocol = isLocal ? window.location.protocol : 'https:';
+        return `${protocol}//${window.location.hostname}:2402/api`;
     }
     return 'http://localhost:2402/api';
 };
 
 export const API_BASE_URL = getApiBaseUrl();
 
+function apiFetch(url, options = {}) {
+    return fetch(url, {
+        credentials: 'include',
+        ...options
+    });
+}
+
 function getAuthHeaders(extraHeaders = {}) {
-    const token = typeof StorageService !== 'undefined'
-        ? StorageService.get(STORAGE_KEYS.AUTH_TOKEN, null)
-        : null;
-    return {
-        ...extraHeaders,
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-    };
+    return { ...extraHeaders };
 }
 
 export const ApiService = {
     async login(usernameOrEmail, password) {
         try {
-            const res = await fetch(`${API_BASE_URL}/auth/login`, {
+            const res = await apiFetch(`${API_BASE_URL}/auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ usernameOrEmail, password })
@@ -51,7 +56,7 @@ export const ApiService = {
 
     async register(payload) {
         try {
-            const res = await fetch(`${API_BASE_URL}/auth/register`, {
+            const res = await apiFetch(`${API_BASE_URL}/auth/register`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
@@ -71,11 +76,19 @@ export const ApiService = {
         }
     },
 
+    async logout() {
+        try {
+            await apiFetch(`${API_BASE_URL}/auth/logout`, { method: 'POST' });
+            return true;
+        } catch (err) {
+            return false;
+        }
+    },
+
     async getMe(token) {
         try {
-            const res = await fetch(`${API_BASE_URL}/auth/me`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+            const headers = token ? { Authorization: `Bearer ${token}` } : {};
+            const res = await apiFetch(`${API_BASE_URL}/auth/me`, { headers });
             const json = await res.json().catch(() => ({}));
             return {
                 ok: res.ok && json.success !== false,
@@ -88,12 +101,12 @@ export const ApiService = {
         }
     },
 
-    async updateProfile(token, payload) {
+    async updateProfile(tokenOrPayload, maybePayload) {
         try {
-            const authHeader = token
-                ? { Authorization: `Bearer ${token}` }
-                : getAuthHeaders();
-            const res = await fetch(`${API_BASE_URL}/auth/profile`, {
+            const payload = maybePayload !== undefined ? maybePayload : tokenOrPayload;
+            const token = maybePayload !== undefined ? tokenOrPayload : null;
+            const authHeader = token ? { Authorization: `Bearer ${token}` } : getAuthHeaders();
+            const res = await apiFetch(`${API_BASE_URL}/auth/profile`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
@@ -118,7 +131,7 @@ export const ApiService = {
 
     async getRooms() {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/rooms`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/rooms`, {
                 headers: getAuthHeaders()
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -132,7 +145,7 @@ export const ApiService = {
 
     async saveRoom(room) {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/rooms`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/rooms`, {
                 method: 'POST',
                 headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify(room)
@@ -155,7 +168,7 @@ export const ApiService = {
             if (guests !== undefined && guests !== null && String(guests).trim() !== '') {
                 params.set('guests', String(guests));
             }
-            const res = await fetch(`${API_BASE_URL}/public/rooms/availability?${params.toString()}`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/rooms/availability?${params.toString()}`, {
                 headers: getAuthHeaders()
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -191,7 +204,7 @@ export const ApiService = {
 
     async getBookings() {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/bookings`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/bookings`, {
                 headers: getAuthHeaders()
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -205,13 +218,14 @@ export const ApiService = {
 
     async createBooking(booking, options = {}) {
         try {
-            const { idempotencyKey, simulatePaymentFailure } = options || {};
+            const { idempotencyKey, simulatePaymentFailure, captchaToken } = options || {};
             const query = simulatePaymentFailure ? '?simulatePaymentFailure=true' : '';
             const extraHeaders = {
                 'Content-Type': 'application/json',
-                ...(idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : {})
+                ...(idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : {}),
+                ...(captchaToken ? { 'X-Captcha-Token': captchaToken } : {})
             };
-            const res = await fetch(`${API_BASE_URL}/public/bookings${query}`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/bookings${query}`, {
                 method: 'POST',
                 headers: getAuthHeaders(extraHeaders),
                 body: JSON.stringify(booking)
@@ -266,7 +280,7 @@ export const ApiService = {
 
     async getSagas() {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/sagas`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/sagas`, {
                 headers: getAuthHeaders()
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -286,7 +300,7 @@ export const ApiService = {
             if (params.search) qs.set('search', params.search);
             if (params.limit) qs.set('limit', String(params.limit));
             const query = qs.toString();
-            const res = await fetch(`${API_BASE_URL}/public/audit-logs${query ? `?${query}` : ''}`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/audit-logs${query ? `?${query}` : ''}`, {
                 headers: getAuthHeaders()
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -295,6 +309,31 @@ export const ApiService = {
         } catch (err) {
             console.warn('[ApiService] Không thể lấy nhật ký hoạt động từ BE:', err);
             return null;
+        }
+    },
+
+    async changeBookingRoom(bookingId, targetRoomId) {
+        try {
+            const params = new URLSearchParams({ targetRoomId });
+            const res = await apiFetch(`${API_BASE_URL}/public/bookings/${encodeURIComponent(bookingId)}/change-room?${params.toString()}`, {
+                method: 'PUT',
+                headers: getAuthHeaders()
+            });
+            const json = await res.json().catch(() => ({}));
+            return {
+                ok: res.ok && json.success !== false,
+                status: res.status,
+                data: json.data || null,
+                message: json.message || (res.ok ? 'Đổi phòng thành công' : `HTTP ${res.status}`)
+            };
+        } catch (err) {
+            console.warn('[ApiService] Lỗi đổi phòng lên BE:', err);
+            return {
+                ok: false,
+                status: 0,
+                data: null,
+                message: 'Không thể kết nối tới máy chủ Backend.'
+            };
         }
     },
 
@@ -307,7 +346,7 @@ export const ApiService = {
             if (remainingAmount !== undefined && remainingAmount !== null) {
                 params.append('remainingAmount', String(remainingAmount));
             }
-            const res = await fetch(`${API_BASE_URL}/public/bookings/${encodeURIComponent(bookingId)}/status?${params.toString()}`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/bookings/${encodeURIComponent(bookingId)}/status?${params.toString()}`, {
                 method: 'PUT',
                 headers: getAuthHeaders()
             });
@@ -331,7 +370,7 @@ export const ApiService = {
 
     async getTransactions() {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/transactions`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/transactions`, {
                 headers: getAuthHeaders()
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -345,7 +384,7 @@ export const ApiService = {
 
     async createTransaction(tx) {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/transactions`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/transactions`, {
                 method: 'POST',
                 headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify(tx)
@@ -361,7 +400,7 @@ export const ApiService = {
 
     async confirmTransaction(txId) {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/transactions/${encodeURIComponent(txId)}/confirm`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/transactions/${encodeURIComponent(txId)}/confirm`, {
                 method: 'PUT',
                 headers: getAuthHeaders()
             });
@@ -383,7 +422,7 @@ export const ApiService = {
 
     async deleteRoom(roomId) {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/rooms/${encodeURIComponent(roomId)}`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/rooms/${encodeURIComponent(roomId)}`, {
                 method: 'DELETE',
                 headers: getAuthHeaders()
             });
@@ -396,7 +435,7 @@ export const ApiService = {
 
     async deleteBooking(bookingId) {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/bookings/${encodeURIComponent(bookingId)}`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/bookings/${encodeURIComponent(bookingId)}`, {
                 method: 'DELETE',
                 headers: getAuthHeaders()
             });
@@ -409,7 +448,7 @@ export const ApiService = {
 
     async getRoles() {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/roles`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/roles`, {
                 headers: getAuthHeaders()
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -423,7 +462,7 @@ export const ApiService = {
 
     async updateRole(roleId, role) {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/roles/${encodeURIComponent(roleId)}`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/roles/${encodeURIComponent(roleId)}`, {
                 method: 'PUT',
                 headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify(role)
@@ -439,7 +478,7 @@ export const ApiService = {
 
     async getStaff() {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/staff`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/staff`, {
                 headers: getAuthHeaders()
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -453,7 +492,7 @@ export const ApiService = {
 
     async saveStaff(staff) {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/staff`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/staff`, {
                 method: 'POST',
                 headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify(staff)
@@ -469,7 +508,7 @@ export const ApiService = {
 
     async toggleStaffStatus(staffId) {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/staff/${encodeURIComponent(staffId)}/toggle-status`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/staff/${encodeURIComponent(staffId)}/toggle-status`, {
                 method: 'PATCH',
                 headers: getAuthHeaders()
             });
@@ -484,7 +523,7 @@ export const ApiService = {
 
     async deleteStaff(staffId) {
         try {
-            const res = await fetch(`${API_BASE_URL}/public/staff/${encodeURIComponent(staffId)}`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/staff/${encodeURIComponent(staffId)}`, {
                 method: 'DELETE',
                 headers: getAuthHeaders()
             });
@@ -501,7 +540,7 @@ export const ApiService = {
                 Accept: 'text/event-stream',
                 ...(token ? { Authorization: `Bearer ${token}` } : getAuthHeaders())
             };
-            const res = await fetch(`${API_BASE_URL}/public/notifications/stream`, {
+            const res = await apiFetch(`${API_BASE_URL}/public/notifications/stream`, {
                 method: 'GET',
                 headers,
                 signal
@@ -559,6 +598,50 @@ export const ApiService = {
                 return;
             }
             if (onError) onError(err);
+        }
+    },
+
+    async registerWaitlist({ roomId, checkIn, checkOut }) {
+        try {
+            const res = await apiFetch(`${API_BASE_URL}/public/waitlist`, {
+                method: 'POST',
+                headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ roomId, checkIn, checkOut })
+            });
+            const json = await res.json().catch(() => ({}));
+            return {
+                ok: res.ok && json.success !== false,
+                status: res.status,
+                data: json.data || null,
+                message: json.message || (res.ok ? 'Đã đăng ký danh sách chờ' : `HTTP ${res.status}`)
+            };
+        } catch (err) {
+            return { ok: false, status: 0, data: null, message: 'Không thể kết nối tới máy chủ Backend.' };
+        }
+    },
+
+    async getMyWaitlist() {
+        try {
+            const res = await apiFetch(`${API_BASE_URL}/public/waitlist/me`, {
+                headers: getAuthHeaders()
+            });
+            if (!res.ok) return [];
+            const json = await res.json().catch(() => ({}));
+            return Array.isArray(json.data) ? json.data : [];
+        } catch {
+            return [];
+        }
+    },
+
+    async cancelWaitlist(waitlistId) {
+        try {
+            const res = await apiFetch(`${API_BASE_URL}/public/waitlist/${encodeURIComponent(waitlistId)}`, {
+                method: 'DELETE',
+                headers: getAuthHeaders()
+            });
+            return res.ok;
+        } catch {
+            return false;
         }
     }
 };

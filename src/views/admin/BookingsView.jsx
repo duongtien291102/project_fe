@@ -8,6 +8,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
+    ArrowsLeftRight,
     CalendarBlank,
     Check,
     Checks,
@@ -62,6 +63,7 @@ export default function BookingsView({
     onOpenCccdView,
     onConfirmCheckIn,
     onOpenCheckoutModal,
+    onOpenChangeRoomModal,
     onCancelBooking,
 }) {
     const PAGE_SIZE = 10;
@@ -182,22 +184,37 @@ export default function BookingsView({
         const size = isMobile ? 'md' : 'sm';
 
         if (b.status === 'Đang giữ chỗ') {
-            if (!canCancel) {
+            if (!canCancel && !canCheckInOut) {
                 return isMobile ? null : (
                     <span className="font-mono text-mono-xs text-on-surface-subtle">—</span>
                 );
             }
             return (
-                <Button
-                    variant="danger"
-                    size={size}
-                    leftIcon={<X size={15} weight="bold" aria-hidden="true" />}
-                    onClick={() => onCancelBooking(b.id)}
-                    title="Hủy giữ chỗ"
-                    className={isMobile ? 'flex-1' : ''}
-                >
-                    Hủy giữ chỗ
-                </Button>
+                <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                    {canCheckInOut && onOpenChangeRoomModal && (
+                        <Button
+                            variant="secondary"
+                            size={size}
+                            leftIcon={<ArrowsLeftRight size={15} weight="regular" aria-hidden="true" />}
+                            onClick={() => onOpenChangeRoomModal(b)}
+                            title="Đổi phòng"
+                        >
+                            Đổi phòng
+                        </Button>
+                    )}
+                    {canCancel && (
+                        <Button
+                            variant="danger"
+                            size={size}
+                            leftIcon={<X size={15} weight="bold" aria-hidden="true" />}
+                            onClick={() => onCancelBooking(b.id)}
+                            title="Hủy giữ chỗ"
+                            className={isMobile ? 'flex-1' : ''}
+                        >
+                            Hủy giữ chỗ
+                        </Button>
+                    )}
+                </div>
             );
         }
 
@@ -214,6 +231,17 @@ export default function BookingsView({
                             className={isMobile ? 'flex-1' : ''}
                         >
                             Check-in
+                        </Button>
+                    )}
+                    {canCheckInOut && onOpenChangeRoomModal && (
+                        <Button
+                            variant="secondary"
+                            size={size}
+                            leftIcon={<ArrowsLeftRight size={15} weight="regular" aria-hidden="true" />}
+                            onClick={() => onOpenChangeRoomModal(b)}
+                            title="Đổi phòng"
+                        >
+                            Đổi phòng
                         </Button>
                     )}
                     {canCancel && (
@@ -238,15 +266,28 @@ export default function BookingsView({
                 );
             }
             return (
-                <Button
-                    variant="primary"
-                    size={size}
-                    leftIcon={<Receipt size={15} weight="regular" aria-hidden="true" />}
-                    onClick={() => onOpenCheckoutModal(b.roomId)}
-                    className={isMobile ? 'flex-1' : ''}
-                >
-                    Trả phòng &amp; Thu tiền
-                </Button>
+                <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                    {onOpenChangeRoomModal && (
+                        <Button
+                            variant="secondary"
+                            size={size}
+                            leftIcon={<ArrowsLeftRight size={15} weight="regular" aria-hidden="true" />}
+                            onClick={() => onOpenChangeRoomModal(b)}
+                            title="Đổi phòng"
+                        >
+                            Đổi phòng
+                        </Button>
+                    )}
+                    <Button
+                        variant="primary"
+                        size={size}
+                        leftIcon={<Receipt size={15} weight="regular" aria-hidden="true" />}
+                        onClick={() => onOpenCheckoutModal(b.roomId)}
+                        className={isMobile ? 'flex-1' : ''}
+                    >
+                        Trả phòng &amp; Thu tiền
+                    </Button>
+                </div>
             );
         }
 

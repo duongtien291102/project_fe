@@ -14,10 +14,10 @@
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@phosphor-icons/react": "^2.1.10",
     "chart.js": "^4.4.1",
+    "exceljs": "^4.4.0",
     "motion": "^15.0.2",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "xlsx": "^0.18.5"
+    "react-dom": "^18.2.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

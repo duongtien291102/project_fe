@@ -77,11 +77,11 @@ export default function StaffModal({
             nextErrors.username = 'Vui lòng nhập tên đăng nhập.';
         }
         if (!isEdit) {
-            if (!password || password.length < 6) {
-                nextErrors.password = 'Mật khẩu khởi tạo phải có tối thiểu 6 ký tự.';
+            if (!password || password.length < 8) {
+                nextErrors.password = 'Mật khẩu khởi tạo phải có tối thiểu 8 ký tự.';
             }
-        } else if (password && password.length < 6) {
-            nextErrors.password = 'Mật khẩu mới phải có tối thiểu 6 ký tự.';
+        } else if (password && password.length < 8) {
+            nextErrors.password = 'Mật khẩu mới phải có tối thiểu 8 ký tự.';
         }
         if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
             nextErrors.email = 'Vui lòng nhập địa chỉ email nội bộ hợp lệ.';
@@ -200,7 +200,7 @@ export default function StaffModal({
                         helperText={
                             isEdit
                                 ? 'Để trống nếu giữ nguyên mật khẩu hiện tại.'
-                                : 'Tối thiểu 6 ký tự.'
+                                : 'Tối thiểu 8 ký tự.'
                         }
                     >
                         <div className="relative">
@@ -210,7 +210,7 @@ export default function StaffModal({
                                 error={Boolean(errors.password)}
                                 autoComplete="new-password"
                                 placeholder={
-                                    isEdit ? 'Nhập nếu muốn thay đổi' : 'Tối thiểu 6 ký tự'
+                                    isEdit ? 'Nhập nếu muốn thay đổi' : 'Tối thiểu 8 ký tự'
                                 }
                                 value={password}
                                 onChange={(e) => {

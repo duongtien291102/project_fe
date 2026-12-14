@@ -131,29 +131,8 @@ export function useHotelController() {
     const [activeStaffId, setActiveStaffId] = useState(() => StorageService.get(STORAGE_KEYS.ACTIVE_STAFF_ID, ''));
     const [transactions, setTransactions] = useState([]);
     const [historicalRevenue, setHistoricalRevenue] = useState(() => generateDefaultHistoricalRevenue());
-    const [authToken, setAuthToken] = useState(() => StorageService.get(STORAGE_KEYS.AUTH_TOKEN, null));
-    const [currentUser, setCurrentUser] = useState(() => {
-        const token = StorageService.get(STORAGE_KEYS.AUTH_TOKEN, null);
-        if (!token) return null;
-        const u = StorageService.get(STORAGE_KEYS.USER, null);
-        if (u) {
-            if (u.role === 'customer' || u.role === 'user') {
-                return {
-                    ...u,
-                    role: 'customer',
-                    hasAdminAccess: false
-                };
-            }
-            if (u.role === 'staff' || u.role === 'admin' || u.hasAdminAccess === true) {
-                return {
-                    ...u,
-                    role: 'staff',
-                    hasAdminAccess: true
-                };
-            }
-        }
-        return u;
-    });
+    const [authToken, setAuthToken] = useState(null);
+    const [currentUser, setCurrentUser] = useState(null);
     const [isBackendConnected, setIsBackendConnected] = useState(false);
     const isSysAdminUser = checkIsSysAdmin(currentUser);
     const [lastSyncedAt, setLastSyncedAt] = useState(null);
@@ -212,22 +191,8 @@ export function useHotelController() {
         isSyncInFlightRef.current = true;
         setIsSyncing(true);
         try {
-            const token = tokenOverride || StorageService.get(STORAGE_KEYS.AUTH_TOKEN, null);
+            const token = tokenOverride || authToken;
             const dbRoomsPromise = ApiService.getRooms();
-
-            if (!token) {
-                const dbRooms = await dbRoomsPromise;
-                if (Array.isArray(dbRooms)) {
-                    setRooms(dbRooms);
-                    setIsBackendConnected(true);
-                    setLastSyncedAt(new Date());
-                }
-                setBookings([]);
-                setTransactions([]);
-                setStaffUsers([]);
-                setRolesConfig([]);
-                return;
-            }
 
             let effectiveUser = knownUser;
             if (!effectiveUser) {
@@ -238,10 +203,10 @@ export function useHotelController() {
                         setCurrentUser(effectiveUser);
                         if (effectiveUser?.hasAdminAccess && effectiveUser.id) {
                             setActiveStaffId(prev => (checkIsSysAdmin(effectiveUser) && prev) ? prev : effectiveUser.id);
+                            setViewMode(prev => (prev === 'landing' ? 'admin' : prev));
                         }
-                    } else if (meRes.status === 401 || meRes.status === 403) {
+                    } else if (meRes.status === 401 || meRes.status === 403 || !token) {
                         setAuthToken(null);
-                        StorageService.set(STORAGE_KEYS.AUTH_TOKEN, null);
                         setCurrentUser(null);
                         setBookings([]);
                         setSagas([]);
@@ -250,7 +215,11 @@ export function useHotelController() {
                         setRolesConfig([]);
                         setViewMode('landing');
                         const dbRooms = await dbRoomsPromise;
-                        if (Array.isArray(dbRooms)) setRooms(dbRooms);
+                        if (Array.isArray(dbRooms)) {
+                            setRooms(dbRooms);
+                            setIsBackendConnected(true);
+                            setLastSyncedAt(new Date());
+                        }
                         return;
                     }
                 }
@@ -418,17 +387,7 @@ export function useHotelController() {
     // -------------------------------------------------------------
     // UI View Navigation State: Không phải quyền user -> Vào thẳng trang quản trị
     // -------------------------------------------------------------
-    const [viewMode, setViewMode] = useState(() => {
-        const token = StorageService.get(STORAGE_KEYS.AUTH_TOKEN, null);
-        const u = token ? StorageService.get(STORAGE_KEYS.USER, null) : null;
-        if (u) {
-            const isCustomer = u.role === 'customer' || u.role === 'user';
-            if (!isCustomer && (u.role === 'staff' || u.role === 'admin' || u.hasAdminAccess === true)) {
-                return 'admin';
-            }
-        }
-        return 'landing';
-    });
+    const [viewMode, setViewMode] = useState('landing');
     const [adminTab, setAdminTab] = useState('dashboard');
     const [currentFilter, setCurrentFilter] = useState('ALL');
     const [toasts, setToasts] = useState([]);
@@ -579,6 +538,15 @@ export function useHotelController() {
                             icon: 'fa-clock',
                             timestamp: ts
                         });
+                    } else if (type === 'WAITLIST_SLOT_AVAILABLE') {
+                        if (d.userId && currentUserRef.current?.id === d.userId) {
+                            addToast(
+                                'Phòng danh sách chờ đã trống!',
+                                `Phòng ${d.roomId} (${d.checkIn} → ${d.checkOut}) đang dành ưu tiên 10 phút cho bạn. Hãy đặt ngay!`,
+                                'success'
+                            );
+                            fetchAvailability();
+                        }
                     } else if (type === 'SAGA_COMPENSATED') {
                         pushNotification({
                             id: `saga-comp-${d.id || d.bookingId || evt.eventId || Date.now()}`,
@@ -720,8 +688,10 @@ export function useHotelController() {
     // Sync auth session & active role with LocalStorage via StorageService
     // -------------------------------------------------------------
     useEffect(() => { StorageService.set(STORAGE_KEYS.ACTIVE_STAFF_ID, activeStaffId); }, [activeStaffId]);
-    useEffect(() => { StorageService.set(STORAGE_KEYS.USER, currentUser); }, [currentUser]);
-    useEffect(() => { StorageService.set(STORAGE_KEYS.AUTH_TOKEN, authToken); }, [authToken]);
+    useEffect(() => {
+        StorageService.set(STORAGE_KEYS.LEGACY_USER, null);
+        StorageService.set(STORAGE_KEYS.LEGACY_AUTH_TOKEN, null);
+    }, []);
 
     // -------------------------------------------------------------
     // Notification Service (Toast)
@@ -923,7 +893,6 @@ export function useHotelController() {
 
         const userObj = normalizeAuthUser(res.data);
         setAuthToken(res.data.token);
-        StorageService.set(STORAGE_KEYS.AUTH_TOKEN, res.data.token);
         setCurrentUser(userObj);
         closeModal();
 
@@ -966,7 +935,6 @@ export function useHotelController() {
 
         const userObj = normalizeAuthUser(res.data);
         setAuthToken(res.data.token);
-        StorageService.set(STORAGE_KEYS.AUTH_TOKEN, res.data.token);
         setCurrentUser(userObj);
         setActiveStaffId('');
         closeModal();
@@ -1004,8 +972,8 @@ export function useHotelController() {
     };
 
     const handleLogout = () => {
+        ApiService.logout();
         setAuthToken(null);
-        StorageService.set(STORAGE_KEYS.AUTH_TOKEN, null);
         StorageService.set(STORAGE_KEYS.ACTIVE_STAFF_ID, '');
         setCurrentUser(null);
         setActiveStaffId('');
@@ -1030,6 +998,25 @@ export function useHotelController() {
     // -------------------------------------------------------------
     // Business Logic: Booking & Payments (Saga Pattern)
     // -------------------------------------------------------------
+    const handleRegisterWaitlist = async ({ roomId, checkIn, checkOut }) => {
+        if (!currentUser) {
+            addToast('Yêu cầu đăng nhập', 'Vui lòng đăng nhập để đăng ký danh sách chờ.', 'info');
+            openModal('auth');
+            return { ok: false };
+        }
+        const res = await ApiService.registerWaitlist({ roomId, checkIn, checkOut });
+        if (!res.ok) {
+            addToast('Đăng ký danh sách chờ thất bại', res.message || 'Không thể đăng ký danh sách chờ.', 'danger');
+            return res;
+        }
+        addToast(
+            'Đã vào danh sách chờ (Waitlist)',
+            `Bạn sẽ nhận ưu tiên 10 phút khi Phòng ${roomId} (${checkIn} → ${checkOut}) có chỗ trống.`,
+            'success'
+        );
+        return res;
+    };
+
     const handleBookRoomClick = (room, options = {}) => {
         if (!currentUser) {
             addToast('Yêu cầu đăng nhập', 'Vui lòng đăng nhập hoặc đăng ký kèm CCCD để đặt phòng.', 'info');
@@ -1084,16 +1071,21 @@ export function useHotelController() {
             guestCount: guestCount != null && Number.isFinite(Number(guestCount)) ? Number(guestCount) : null,
             addons,
             minibar: 0,
-            totalAmount: grandTotal,
-            depositAmount: depositNeeded,
             depositMethod: paymentMethod,
-            paidAmount,
-            remainingAmount: grandTotal - paidAmount,
-            status: bookingStatus,
+            ...(isWalkIn ? {
+                totalAmount: grandTotal,
+                depositAmount: depositNeeded,
+                paidAmount,
+                remainingAmount: grandTotal - paidAmount,
+                status: bookingStatus,
+            } : {}),
             createdAt: formatLocalDate(new Date())
         };
 
-        const res = await ApiService.createBooking(newBooking, { idempotencyKey });
+        const res = await ApiService.createBooking(newBooking, {
+            idempotencyKey,
+            captchaToken: bookingPayload.captchaToken || null
+        });
         if (!res.ok) {
             if (res.status === 409) {
                 addToast(
@@ -1123,9 +1115,7 @@ export function useHotelController() {
         }
         setBookings(prev => [created, ...prev.filter(b => b.id !== created.id)]);
 
-        const shouldShowQrModal =
-            created.status === 'Đang giữ chỗ' ||
-            (!isWalkIn && paymentMethod === 'VietQR' && depositNeeded > 0);
+        const shouldShowQrModal = created.status === 'Đang giữ chỗ';
 
         if (shouldShowQrModal) {
             const paymentInfo = {
@@ -1471,6 +1461,35 @@ export function useHotelController() {
         openModal('checkout', { room, booking });
     };
 
+    const handleOpenChangeRoomModal = booking => {
+        if (!booking || !booking.id) return;
+        openModal('changeRoom', { booking });
+    };
+
+    const handleConfirmChangeRoom = async (bookingId, targetRoomId) => {
+        const res = await ApiService.changeBookingRoom(bookingId, targetRoomId);
+        if (!res.ok) {
+            addToast('Đổi phòng thất bại', res.message || 'Không thể chuyển sang phòng đã chọn.', 'danger');
+            return res;
+        }
+        const updated = res.data;
+        if (updated && updated.id) {
+            setBookings(prev => prev.map(b => (b.id === updated.id ? updated : b)));
+        }
+        closeModal();
+        addToast(
+            'Đổi phòng thành công',
+            `Đơn ${bookingId} đã được chuyển sang Phòng ${updated?.roomId || targetRoomId}.`,
+            'success'
+        );
+        syncAtlasData(currentUserRef.current, authTokenRef.current, {
+            notifyNewBookings: false,
+            lightSync: true
+        });
+        fetchAvailability();
+        return res;
+    };
+
     const handleFinalizeCheckout = async ({ room, booking, remaining, method }) => {
         setRooms(prev =>
             prev.map(r => (r.id === room.id ? { ...r, status: 'Đang dọn', currentGuest: null } : r))
@@ -1677,7 +1696,6 @@ export function useHotelController() {
             if (currentUser && (currentUser.staffId === staffPayload.editId || currentUser.id === staffPayload.editId || currentUser.email === staffPayload.email)) {
                 if (staffPayload.status === 'locked') {
                     setAuthToken(null);
-                    StorageService.set(STORAGE_KEYS.AUTH_TOKEN, null);
                     setCurrentUser(null);
                     setViewMode('landing');
                     addToast('Tài khoản bị khóa', 'Tài khoản của bạn đã bị Sysadmin tạm khóa.', 'danger');
@@ -2025,6 +2043,7 @@ export function useHotelController() {
         handleLogout,
         handleBookRoomClick,
         handleSubmitBooking,
+        handleRegisterWaitlist,
         handleConfirmQrPaid,
         handleCancelHeldBooking,
         handleResumeHeldBookingQr,
@@ -2034,6 +2053,8 @@ export function useHotelController() {
         handleCompleteCleaning,
         handleCancelBooking,
         handleOpenCheckoutModal,
+        handleOpenChangeRoomModal,
+        handleConfirmChangeRoom,
         handleFinalizeCheckout,
         handleSimulateSagaRollback,
         handleCreateManualTx,

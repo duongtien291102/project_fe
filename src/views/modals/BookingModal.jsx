@@ -84,6 +84,7 @@ export default function BookingModal({
     onSelectAlternativeRoom,
     onClose,
     onSubmitBooking,
+    onRegisterWaitlist,
 }) {
     const formId = useId();
     const availableRooms = rooms.filter((r) => r.status === 'Trống');
@@ -123,6 +124,58 @@ export default function BookingModal({
     );
     const [dateError, setDateError] = useState('');
     const [conflictInfo, setConflictInfo] = useState(null);
+    const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
+    const [waitlistRegistered, setWaitlistRegistered] = useState(false);
+    const [captchaToken, setCaptchaToken] = useState('');
+    const turnstileSiteKey = import.meta?.env?.VITE_TURNSTILE_SITE_KEY || '';
+    const turnstileContainerRef = useRef(null);
+
+    useEffect(() => {
+        if (!turnstileSiteKey || !isOpen || isWalkIn) return;
+        let widgetId = null;
+        const renderWidget = () => {
+            if (window.turnstile && turnstileContainerRef.current) {
+                widgetId = window.turnstile.render(turnstileContainerRef.current, {
+                    sitekey: turnstileSiteKey,
+                    callback: (token) => setCaptchaToken(token),
+                    'expired-callback': () => setCaptchaToken(''),
+                });
+            }
+        };
+        if (window.turnstile) {
+            renderWidget();
+        } else if (!document.getElementById('cf-turnstile-script')) {
+            const script = document.createElement('script');
+            script.id = 'cf-turnstile-script';
+            script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+            script.async = true;
+            script.defer = true;
+            script.onload = renderWidget;
+            document.head.appendChild(script);
+        }
+        return () => {
+            if (widgetId != null && window.turnstile) {
+                try { window.turnstile.remove(widgetId); } catch {}
+            }
+        };
+    }, [turnstileSiteKey, isOpen, isWalkIn]);
+
+    const handleJoinWaitlist = async () => {
+        if (!onRegisterWaitlist || !activeRoom?.id || waitlistSubmitting) return;
+        setWaitlistSubmitting(true);
+        try {
+            const res = await onRegisterWaitlist({
+                roomId: activeRoom.id,
+                checkIn,
+                checkOut,
+            });
+            if (res?.ok) {
+                setWaitlistRegistered(true);
+            }
+        } finally {
+            setWaitlistSubmitting(false);
+        }
+    };
     const [calendarConflictDates, setCalendarConflictDates] = useState([]);
     const conflictRef = useRef(null);
 
@@ -259,6 +312,7 @@ export default function BookingModal({
                 depositNeeded,
                 paymentMethod,
                 idempotencyKey,
+                captchaToken: captchaToken || null,
             });
             if (res?.status === 409 && res?.conflict) {
                 setConflictInfo({
@@ -558,8 +612,8 @@ export default function BookingModal({
                                 </div>
                             )}
 
-                        {conflictInfo.nextAvailableDate && (
-                            <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            {conflictInfo.nextAvailableDate && (
                                 <Button
                                     variant="primary"
                                     size="sm"
@@ -568,8 +622,22 @@ export default function BookingModal({
                                 >
                                     {`Đổi sang ngày trống gần nhất (${conflictInfo.nextAvailableDate})`}
                                 </Button>
-                            </div>
-                        )}
+                            )}
+                            {!isWalkIn && onRegisterWaitlist && conflictInfo.waitlistEligible !== false && (
+                                <Button
+                                    variant={waitlistRegistered ? 'secondary' : 'outline'}
+                                    size="sm"
+                                    disabled={waitlistSubmitting || waitlistRegistered}
+                                    onClick={handleJoinWaitlist}
+                                >
+                                    {waitlistRegistered
+                                        ? 'Đã đăng ký danh sách chờ (Ưu tiên 10 phút)'
+                                        : waitlistSubmitting
+                                            ? 'Đang đăng ký...'
+                                            : 'Thông báo khi có phòng (Waitlist)'}
+                                </Button>
+                            )}
+                        </div>
 
                         {Array.isArray(conflictInfo.alternativeRooms) &&
                             conflictInfo.alternativeRooms.length > 0 && (
@@ -608,6 +676,11 @@ export default function BookingModal({
                                 </div>
                             )}
                     </div>
+                )}
+
+                {/* Optional Cloudflare Turnstile CAPTCHA when VITE_TURNSTILE_SITE_KEY is configured */}
+                {turnstileSiteKey && !isWalkIn && (
+                    <div ref={turnstileContainerRef} className="flex justify-center py-1" />
                 )}
 
                 {/* Add-on Services */}

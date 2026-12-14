@@ -20,8 +20,8 @@ import {
     StatusPill,
 } from '../../components/ui/index.js';
 
-const DEFAULT_HOLD_TTL_MS = 10 * 60 * 1000;
-const WARNING_THRESHOLD_MS = 2 * 60 * 1000;
+const DEFAULT_HOLD_TTL_MS = 30 * 1000;
+const WARNING_THRESHOLD_MS = 10 * 1000;
 
 export default function QrPaymentModal({
     isOpen = true,

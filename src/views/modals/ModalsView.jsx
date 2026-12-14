@@ -17,6 +17,7 @@ import CheckoutModal from './CheckoutModal.jsx';
 import ManualTxModal from './ManualTxModal.jsx';
 import StaffModal from './StaffModal.jsx';
 import NewRoleModal from './NewRoleModal.jsx';
+import ChangeRoomModal from './ChangeRoomModal.jsx';
 
 export default function ModalsView({
     activeModal,
@@ -27,6 +28,7 @@ export default function ModalsView({
     onRegisterSuccess,
     onUpdateProfileSuccess,
     onSubmitBooking,
+    onRegisterWaitlist,
     onConfirmQrPaid,
     onCancelHold,
     onCancelCustomerBooking,
@@ -36,6 +38,7 @@ export default function ModalsView({
     onCreateRoom,
     onSaveStaff,
     onCreateRole,
+    onConfirmChangeRoom,
     bookings,
     rooms,
     rolesConfig,
@@ -85,6 +88,7 @@ export default function ModalsView({
                     initialGuests={modalData?.guests ?? modalData?.initialGuests ?? initialGuests}
                     onClose={onCloseModal}
                     onSubmitBooking={onSubmitBooking}
+                    onRegisterWaitlist={onRegisterWaitlist}
                 />
             )}
 
@@ -150,6 +154,16 @@ export default function ModalsView({
                     isOpen
                     onClose={onCloseModal}
                     onCreateRole={onCreateRole}
+                />
+            )}
+
+            {activeModal === 'changeRoom' && (
+                <ChangeRoomModal
+                    isOpen
+                    booking={modalData?.booking}
+                    rooms={rooms}
+                    onClose={onCloseModal}
+                    onConfirmChangeRoom={onConfirmChangeRoom}
                 />
             )}
         </>

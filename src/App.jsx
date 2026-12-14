@@ -160,6 +160,7 @@ export default function App() {
                                     onOpenCccdView={b => ctrl.openModal('adminCccdView', b)}
                                     onConfirmCheckIn={ctrl.handleConfirmCheckIn}
                                     onOpenCheckoutModal={ctrl.handleOpenCheckoutModal}
+                                    onOpenChangeRoomModal={ctrl.handleOpenChangeRoomModal}
                                     onCancelBooking={ctrl.handleCancelBooking}
                                 />
                             )}
@@ -229,11 +230,13 @@ export default function App() {
                 onRegisterSuccess={ctrl.handleRegisterSuccess}
                 onUpdateProfileSuccess={ctrl.handleUpdateProfileSuccess}
                 onSubmitBooking={ctrl.handleSubmitBooking}
+                onRegisterWaitlist={ctrl.handleRegisterWaitlist}
                 onConfirmQrPaid={ctrl.handleConfirmQrPaid}
                 onCancelHold={ctrl.handleCancelHeldBooking}
                 onCancelCustomerBooking={ctrl.handleCustomerCancelBooking}
                 onResumeQrPayment={ctrl.handleResumeHeldBookingQr}
                 onFinalizeCheckout={ctrl.handleFinalizeCheckout}
+                onConfirmChangeRoom={ctrl.handleConfirmChangeRoom}
                 onCreateManualTx={ctrl.handleCreateManualTx}
                 onCreateRoom={ctrl.handleCreateRoom}
                 onSaveStaff={ctrl.handleSaveStaff}

@@ -8,7 +8,14 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Chart from 'chart.js/auto';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
+
+function sanitizeExcelCell(val) {
+    if (val === null || val === undefined) return '';
+    if (typeof val === 'number' || typeof val === 'boolean') return val;
+    const str = String(val);
+    return /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+}
 import {
     ArrowDown,
     ArrowRight,
@@ -433,14 +440,16 @@ export default function DashboardView({
         };
     }, [yearFilter, periodFilter, roomTypeFilter, donutMode, historicalRevenue, bookings, rooms, transactions, canViewRev]);
 
-    // Export Excel via SheetJS direct import (2 sheets preserved)
-    const handleExportExcel = (mode) => {
+    // Export Excel via ExcelJS (2 sheets preserved)
+    const handleExportExcel = async (mode) => {
         if (!canViewRev) {
             addToast?.('Từ chối quyền hạn', 'Tài khoản không có quyền trích xuất dữ liệu doanh thu.', 'danger');
             return;
         }
 
-        const wb = XLSX.utils.book_new();
+        const wb = new ExcelJS.Workbook();
+        wb.creator = 'Grand Hotel & Resorts';
+        wb.created = new Date();
 
         const summarySheetData = [
             ['THE GRAND HORIZON LUXURY RESORT & HOTEL'],
@@ -519,19 +528,21 @@ export default function DashboardView({
             grandADR,
         ]);
 
-        const wsSummary = XLSX.utils.aoa_to_sheet(summarySheetData);
-        wsSummary['!cols'] = [
-            { wch: 18 },
-            { wch: 22 },
-            { wch: 22 },
-            { wch: 22 },
-            { wch: 22 },
-            { wch: 22 },
-            { wch: 18 },
-            { wch: 18 },
-            { wch: 22 },
+        const wsSummary = wb.addWorksheet('BaoCao_TongHop_3Nam');
+        summarySheetData.forEach((row) => {
+            wsSummary.addRow(row.map(sanitizeExcelCell));
+        });
+        wsSummary.columns = [
+            { width: 18 },
+            { width: 22 },
+            { width: 22 },
+            { width: 22 },
+            { width: 22 },
+            { width: 22 },
+            { width: 18 },
+            { width: 18 },
+            { width: 22 },
         ];
-        XLSX.utils.book_append_sheet(wb, wsSummary, 'BaoCao_TongHop_3Nam');
 
         // Sheet 2: Chi tiết giao dịch thực tế
         const bookingMap = new Map((bookings || []).map((b) => [b.id, b]));
@@ -602,15 +613,28 @@ export default function DashboardView({
             ]);
         });
 
-        const wsTx = XLSX.utils.aoa_to_sheet(txSheetData);
-        XLSX.utils.book_append_sheet(wb, wsTx, 'ChiTiet_GiaoDich');
+        const wsTx = wb.addWorksheet('ChiTiet_GiaoDich');
+        txSheetData.forEach((row) => {
+            wsTx.addRow(row.map(sanitizeExcelCell));
+        });
 
         const fileName =
             mode === 'detailed'
                 ? 'Grand_Hotel_Chi_Tiet_Giao_Dich_3_Nam_2024_2026.xlsx'
                 : 'Grand_Hotel_Bao_Cao_Doanh_Thu_3_Nam_2024_2026.xlsx';
 
-        XLSX.writeFile(wb, fileName);
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
         addToast?.('Xuất Excel Thành Công', `Đã tải xuống bảng tính: ${fileName}`, 'success');
     };
 

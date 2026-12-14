@@ -211,8 +211,8 @@ export default function AuthModal({
         event.preventDefault();
         if (isSubmitting) return;
 
-        if (regPassword.length < 6) {
-            setPasswordError('Mật khẩu phải có tối thiểu 6 ký tự.');
+        if (regPassword.length < 8) {
+            setPasswordError('Mật khẩu phải có tối thiểu 8 ký tự.');
             return;
         }
         setPasswordError('');
@@ -566,7 +566,7 @@ export default function AuthModal({
                             id={regPassId}
                             label="Mật khẩu khởi tạo"
                             required
-                            helperText="Tối thiểu 6 ký tự"
+                            helperText="Tối thiểu 8 ký tự"
                             error={passwordError}
                         >
                             <div className="relative">
@@ -574,15 +574,15 @@ export default function AuthModal({
                                     id={regPassId}
                                     type={showRegPassword ? 'text' : 'password'}
                                     required
-                                    minLength={6}
+                                    minLength={8}
                                     autoComplete="new-password"
-                                    placeholder="Nhập mật khẩu an toàn (tối thiểu 6 ký tự)"
+                                    placeholder="Nhập mật khẩu an toàn (tối thiểu 8 ký tự)"
                                     error={Boolean(passwordError)}
                                     value={regPassword}
                                     onChange={(e) => {
                                         const val = e.target.value;
                                         setRegPassword(val);
-                                        if (passwordError && val.length >= 6) {
+                                        if (passwordError && val.length >= 8) {
                                             setPasswordError('');
                                         }
                                     }}
