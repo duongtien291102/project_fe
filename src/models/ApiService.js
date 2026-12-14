@@ -11,8 +11,7 @@ const getApiBaseUrl = () => {
         return String(envUrl).trim().replace(/\/+$/, '');
     }
     if (typeof window !== 'undefined' && window.location && window.location.hostname) {
-        const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-        const protocol = isLocal ? window.location.protocol : 'https:';
+        const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
         return `${protocol}//${window.location.hostname}:2402/api`;
     }
     return 'http://localhost:2402/api';
