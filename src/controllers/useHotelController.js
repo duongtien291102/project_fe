@@ -1072,9 +1072,9 @@ export function useHotelController() {
             addons,
             minibar: 0,
             depositMethod: paymentMethod,
+            depositAmount: depositNeeded,
             ...(isWalkIn ? {
                 totalAmount: grandTotal,
-                depositAmount: depositNeeded,
                 paidAmount,
                 remainingAmount: grandTotal - paidAmount,
                 status: bookingStatus,
