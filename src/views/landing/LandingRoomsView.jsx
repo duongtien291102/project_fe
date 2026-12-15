@@ -8,6 +8,7 @@
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
+    ArrowRight,
     Bed,
     Buildings,
     CalendarBlank,
@@ -159,9 +160,11 @@ export default function LandingRoomsView({
     currentFilter = 'ALL',
     onFilterChange,
     onBookRoom,
+    onViewRoomDetail,
     isLoading = false,
 }) {
     const shouldReduceMotion = useReducedMotion();
+    const handleOpenDetail = onViewRoomDetail || onBookRoom;
 
     const normalizedFilter = currentFilter === 'Tất cả' ? 'ALL' : currentFilter;
 
@@ -290,10 +293,11 @@ export default function LandingRoomsView({
                 <Button
                     variant="primary"
                     size="md"
-                    onClick={() => onBookRoom?.(room)}
+                    rightIcon={<ArrowRight size={16} weight="bold" aria-hidden="true" />}
+                    onClick={() => handleOpenDetail?.(room)}
                     className="px-5 shrink-0"
                 >
-                    Đặt phòng
+                    Xem chi tiết
                 </Button>
             );
         }
@@ -303,11 +307,11 @@ export default function LandingRoomsView({
                 <Button
                     variant="secondary"
                     size="md"
-                    onClick={() => onBookRoom?.(room)}
-                    leftIcon={<CalendarBlank size={16} weight="regular" aria-hidden="true" />}
+                    rightIcon={<ArrowRight size={16} weight="regular" aria-hidden="true" />}
+                    onClick={() => handleOpenDetail?.(room)}
                     className="shrink-0"
                 >
-                    Xem lịch ngày khác
+                    Xem chi tiết
                 </Button>
             );
         }
@@ -327,9 +331,10 @@ export default function LandingRoomsView({
                     <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => onBookRoom?.(room)}
+                        rightIcon={<ArrowRight size={15} weight="regular" aria-hidden="true" />}
+                        onClick={() => handleOpenDetail?.(room)}
                     >
-                        Xem lịch
+                        Xem chi tiết
                     </Button>
                 </div>
             );
@@ -466,15 +471,20 @@ export default function LandingRoomsView({
                             <motion.article
                                 key={leadRoom.id}
                                 {...getRevealProps(0)}
-                                className="bg-surface border border-hairline rounded-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 shadow-card"
+                                className="bg-surface border border-hairline rounded-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 shadow-card group"
                             >
-                                <div className="lg:col-span-7 bg-surface-recessed overflow-hidden">
+                                <button
+                                    type="button"
+                                    onClick={() => handleOpenDetail?.(leadRoom)}
+                                    aria-label={`Xem chi tiết ${leadRoom.name}`}
+                                    className="lg:col-span-7 bg-surface-recessed overflow-hidden text-left cursor-pointer"
+                                >
                                     <RoomPhoto
                                         src={leadRoom.image}
                                         alt={`${leadRoom.name} - Phòng ${leadRoom.id}`}
-                                        className="w-full h-full aspect-[16/10] lg:aspect-auto min-h-[260px] lg:min-h-[380px] lg:max-h-[460px] object-cover"
+                                        className="w-full h-full aspect-[16/10] lg:aspect-auto min-h-[260px] lg:min-h-[380px] lg:max-h-[460px] object-cover group-hover:scale-[1.02] transition-transform duration-300"
                                     />
-                                </div>
+                                </button>
 
                                 <div className="lg:col-span-5 p-6 lg:p-8 flex flex-col justify-between gap-6">
                                     <div className="flex flex-col gap-4">
@@ -485,9 +495,15 @@ export default function LandingRoomsView({
                                             {renderAvailabilityBadge(leadRoom)}
                                         </div>
 
-                                        <h3 className="font-headline text-headline-lg-mobile text-on-surface text-balance">
-                                            {leadRoom.name}
-                                        </h3>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleOpenDetail?.(leadRoom)}
+                                            className="text-left cursor-pointer"
+                                        >
+                                            <h3 className="font-headline text-headline-lg-mobile text-on-surface text-balance group-hover:text-primary transition-colors">
+                                                {leadRoom.name}
+                                            </h3>
+                                        </button>
 
                                         <p className="font-body text-body-sm text-on-surface-muted text-pretty">
                                             {getLeadDescription(leadRoom)}
@@ -515,16 +531,21 @@ export default function LandingRoomsView({
                                     <motion.article
                                         key={room.id}
                                         {...getRevealProps(Math.min((index % 2) * 0.05 + 0.04, 0.16))}
-                                        className="bg-surface border border-hairline rounded-card overflow-hidden flex flex-col justify-between shadow-card"
+                                        className="bg-surface border border-hairline rounded-card overflow-hidden flex flex-col justify-between shadow-card group"
                                     >
                                         <div>
-                                            <div className="bg-surface-recessed overflow-hidden">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenDetail?.(room)}
+                                                aria-label={`Xem chi tiết ${room.name}`}
+                                                className="w-full block bg-surface-recessed overflow-hidden text-left cursor-pointer"
+                                            >
                                                 <RoomPhoto
                                                     src={room.image}
                                                     alt={`${room.name} - Phòng ${room.id}`}
-                                                    className="w-full aspect-[16/10] object-cover"
+                                                    className="w-full aspect-[16/10] object-cover group-hover:scale-[1.02] transition-transform duration-300"
                                                 />
-                                            </div>
+                                            </button>
 
                                             <div className="p-6 flex flex-col gap-4">
                                                 <div className="flex items-center justify-between gap-3">
@@ -534,9 +555,15 @@ export default function LandingRoomsView({
                                                     {renderAvailabilityBadge(room)}
                                                 </div>
 
-                                                <h3 className="font-headline text-title-md text-on-surface text-balance">
-                                                    {room.name}
-                                                </h3>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenDetail?.(room)}
+                                                    className="text-left cursor-pointer"
+                                                >
+                                                    <h3 className="font-headline text-title-md text-on-surface text-balance group-hover:text-primary transition-colors">
+                                                        {room.name}
+                                                    </h3>
+                                                </button>
 
                                                 <RoomSpecs room={room} iconSize={16} />
 

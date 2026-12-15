@@ -19,6 +19,7 @@ import ToastView from './views/common/ToastView.jsx';
 import NavbarView from './views/landing/NavbarView.jsx';
 import HeroView from './views/landing/HeroView.jsx';
 import LandingRoomsView from './views/landing/LandingRoomsView.jsx';
+import RoomDetailView from './views/landing/RoomDetailView.jsx';
 import AmenitiesBentoView from './views/landing/AmenitiesBentoView.jsx';
 import FooterView from './views/landing/FooterView.jsx';
 
@@ -43,6 +44,17 @@ export default function App() {
     ).length;
     const pendingTransactionsCount = ctrl.transactions.filter(t => t.status === 'Chờ xác nhận').length;
 
+    const landingRoomSource =
+        Array.isArray(ctrl.availabilityRooms) && ctrl.availabilityRooms.length > 0
+            ? ctrl.availabilityRooms
+            : ctrl.rooms;
+
+    const selectedDetailRoom = ctrl.selectedRoomId
+        ? landingRoomSource.find(r => String(r.id) === String(ctrl.selectedRoomId)) ||
+          ctrl.rooms.find(r => String(r.id) === String(ctrl.selectedRoomId)) ||
+          null
+        : null;
+
     return (
         <div className="grand-hotel-react-app min-h-[100dvh] bg-canvas text-on-surface">
             <ToastView toasts={ctrl.toasts} />
@@ -56,28 +68,47 @@ export default function App() {
                         onOpenMyBookings={() => ctrl.openModal('myBookings')}
                         onEnterAdmin={() => ctrl.handleSetViewMode('admin')}
                         onLogout={ctrl.handleLogout}
+                        onNavigateSection={
+                            ctrl.selectedRoomId ? href => ctrl.handleCloseRoomDetail(href) : undefined
+                        }
                     />
 
                     <main className="flex-1">
-                        <HeroView
-                            searchParams={ctrl.searchParams}
-                            setSearchParams={ctrl.setSearchParams}
-                            onSearch={ctrl.handleSearch}
-                        />
+                        {ctrl.selectedRoomId ? (
+                            <RoomDetailView
+                                room={selectedDetailRoom}
+                                roomId={ctrl.selectedRoomId}
+                                otherRooms={landingRoomSource}
+                                searchParams={ctrl.searchParams}
+                                isLoading={ctrl.isSyncing && ctrl.rooms.length === 0}
+                                onBack={ctrl.handleCloseRoomDetail}
+                                onSelectOtherRoom={ctrl.handleSelectRoomDetail}
+                                onStartBooking={ctrl.handleStartBookingFromDetail}
+                            />
+                        ) : (
+                            <>
+                                <HeroView
+                                    searchParams={ctrl.searchParams}
+                                    setSearchParams={ctrl.setSearchParams}
+                                    onSearch={ctrl.handleSearch}
+                                />
 
-                        <LandingRoomsView
-                            rooms={ctrl.rooms}
-                            availabilityRooms={ctrl.availabilityRooms}
-                            searchParams={ctrl.searchParams}
-                            isLoadingAvailability={ctrl.isLoadingAvailability}
-                            onApplySuggestedDates={ctrl.handleApplySuggestedDates}
-                            currentFilter={ctrl.currentFilter}
-                            onFilterChange={ctrl.setCurrentFilter}
-                            onBookRoom={ctrl.handleBookRoomClick}
-                            isLoading={ctrl.isSyncing && ctrl.rooms.length === 0}
-                        />
+                                <LandingRoomsView
+                                    rooms={ctrl.rooms}
+                                    availabilityRooms={ctrl.availabilityRooms}
+                                    searchParams={ctrl.searchParams}
+                                    isLoadingAvailability={ctrl.isLoadingAvailability}
+                                    onApplySuggestedDates={ctrl.handleApplySuggestedDates}
+                                    currentFilter={ctrl.currentFilter}
+                                    onFilterChange={ctrl.setCurrentFilter}
+                                    onBookRoom={ctrl.handleBookRoomClick}
+                                    onViewRoomDetail={ctrl.handleSelectRoomDetail}
+                                    isLoading={ctrl.isSyncing && ctrl.rooms.length === 0}
+                                />
 
-                        <AmenitiesBentoView />
+                                <AmenitiesBentoView />
+                            </>
+                        )}
                     </main>
 
                     <FooterView onShowPolicy={(title, detail) => ctrl.addToast(title, detail, 'info')} />

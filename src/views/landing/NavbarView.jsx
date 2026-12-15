@@ -36,6 +36,7 @@ export default function NavbarView({
     onOpenMyBookings,
     onEnterAdmin,
     onLogout,
+    onNavigateSection,
 }) {
     const shouldReduceMotion = useReducedMotion();
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -111,9 +112,13 @@ export default function NavbarView({
         };
     }, [isDrawerOpen]);
 
-    const handleNavSelect = (href) => {
+    const handleNavSelect = (event, href) => {
         setActiveHash(href);
         setIsDrawerOpen(false);
+        if (onNavigateSection) {
+            event?.preventDefault?.();
+            onNavigateSection(href);
+        }
     };
 
     const runAndCloseDrawer = (callback) => {
@@ -152,7 +157,7 @@ export default function NavbarView({
                             <div className="flex items-center justify-between gap-3 pb-4 border-b border-hairline">
                                 <a
                                     href="#home"
-                                    onClick={() => handleNavSelect('#home')}
+                                    onClick={(e) => handleNavSelect(e, '#home')}
                                     className="flex flex-col leading-none rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                 >
                                     <span className="font-headline text-[15px] font-semibold tracking-[0.08em] text-on-surface">
@@ -181,7 +186,7 @@ export default function NavbarView({
                                         <a
                                             key={link.href}
                                             href={link.href}
-                                            onClick={() => handleNavSelect(link.href)}
+                                            onClick={(e) => handleNavSelect(e, link.href)}
                                             aria-current={isActive ? 'location' : undefined}
                                             className={[
                                                 'min-h-[48px] px-3.5 rounded-control flex items-center justify-between font-label text-body-sm transition-colors duration-150',
@@ -291,7 +296,7 @@ export default function NavbarView({
                     {/* Left: Architectural Wordmark */}
                     <a
                         href="#home"
-                        onClick={() => setActiveHash('#home')}
+                        onClick={(e) => handleNavSelect(e, '#home')}
                         className="flex flex-col leading-none rounded-control py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 shrink-0"
                     >
                         <span className="font-headline text-[16px] font-semibold tracking-[0.08em] text-on-surface">
@@ -310,7 +315,7 @@ export default function NavbarView({
                                 <a
                                     key={link.href}
                                     href={link.href}
-                                    onClick={() => setActiveHash(link.href)}
+                                    onClick={(e) => handleNavSelect(e, link.href)}
                                     aria-current={isActive ? 'location' : undefined}
                                     className={[
                                         'min-h-[44px] inline-flex items-center font-label text-label-md whitespace-nowrap transition-colors duration-150',

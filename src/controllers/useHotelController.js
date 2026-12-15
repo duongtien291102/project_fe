@@ -387,10 +387,30 @@ export function useHotelController() {
     // -------------------------------------------------------------
     // UI View Navigation State: Không phải quyền user -> Vào thẳng trang quản trị
     // -------------------------------------------------------------
+    const parseRoomIdFromHash = () => {
+        if (typeof window === 'undefined') return null;
+        const match = /^#room\/([^/]+)$/.exec(window.location.hash || '');
+        return match ? decodeURIComponent(match[1]) : null;
+    };
+
     const [viewMode, setViewMode] = useState('landing');
+    const [selectedRoomId, setSelectedRoomId] = useState(() => parseRoomIdFromHash());
     const [adminTab, setAdminTab] = useState('dashboard');
     const [currentFilter, setCurrentFilter] = useState('ALL');
     const [toasts, setToasts] = useState([]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const syncHash = () => {
+            setSelectedRoomId(parseRoomIdFromHash());
+        };
+        window.addEventListener('hashchange', syncHash);
+        window.addEventListener('popstate', syncHash);
+        return () => {
+            window.removeEventListener('hashchange', syncHash);
+            window.removeEventListener('popstate', syncHash);
+        };
+    }, []);
 
     // Tự động đồng bộ đơn đặt phòng & giao dịch mới theo thời gian thực khi ở trang quản trị
     // Polling 8s chỉ chạy như cơ chế dự phòng khi SSE chưa kết nối.
@@ -849,6 +869,7 @@ export function useHotelController() {
             setCurrentFilter('ALL');
         }
 
+        setSelectedRoomId(null);
         await fetchAvailability(searchParams);
 
         const roomSection = document.getElementById('rooms');
@@ -1017,6 +1038,43 @@ export function useHotelController() {
         return res;
     };
 
+    const handleSelectRoomDetail = (roomOrId) => {
+        const roomId = typeof roomOrId === 'object' && roomOrId !== null ? roomOrId.id : roomOrId;
+        if (!roomId) return;
+        const normalizedId = String(roomId);
+        setSelectedRoomId(normalizedId);
+        if (typeof window !== 'undefined') {
+            const targetHash = `#room/${encodeURIComponent(normalizedId)}`;
+            if (window.location.hash !== targetHash) {
+                window.history.pushState(null, '', targetHash);
+            }
+            window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+    };
+
+    const handleCloseRoomDetail = (targetHash = null) => {
+        setSelectedRoomId(null);
+        if (typeof window !== 'undefined') {
+            const nextHash = targetHash || '#rooms';
+            if (window.location.hash !== nextHash) {
+                window.history.pushState(null, '', nextHash);
+            }
+            const sectionId = nextHash.replace(/^#/, '');
+            window.requestAnimationFrame(() => {
+                window.requestAnimationFrame(() => {
+                    if (!sectionId || sectionId === 'home') {
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        return;
+                    }
+                    const el = document.getElementById(sectionId);
+                    if (el) {
+                        el.scrollIntoView({ behavior: 'smooth' });
+                    }
+                });
+            });
+        }
+    };
+
     const handleBookRoomClick = (room, options = {}) => {
         if (!currentUser) {
             addToast('Yêu cầu đăng nhập', 'Vui lòng đăng nhập hoặc đăng ký kèm CCCD để đặt phòng.', 'info');
@@ -1030,6 +1088,33 @@ export function useHotelController() {
             initialCheckIn: options.checkIn || searchParams.checkIn,
             initialCheckOut: options.checkOut || searchParams.checkOut,
             guests: options.guests || searchParams.guests
+        });
+    };
+
+    const handleStartBookingFromDetail = (room, options = {}) => {
+        const nextCheckIn = options.checkIn || searchParams.checkIn;
+        const nextCheckOut = options.checkOut || searchParams.checkOut;
+        const nextGuests = options.guests || searchParams.guests;
+
+        if (
+            nextCheckIn !== searchParams.checkIn ||
+            nextCheckOut !== searchParams.checkOut ||
+            String(nextGuests) !== String(searchParams.guests)
+        ) {
+            const nextParams = {
+                ...searchParams,
+                checkIn: nextCheckIn,
+                checkOut: nextCheckOut,
+                guests: String(nextGuests)
+            };
+            setSearchParams(nextParams);
+        }
+
+        handleBookRoomClick(room, {
+            ...options,
+            checkIn: nextCheckIn,
+            checkOut: nextCheckOut,
+            guests: nextGuests
         });
     };
 
@@ -2012,6 +2097,7 @@ export function useHotelController() {
         isRealtimeConnected,
         bellShakeTick,
         viewMode,
+        selectedRoomId,
         adminTab,
         currentFilter,
         toasts,
@@ -2042,6 +2128,9 @@ export function useHotelController() {
         handleUpdateProfileSuccess,
         handleLogout,
         handleBookRoomClick,
+        handleSelectRoomDetail,
+        handleCloseRoomDetail,
+        handleStartBookingFromDetail,
         handleSubmitBooking,
         handleRegisterWaitlist,
         handleConfirmQrPaid,
