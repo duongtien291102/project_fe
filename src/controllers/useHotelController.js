@@ -858,8 +858,13 @@ export function useHotelController() {
     // Business Logic: Search
     // -------------------------------------------------------------
     const handleSearch = async () => {
+        const todayStr = formatLocalDate(new Date());
         if (!searchParams.checkIn || !searchParams.checkOut || searchParams.checkIn >= searchParams.checkOut) {
             addToast('Ngày không hợp lệ', 'Ngày trả phòng phải sau ngày nhận phòng.', 'danger');
+            return;
+        }
+        if (searchParams.checkIn < todayStr) {
+            addToast('Ngày không hợp lệ', 'Ngày nhận phòng không được ở trong quá khứ.', 'danger');
             return;
         }
 
@@ -1891,6 +1896,10 @@ export function useHotelController() {
             if (!hasAccess) {
                 addToast('Từ chối truy cập', 'Bạn không được Sysadmin cấp quyền vào trang quản trị.', 'danger');
                 return;
+            }
+            setSelectedRoomId(null);
+            if (typeof window !== 'undefined' && window.location.hash.startsWith('#room/')) {
+                window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
             }
         }
         setViewMode(mode);

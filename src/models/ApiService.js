@@ -251,7 +251,7 @@ export const ApiService = {
 
     async confirmBookingPayment(bookingId, txPayload) {
         try {
-            const res = await fetch(
+            const res = await apiFetch(
                 `${API_BASE_URL}/public/bookings/${encodeURIComponent(bookingId)}/confirm-payment`,
                 {
                     method: 'POST',

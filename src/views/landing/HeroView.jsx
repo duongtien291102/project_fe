@@ -21,7 +21,29 @@ export default function HeroView({
     const roomTypeId = `${baseId}-roomtype`;
     const guestsId = `${baseId}-guests`;
 
+    const todayIso = (() => {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    })();
+
+    const addDaysIso = (isoStr, days) => {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr || '');
+        if (!match) return '';
+        const dt = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + days));
+        return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+    };
+
     const updateField = (field, value) => {
+        if (field === 'checkIn' && value && searchParams.checkOut && searchParams.checkOut <= value) {
+            const nextOut = addDaysIso(value, 1);
+            if (setSearchParams) {
+                setSearchParams((prev) => ({ ...prev, checkIn: value, checkOut: nextOut }));
+                return;
+            }
+        }
         if (onSearchParamChange) {
             onSearchParamChange(field, value);
         } else if (setSearchParams) {
@@ -94,6 +116,7 @@ export default function HeroView({
                             <input
                                 id={checkInId}
                                 type="date"
+                                min={todayIso}
                                 value={searchParams.checkIn || ''}
                                 onChange={(e) => updateField('checkIn', e.target.value)}
                                 className={`${controlCls} font-mono text-[13px] tabular-nums`}
