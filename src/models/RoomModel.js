@@ -9,7 +9,8 @@ export const ROOM_STATUS = {
     AVAILABLE: 'Trống',
     OCCUPIED: 'Đang thuê',
     RESERVED: 'Đã đặt',
-    CLEANING: 'Đang dọn'
+    CLEANING: 'Đang dọn',
+    MAINTENANCE: 'Bảo trì'
 };
 
 // Zero-Mock: Dữ liệu khởi tạo rỗng, 100% nạp từ MongoDB Atlas

@@ -40,6 +40,7 @@ export const STATUS_CONFIG = {
 
     // Booking statuses
     'Đang giữ chỗ': { tone: 'info', label: 'Đang giữ chỗ' },
+    'Chờ xác nhận thanh toán': { tone: 'pending', label: 'Chờ xác nhận thanh toán' },
     'Hết hạn giữ chỗ': { tone: 'neutral', label: 'Hết hạn giữ chỗ' },
     'Chờ check-in': { tone: 'pending', label: 'Chờ check-in' },
     'Đã check-in': { tone: 'occupied', label: 'Đã check-in' },
@@ -66,6 +67,7 @@ export const STATUS_CONFIG = {
     'VietQR': { tone: 'info', label: 'VietQR' },
     'Tiền mặt': { tone: 'available', label: 'Tiền mặt' },
     'Thẻ tín dụng': { tone: 'pending', label: 'Thẻ tín dụng' },
+    'Thanh toán tại khách sạn': { tone: 'neutral', label: 'Thanh toán tại khách sạn' },
 };
 
 const SIZE_CLASSES = {

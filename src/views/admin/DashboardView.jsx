@@ -181,7 +181,12 @@ export default function DashboardView({
     const confirmedTransactions = (transactions || []).filter(isConfirmedTransaction);
     const totalCollected = confirmedTransactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
     const totalDepositHolding = bookings
-        .filter((b) => b.status === 'Chờ check-in' || b.status === 'Đã check-in')
+        .filter(
+            (b) =>
+                b.status === 'Chờ check-in' ||
+                b.status === 'Chờ xác nhận thanh toán' ||
+                b.status === 'Đã check-in'
+        )
         .reduce(
             (sum, b) => sum + (b.paidAmount !== undefined && b.paidAmount !== null ? Number(b.paidAmount) : 0),
             0
@@ -1254,7 +1259,8 @@ export default function DashboardView({
                                                         {formatVND(b.paidAmount ?? 0)}
                                                     </div>
                                                     {(Number(b.depositAmount) || 0) > (Number(b.paidAmount) || 0) &&
-                                                        b.status === 'Chờ check-in' && (
+                                                        (b.status === 'Chờ xác nhận thanh toán' ||
+                                                            b.status === 'Chờ check-in') && (
                                                             <div className="font-mono text-[11px] text-status-pending-text tabular-nums mt-0.5">
                                                                 Chờ duyệt {formatVND(b.depositAmount)}
                                                             </div>

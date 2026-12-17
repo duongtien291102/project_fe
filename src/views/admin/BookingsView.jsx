@@ -32,10 +32,11 @@ import PaginationView from '../common/PaginationView.jsx';
 function getBookingFinancials(booking) {
     const paidAmt =
         booking.paidAmount !== undefined && booking.paidAmount !== null
-            ? Number(booking.paidAmount)
+            ? Math.max(0, Number(booking.paidAmount) || 0)
             : 0;
-    const registeredDep = Number(booking.depositAmount) || 0;
+    const registeredDep = Math.max(0, Number(booking.depositAmount) || 0);
     const isPendingDeposit =
+        registeredDep > 0 &&
         registeredDep > paidAmt &&
         booking.status !== 'Đã hủy' &&
         booking.status !== 'Đã hoàn thành' &&
@@ -84,6 +85,7 @@ export default function BookingsView({
     const statusCounts = bookings.reduce(
         (acc, b) => {
             if (b.status === 'Đang giữ chỗ') acc.holding += 1;
+            else if (b.status === 'Chờ xác nhận thanh toán') acc.pendingPayment += 1;
             else if (b.status === 'Chờ check-in') acc.pendingCheckIn += 1;
             else if (b.status === 'Đã check-in') acc.checkedIn += 1;
             else if (b.status === 'Đã hoàn thành') acc.completed += 1;
@@ -93,6 +95,7 @@ export default function BookingsView({
         },
         {
             holding: 0,
+            pendingPayment: 0,
             pendingCheckIn: 0,
             checkedIn: 0,
             completed: 0,
@@ -183,6 +186,44 @@ export default function BookingsView({
     const renderBookingActions = (b, isMobile = false) => {
         const size = isMobile ? 'md' : 'sm';
 
+        const renderPendingActionButtons = () => (
+            <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                {canCheckInOut && (
+                    <Button
+                        variant="primary"
+                        size={size}
+                        leftIcon={<Check size={15} weight="bold" aria-hidden="true" />}
+                        onClick={() => onConfirmCheckIn(b.id, b.roomId)}
+                        className={isMobile ? 'flex-1' : ''}
+                    >
+                        Check-in
+                    </Button>
+                )}
+                {canCheckInOut && onOpenChangeRoomModal && (
+                    <Button
+                        variant="secondary"
+                        size={size}
+                        leftIcon={<ArrowsLeftRight size={15} weight="regular" aria-hidden="true" />}
+                        onClick={() => onOpenChangeRoomModal(b)}
+                        title="Đổi phòng"
+                    >
+                        Đổi phòng
+                    </Button>
+                )}
+                {canCancel && (
+                    <Button
+                        variant="danger"
+                        size={size}
+                        leftIcon={<X size={15} weight="bold" aria-hidden="true" />}
+                        onClick={() => onCancelBooking(b.id)}
+                        title="Hủy đơn"
+                    >
+                        Hủy đơn
+                    </Button>
+                )}
+            </div>
+        );
+
         if (b.status === 'Đang giữ chỗ') {
             if (!canCancel && !canCheckInOut) {
                 return isMobile ? null : (
@@ -218,45 +259,44 @@ export default function BookingsView({
             );
         }
 
-        if (b.status === 'Chờ check-in') {
-            if (!canCheckInOut && !canCancel) return null;
+        if (b.status === 'Chờ xác nhận thanh toán') {
+            const pendingBadge = (
+                <span
+                    className={
+                        isMobile
+                            ? 'px-2.5 py-1 rounded-control bg-status-pending-bg text-status-pending-text font-mono text-[11px] font-medium inline-flex items-center gap-1.5'
+                            : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-pending-bg text-status-pending-text font-mono text-[11px] font-medium whitespace-nowrap'
+                    }
+                >
+                    <ClockCountdown size={12} weight="regular" aria-hidden="true" />
+                    <span>Chờ duyệt giao dịch ở Sổ quỹ</span>
+                </span>
+            );
+
+            if (!canCheckInOut && !canCancel) {
+                return pendingBadge;
+            }
+
+            if (isMobile) {
+                return (
+                    <div className="w-full flex flex-col gap-2">
+                        {pendingBadge}
+                        {renderPendingActionButtons()}
+                    </div>
+                );
+            }
+
             return (
-                <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
-                    {canCheckInOut && (
-                        <Button
-                            variant="primary"
-                            size={size}
-                            leftIcon={<Check size={15} weight="bold" aria-hidden="true" />}
-                            onClick={() => onConfirmCheckIn(b.id, b.roomId)}
-                            className={isMobile ? 'flex-1' : ''}
-                        >
-                            Check-in
-                        </Button>
-                    )}
-                    {canCheckInOut && onOpenChangeRoomModal && (
-                        <Button
-                            variant="secondary"
-                            size={size}
-                            leftIcon={<ArrowsLeftRight size={15} weight="regular" aria-hidden="true" />}
-                            onClick={() => onOpenChangeRoomModal(b)}
-                            title="Đổi phòng"
-                        >
-                            Đổi phòng
-                        </Button>
-                    )}
-                    {canCancel && (
-                        <Button
-                            variant="danger"
-                            size={size}
-                            leftIcon={<X size={15} weight="bold" aria-hidden="true" />}
-                            onClick={() => onCancelBooking(b.id)}
-                            title="Hủy đơn"
-                        >
-                            Hủy đơn
-                        </Button>
-                    )}
+                <div className="flex flex-col items-end gap-1.5">
+                    {renderPendingActionButtons()}
+                    {pendingBadge}
                 </div>
             );
+        }
+
+        if (b.status === 'Chờ check-in') {
+            if (!canCheckInOut && !canCancel) return null;
+            return renderPendingActionButtons();
         }
 
         if (b.status === 'Đã check-in') {
@@ -324,7 +364,7 @@ export default function BookingsView({
                     />
                     <span className="font-body text-body-sm text-on-surface">
                         Có <strong className="font-mono tabular-nums">{pendingDepositCount}</strong>{' '}
-                        đơn đặt phòng đang chờ xác nhận tiền cọc VietQR từ sổ cái.
+                        đơn đặt phòng đang chờ xác nhận tiền cọc từ sổ cái.
                     </span>
                 </div>
             )}
@@ -357,6 +397,9 @@ export default function BookingsView({
                     >
                         <option value="ALL">Tất cả trạng thái ({bookings.length})</option>
                         <option value="Đang giữ chỗ">Đang giữ chỗ ({statusCounts.holding})</option>
+                        <option value="Chờ xác nhận thanh toán">
+                            Chờ xác nhận thanh toán ({statusCounts.pendingPayment})
+                        </option>
                         <option value="Chờ check-in">Chờ check-in ({statusCounts.pendingCheckIn})</option>
                         <option value="Đã check-in">Đã check-in ({statusCounts.checkedIn})</option>
                         <option value="Đã hoàn thành">Đã hoàn thành ({statusCounts.completed})</option>

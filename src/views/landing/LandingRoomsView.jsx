@@ -32,7 +32,15 @@ const FILTER_OPTIONS = [
 
 const SPRING = { type: 'spring', stiffness: 100, damping: 20 };
 
-const AVAILABILITY_STATES = new Set(['AVAILABLE', 'HELD', 'BOOKED', 'MAINTENANCE']);
+const AVAILABILITY_STATES = new Set(['AVAILABLE', 'HELD', 'BOOKED', 'OCCUPIED', 'CLEANING', 'MAINTENANCE']);
+
+function getLocalTodayIso() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
 
 function parseIsoYmd(isoStr) {
     if (!isoStr || typeof isoStr !== 'string') return null;
@@ -68,6 +76,9 @@ function resolveAvailabilityState(room) {
         return room.availabilityState;
     }
     if (room?.status === 'Bảo trì') return 'MAINTENANCE';
+    if (room?.status === 'Đang dọn') return 'CLEANING';
+    if (room?.status === 'Đang thuê') return 'OCCUPIED';
+    if (room?.status === 'Đã đặt') return 'BOOKED';
     if (room?.status === 'Trống') return 'AVAILABLE';
     return 'BOOKED';
 }
@@ -154,6 +165,7 @@ function RoomSpecs({ room, iconSize = 16 }) {
 export default function LandingRoomsView({
     rooms = [],
     availabilityRooms = [],
+    hasAvailabilityData = false,
     searchParams = null,
     isLoadingAvailability = false,
     onApplySuggestedDates,
@@ -168,12 +180,23 @@ export default function LandingRoomsView({
 
     const normalizedFilter = currentFilter === 'Tất cả' ? 'ALL' : currentFilter;
 
+    const todayIso = getLocalTodayIso();
+    const searchIncludesToday = Boolean(
+        searchParams?.checkIn &&
+        searchParams?.checkOut &&
+        searchParams.checkIn <= todayIso &&
+        searchParams.checkOut > todayIso
+    );
+
     const sourceRooms = useMemo(() => {
+        if (hasAvailabilityData) {
+            return Array.isArray(availabilityRooms) ? availabilityRooms : [];
+        }
         if (Array.isArray(availabilityRooms) && availabilityRooms.length > 0) {
             return availabilityRooms;
         }
         return Array.isArray(rooms) ? rooms : [];
-    }, [availabilityRooms, rooms]);
+    }, [hasAvailabilityData, availabilityRooms, rooms]);
 
     const filteredRooms = useMemo(() => {
         if (!Array.isArray(sourceRooms)) return [];
@@ -222,8 +245,17 @@ export default function LandingRoomsView({
         if (state === 'HELD') {
             return <StatusPill tone="pending" label="Đang giữ chỗ" />;
         }
+        if (state === 'OCCUPIED') {
+            return <StatusPill tone="occupied" label="Đang thuê" />;
+        }
+        if (state === 'CLEANING') {
+            return <StatusPill tone="info" label="Đang dọn" />;
+        }
         if (state === 'MAINTENANCE') {
             return <StatusPill tone="neutral" label="Bảo trì" />;
+        }
+        if (searchIncludesToday && room?.status === 'Đã đặt') {
+            return <StatusPill tone="pending" label="Đã đặt" />;
         }
         return <StatusPill tone="occupied" label="Đã kín ngày này" />;
     };
@@ -235,6 +267,42 @@ export default function LandingRoomsView({
                 <div className="bg-status-pending-bg/70 text-status-pending-text rounded-control px-3 py-2 font-body text-[12px] leading-[16px] flex items-center gap-2">
                     <Clock size={15} weight="fill" className="shrink-0" aria-hidden="true" />
                     <span>Có khách đang chờ thanh toán VietQR</span>
+                </div>
+            );
+        }
+        if (state === 'OCCUPIED') {
+            return (
+                <div className="bg-status-occupied-bg/60 text-status-occupied-text rounded-control px-3 py-2 font-body text-[12px] leading-[16px] flex items-center gap-2">
+                    <Bed size={15} weight="regular" className="shrink-0" aria-hidden="true" />
+                    <span>
+                        Phòng hiện đang có khách lưu trú
+                        {room?.nextAvailableDate ? (
+                            <>
+                                {' · Trống lại từ '}
+                                <span className="font-mono font-semibold tabular-nums">
+                                    {room.nextAvailableDate}
+                                </span>
+                            </>
+                        ) : null}
+                    </span>
+                </div>
+            );
+        }
+        if (state === 'CLEANING') {
+            return (
+                <div className="bg-status-info-bg/70 text-status-info-text rounded-control px-3 py-2 font-body text-[12px] leading-[16px] flex items-center gap-2">
+                    <Clock size={15} weight="regular" className="shrink-0" aria-hidden="true" />
+                    <span>
+                        Phòng đang được dọn dẹp vệ sinh
+                        {room?.nextAvailableDate ? (
+                            <>
+                                {' · Trống lại từ '}
+                                <span className="font-mono font-semibold tabular-nums">
+                                    {room.nextAvailableDate}
+                                </span>
+                            </>
+                        ) : null}
+                    </span>
                 </div>
             );
         }
@@ -316,14 +384,20 @@ export default function LandingRoomsView({
             );
         }
 
-        if (state === 'BOOKED') {
+        if (state === 'BOOKED' || state === 'OCCUPIED' || state === 'CLEANING') {
             return (
-                <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+                <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="flex flex-wrap items-center justify-end gap-2 shrink-0"
+                >
                     {room?.nextAvailableDate && (
                         <Button
                             variant="primary"
                             size="sm"
-                            onClick={() => onApplySuggestedDates?.(room.nextAvailableDate, nights)}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onApplySuggestedDates?.(room.nextAvailableDate, nights);
+                            }}
                         >
                             {`Đổi sang ${room.nextAvailableDate}`}
                         </Button>
@@ -341,16 +415,18 @@ export default function LandingRoomsView({
         }
 
         return (
-            <button
-                type="button"
-                disabled
-                aria-disabled="true"
-                title="Phòng hiện đang bảo trì"
-                className="min-h-[44px] px-4 rounded-control bg-surface-recessed border border-hairline text-on-surface-subtle font-label text-label-md whitespace-nowrap inline-flex items-center justify-center gap-1.5 opacity-75 cursor-not-allowed shrink-0"
-            >
-                <LockSimple size={15} weight="regular" aria-hidden="true" />
-                <span>Bảo trì</span>
-            </button>
+            <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    title="Phòng hiện đang bảo trì"
+                    className="min-h-[44px] px-4 rounded-control bg-surface-recessed border border-hairline text-on-surface-subtle font-label text-label-md whitespace-nowrap inline-flex items-center justify-center gap-1.5 opacity-75 cursor-not-allowed shrink-0"
+                >
+                    <LockSimple size={15} weight="regular" aria-hidden="true" />
+                    <span>Bảo trì</span>
+                </button>
+            </div>
         );
     };
 

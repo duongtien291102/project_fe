@@ -93,9 +93,10 @@ export default function RoomsView({
             else if (room.status === 'Đang thuê') acc.occupied += 1;
             else if (room.status === 'Đã đặt') acc.reserved += 1;
             else if (room.status === 'Đang dọn') acc.cleaning += 1;
+            else if (room.status === 'Bảo trì') acc.maintenance += 1;
             return acc;
         },
-        { available: 0, occupied: 0, reserved: 0, cleaning: 0 }
+        { available: 0, occupied: 0, reserved: 0, cleaning: 0, maintenance: 0 }
     );
 
     // Lọc danh sách phòng theo từ khóa và trạng thái
@@ -298,6 +299,7 @@ export default function RoomsView({
                         <option value="Đang thuê">Đang thuê ({statusCounts.occupied})</option>
                         <option value="Đã đặt">Đã đặt ({statusCounts.reserved})</option>
                         <option value="Đang dọn">Đang dọn ({statusCounts.cleaning})</option>
+                        <option value="Bảo trì">Bảo trì ({statusCounts.maintenance})</option>
                     </select>
                 </div>
 

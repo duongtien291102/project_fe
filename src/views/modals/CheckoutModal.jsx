@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
     Bank,
+    CheckCircle,
     Checks,
     CreditCard,
     Money,
@@ -58,6 +59,11 @@ export default function CheckoutModal({
         setQrLoadError(false);
     }, [booking?.id, room?.id, method]);
 
+    useEffect(() => {
+        setMethod('VietQR');
+        setCashGiven('');
+    }, [booking?.id, room?.id]);
+
     if (!room) return null;
 
     const nights = booking?.nights || 1;
@@ -69,27 +75,36 @@ export default function CheckoutModal({
             ? Number(booking.paidAmount)
             : booking.depositAmount || 0
         : 0;
+    const depositAmount = Number(booking?.depositAmount || 0);
+    const isNoDeposit = depositPaid === 0 && depositAmount === 0;
+    const depositLabel = isNoDeposit
+        ? 'Đã đặt cọc trước đó (Không đặt cọc)'
+        : depositPaid > 0
+            ? `Đã đặt cọc trước đó (${booking?.depositMethod || 'Đã cọc'})`
+            : `Đã đặt cọc trước đó (${booking?.depositMethod || 'Chờ xác nhận'})`;
     const pendingDeposit =
-        booking && (booking.depositAmount || 0) > depositPaid
-            ? booking.depositAmount - depositPaid
+        booking && depositAmount > depositPaid
+            ? depositAmount - depositPaid
             : 0;
     const remaining = Math.max(0, grandTotal - depositPaid);
+    const isFullyPaid = remaining <= 0;
 
     const parsedCashGiven = parseFloat(cashGiven) || 0;
     const change = Math.max(0, parsedCashGiven - remaining);
     const hasCashShortfall =
-        method === 'Tiền mặt' && cashGiven !== '' && parsedCashGiven < remaining;
+        !isFullyPaid && method === 'Tiền mặt' && cashGiven !== '' && parsedCashGiven < remaining;
 
     const qrContent = `QUYET TOAN ${booking?.id || 'BILL'}`;
-    const qrUrl = generateVietQRUrl(remaining, qrContent);
+    const qrUrl = !isFullyPaid ? generateVietQRUrl(remaining, qrContent) : null;
     const settlementDate = new Date().toLocaleDateString('vi-VN');
 
     const handleConfirm = () => {
+        if (hasCashShortfall) return;
         onFinalizeCheckout({
             room,
             booking,
             remaining,
-            method,
+            method: isFullyPaid ? (booking?.depositMethod || 'thanh toán trước') : method,
         });
     };
 
@@ -118,10 +133,13 @@ export default function CheckoutModal({
                     variant="primary"
                     size="md"
                     leftIcon={<Checks size={17} weight="bold" aria-hidden="true" />}
+                    disabled={hasCashShortfall}
                     onClick={handleConfirm}
                     className="w-full sm:w-auto"
                 >
-                    Xác nhận đã thu đủ tiền &amp; Hoàn tất trả phòng
+                    {isFullyPaid
+                        ? 'Hoàn tất trả phòng'
+                        : 'Xác nhận đã thu đủ tiền & Hoàn tất trả phòng'}
                 </Button>
             </div>
         </div>
@@ -280,10 +298,18 @@ export default function CheckoutModal({
                         </div>
 
                         <div className="px-4 py-3 flex items-center justify-between gap-3">
-                            <span className="font-body text-body-sm text-primary">
-                                Đã đặt cọc trước đó ({booking?.depositMethod || 'Đã cọc'})
+                            <span
+                                className={`font-body text-body-sm ${
+                                    depositPaid > 0 ? 'text-primary' : 'text-on-surface-muted'
+                                }`}
+                            >
+                                {depositLabel}
                             </span>
-                            <span className="font-mono text-mono-md font-semibold text-primary tabular-nums">
+                            <span
+                                className={`font-mono text-mono-md font-semibold tabular-nums ${
+                                    depositPaid > 0 ? 'text-primary' : 'text-on-surface-muted'
+                                }`}
+                            >
                                 - {formatVND(depositPaid)}
                             </span>
                         </div>
@@ -334,162 +360,184 @@ export default function CheckoutModal({
                 </div>
 
                 {/* Settlement Payment Method Section */}
-                <section
-                    aria-label="Phương thức thanh toán số tiền còn lại"
-                    className="no-print bg-surface border border-hairline rounded-card p-5 flex flex-col gap-4"
-                >
-                    <h4 className="font-label text-label-md font-semibold text-on-surface">
-                        Phương thức thanh toán số tiền còn lại
-                    </h4>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        {PAYMENT_METHODS.map((item) => {
-                            const Icon = item.icon;
-                            const isSelected = method === item.id;
-                            return (
-                                <button
-                                    key={item.id}
-                                    type="button"
-                                    aria-pressed={isSelected}
-                                    onClick={() => {
-                                        setMethod(item.id);
-                                        if (item.id === 'Tiền mặt') {
-                                            setCashGiven(String(remaining));
-                                        }
-                                    }}
-                                    className={[
-                                        'min-h-[76px] p-3.5 rounded-control border text-left flex items-start gap-3 transition-colors duration-150 cursor-pointer',
-                                        isSelected
-                                            ? 'border-[#0F5132] bg-[#ECFDF5] text-[#0F5132] ring-1 ring-[#0F5132]/20'
-                                            : 'border-hairline bg-surface text-on-surface hover:bg-canvas',
-                                    ].join(' ')}
-                                >
-                                    <Icon
-                                        size={20}
-                                        weight={isSelected ? 'fill' : 'regular'}
-                                        className={
-                                            isSelected
-                                                ? 'text-[#0F5132] shrink-0 mt-0.5'
-                                                : 'text-on-surface-muted shrink-0 mt-0.5'
-                                        }
-                                        aria-hidden="true"
-                                    />
-                                    <div className="min-w-0">
-                                        <div className="font-label text-label-md font-semibold">
-                                            {item.label}
-                                        </div>
-                                        <div
-                                            className={`font-body text-[12px] mt-0.5 ${
-                                                isSelected
-                                                    ? 'text-[#0F5132]/80'
-                                                    : 'text-on-surface-subtle'
-                                            }`}
-                                        >
-                                            {item.desc}
-                                        </div>
-                                    </div>
-                                </button>
-                            );
-                        })}
-                    </div>
-
-                    {method === 'Tiền mặt' && (
-                        <div className="bg-canvas border border-hairline rounded-control p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-                            <FormField
-                                label="Tiền khách đưa (VNĐ)"
-                                mono
-                                error={
-                                    hasCashShortfall
-                                        ? `Còn thiếu ${formatVND(remaining - parsedCashGiven)}`
-                                        : undefined
-                                }
-                            >
-                                <FormInput
-                                    type="number"
-                                    mono
-                                    min="0"
-                                    step="10000"
-                                    placeholder={String(remaining)}
-                                    value={cashGiven}
-                                    onChange={(e) => setCashGiven(e.target.value)}
-                                />
-                            </FormField>
-
-                            <div className="flex flex-col gap-1.5">
-                                <span className="font-label text-label-md text-on-surface-muted">
-                                    Tiền thối lại cho khách
-                                </span>
-                                <div className="min-h-[44px] rounded-control bg-surface border border-hairline px-3.5 flex items-center justify-between">
-                                    <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                                        Tiền thừa
-                                    </span>
-                                    <span className="font-mono text-title-md font-semibold text-primary tabular-nums">
-                                        {formatVND(change)}
-                                    </span>
-                                </div>
-                            </div>
+                {isFullyPaid ? (
+                    <section
+                        aria-label="Trạng thái thanh toán"
+                        className="no-print bg-[#ECFDF5] border border-[#0F5132]/25 text-[#0F5132] rounded-card p-5 flex items-start gap-3.5"
+                    >
+                        <CheckCircle
+                            size={24}
+                            weight="fill"
+                            className="text-[#0F5132] shrink-0 mt-0.5"
+                            aria-hidden="true"
+                        />
+                        <div className="min-w-0">
+                            <h4 className="font-label text-label-md font-semibold">
+                                Đã thanh toán đủ 100% chi phí lưu trú
+                            </h4>
+                            <p className="font-body text-body-sm text-[#0F5132]/85 mt-1">
+                                Không còn số tiền cần thu thêm. Lễ tân có thể in hóa đơn quyết toán và hoàn tất trả phòng ngay.
+                            </p>
                         </div>
-                    )}
+                    </section>
+                ) : (
+                    <section
+                        aria-label="Phương thức thanh toán số tiền còn lại"
+                        className="no-print bg-surface border border-hairline rounded-card p-5 flex flex-col gap-4"
+                    >
+                        <h4 className="font-label text-label-md font-semibold text-on-surface">
+                            Phương thức thanh toán số tiền còn lại
+                        </h4>
 
-                    {method === 'VietQR' && (
-                        <div className="bg-canvas border border-hairline rounded-control p-4 flex flex-col sm:flex-row items-center gap-4">
-                            <div className="w-40 h-40 shrink-0 rounded-control bg-surface border border-hairline p-2 flex items-center justify-center overflow-hidden">
-                                {qrLoadError ? (
-                                    <div className="flex flex-col items-center justify-center gap-1.5 text-center text-on-surface-muted p-2">
-                                        <QrCode size={36} weight="regular" aria-hidden="true" />
-                                        <span className="font-mono text-[11px] leading-tight">
-                                            Không tải được mã QR
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            {PAYMENT_METHODS.map((item) => {
+                                const Icon = item.icon;
+                                const isSelected = method === item.id;
+                                return (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        aria-pressed={isSelected}
+                                        onClick={() => {
+                                            setMethod(item.id);
+                                            if (item.id === 'Tiền mặt') {
+                                                setCashGiven(String(remaining));
+                                            }
+                                        }}
+                                        className={[
+                                            'min-h-[76px] p-3.5 rounded-control border text-left flex items-start gap-3 transition-colors duration-150 cursor-pointer',
+                                            isSelected
+                                                ? 'border-[#0F5132] bg-[#ECFDF5] text-[#0F5132] ring-1 ring-[#0F5132]/20'
+                                                : 'border-hairline bg-surface text-on-surface hover:bg-canvas',
+                                        ].join(' ')}
+                                    >
+                                        <Icon
+                                            size={20}
+                                            weight={isSelected ? 'fill' : 'regular'}
+                                            className={
+                                                isSelected
+                                                    ? 'text-[#0F5132] shrink-0 mt-0.5'
+                                                    : 'text-on-surface-muted shrink-0 mt-0.5'
+                                            }
+                                            aria-hidden="true"
+                                        />
+                                        <div className="min-w-0">
+                                            <div className="font-label text-label-md font-semibold">
+                                                {item.label}
+                                            </div>
+                                            <div
+                                                className={`font-body text-[12px] mt-0.5 ${
+                                                    isSelected
+                                                        ? 'text-[#0F5132]/80'
+                                                        : 'text-on-surface-subtle'
+                                                }`}
+                                            >
+                                                {item.desc}
+                                            </div>
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {method === 'Tiền mặt' && (
+                            <div className="bg-canvas border border-hairline rounded-control p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                                <FormField
+                                    label="Tiền khách đưa (VNĐ)"
+                                    mono
+                                    error={
+                                        hasCashShortfall
+                                            ? `Còn thiếu ${formatVND(remaining - parsedCashGiven)}`
+                                            : undefined
+                                    }
+                                >
+                                    <FormInput
+                                        type="number"
+                                        mono
+                                        min="0"
+                                        step="10000"
+                                        placeholder={String(remaining)}
+                                        value={cashGiven}
+                                        onChange={(e) => setCashGiven(e.target.value)}
+                                    />
+                                </FormField>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <span className="font-label text-label-md text-on-surface-muted">
+                                        Tiền thối lại cho khách
+                                    </span>
+                                    <div className="min-h-[44px] rounded-control bg-surface border border-hairline px-3.5 flex items-center justify-between">
+                                        <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
+                                            Tiền thừa
+                                        </span>
+                                        <span className="font-mono text-title-md font-semibold text-primary tabular-nums">
+                                            {formatVND(change)}
                                         </span>
                                     </div>
-                                ) : (
-                                    <img
-                                        src={qrUrl}
-                                        alt={`VietQR quyết toán ${booking?.id || 'BILL'}`}
-                                        onError={() => setQrLoadError(true)}
-                                        className="w-full h-full object-contain"
-                                    />
-                                )}
-                            </div>
-
-                            <div className="flex flex-col gap-1.5 text-center sm:text-left min-w-0 flex-1">
-                                <p className="font-body text-body-sm text-on-surface-muted">
-                                    Khách quét mã VietQR để thanh toán đúng số tiền còn lại:
-                                </p>
-                                <div className="font-mono text-title-md font-semibold text-primary tabular-nums">
-                                    {formatVND(remaining)}
-                                </div>
-                                <div className="font-mono text-mono-xs text-on-surface">
-                                    Nội dung CK: {qrContent}
-                                </div>
-                                <div className="inline-flex items-center justify-center sm:justify-start gap-1.5 font-mono text-mono-xs text-on-surface-subtle mt-0.5">
-                                    <Bank size={14} weight="regular" aria-hidden="true" />
-                                    <span>
-                                        MB Bank · STK {HOTEL_BANK_CONFIG.accountNo} ·{' '}
-                                        {HOTEL_BANK_CONFIG.accountName}
-                                    </span>
                                 </div>
                             </div>
-                        </div>
-                    )}
+                        )}
 
-                    {method === 'Thẻ tín dụng' && (
-                        <div className="bg-canvas border border-hairline rounded-control p-3.5 flex items-center gap-2.5 font-body text-body-sm text-on-surface-muted">
-                            <CreditCard
-                                size={18}
-                                weight="regular"
-                                className="text-primary shrink-0"
-                                aria-hidden="true"
-                            />
-                            <span>
-                                Thực hiện quẹt thẻ POS với số tiền{' '}
-                                <strong className="font-mono text-on-surface tabular-nums">
-                                    {formatVND(remaining)}
-                                </strong>{' '}
-                                rồi nhấn xác nhận hoàn tất.
-                            </span>
-                        </div>
-                    )}
-                </section>
+                        {method === 'VietQR' && (
+                            <div className="bg-canvas border border-hairline rounded-control p-4 flex flex-col sm:flex-row items-center gap-4">
+                                <div className="w-40 h-40 shrink-0 rounded-control bg-surface border border-hairline p-2 flex items-center justify-center overflow-hidden">
+                                    {qrLoadError || !qrUrl ? (
+                                        <div className="flex flex-col items-center justify-center gap-1.5 text-center text-on-surface-muted p-2">
+                                            <QrCode size={36} weight="regular" aria-hidden="true" />
+                                            <span className="font-mono text-[11px] leading-tight">
+                                                Không tải được mã QR
+                                            </span>
+                                        </div>
+                                    ) : (
+                                        <img
+                                            src={qrUrl}
+                                            alt={`VietQR quyết toán ${booking?.id || 'BILL'}`}
+                                            onError={() => setQrLoadError(true)}
+                                            className="w-full h-full object-contain"
+                                        />
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5 text-center sm:text-left min-w-0 flex-1">
+                                    <p className="font-body text-body-sm text-on-surface-muted">
+                                        Khách quét mã VietQR để thanh toán đúng số tiền còn lại:
+                                    </p>
+                                    <div className="font-mono text-title-md font-semibold text-primary tabular-nums">
+                                        {formatVND(remaining)}
+                                    </div>
+                                    <div className="font-mono text-mono-xs text-on-surface">
+                                        Nội dung CK: {qrContent}
+                                    </div>
+                                    <div className="inline-flex items-center justify-center sm:justify-start gap-1.5 font-mono text-mono-xs text-on-surface-subtle mt-0.5">
+                                        <Bank size={14} weight="regular" aria-hidden="true" />
+                                        <span>
+                                            MB Bank · STK {HOTEL_BANK_CONFIG.accountNo} ·{' '}
+                                            {HOTEL_BANK_CONFIG.accountName}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {method === 'Thẻ tín dụng' && (
+                            <div className="bg-canvas border border-hairline rounded-control p-3.5 flex items-center gap-2.5 font-body text-body-sm text-on-surface-muted">
+                                <CreditCard
+                                    size={18}
+                                    weight="regular"
+                                    className="text-primary shrink-0"
+                                    aria-hidden="true"
+                                />
+                                <span>
+                                    Thực hiện quẹt thẻ POS với số tiền{' '}
+                                    <strong className="font-mono text-on-surface tabular-nums">
+                                        {formatVND(remaining)}
+                                    </strong>{' '}
+                                    rồi nhấn xác nhận hoàn tất.
+                                </span>
+                            </div>
+                        )}
+                    </section>
+                )}
             </div>
         </ModalShell>
     );
