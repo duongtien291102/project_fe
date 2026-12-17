@@ -9,6 +9,7 @@ import {
     FlowerLotus,
     ForkKnife,
     QrCode,
+    ShieldCheck,
     Users,
     WarningCircle,
 } from '@phosphor-icons/react';
@@ -210,6 +211,12 @@ export default function BookingModal({
     const [paymentMethod, setPaymentMethod] = useState('VietQR');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    useEffect(() => {
+        if (!isWalkIn && depositPercent !== '0' && paymentMethod !== 'VietQR') {
+            setPaymentMethod('VietQR');
+        }
+    }, [isWalkIn, depositPercent, paymentMethod]);
+
     if (!activeRoom) return null;
 
     let nights = 1;
@@ -231,9 +238,24 @@ export default function BookingModal({
 
     const grandTotal = roomPriceTotal + addonTotal;
     const depPct = parseInt(depositPercent, 10) || 0;
-    const depositNeeded = Math.round((grandTotal * depPct) / 100);
+    const isNoDeposit = depPct === 0;
+    const depositNeeded = isNoDeposit
+        ? 0
+        : depPct === 100
+            ? grandTotal
+            : Math.round((grandTotal * depPct) / 100);
+    const paymentPlan = isNoDeposit
+        ? 'PAY_AT_HOTEL'
+        : depPct === 100
+            ? 'PREPAID_100'
+            : 'DEPOSIT_50';
+    const effectivePaymentMethod = isNoDeposit
+        ? 'Thanh toán tại khách sạn'
+        : !isWalkIn
+            ? 'VietQR'
+            : paymentMethod;
 
-    const willShowQr = paymentMethod === 'VietQR' && depositNeeded > 0 && !isWalkIn;
+    const willShowQr = !isWalkIn && !isNoDeposit && effectivePaymentMethod === 'VietQR' && depositNeeded > 0;
     const roomTypeLabel = (activeRoom.type || '').toUpperCase();
     const walkInRoomList = availableRooms.length > 0 ? availableRooms : rooms;
 
@@ -310,7 +332,8 @@ export default function BookingModal({
                 addons: selectedAddons,
                 grandTotal,
                 depositNeeded,
-                paymentMethod,
+                paymentMethod: effectivePaymentMethod,
+                paymentPlan,
                 idempotencyKey,
                 captchaToken: captchaToken || null,
             });
@@ -370,7 +393,9 @@ export default function BookingModal({
             title={
                 isWalkIn
                     ? 'Đặt phòng nhanh cho khách vãng lai (Walk-in)'
-                    : 'Xác nhận đặt phòng & Đặt cọc'
+                    : isNoDeposit
+                        ? 'Xác nhận đặt phòng'
+                        : 'Xác nhận đặt phòng & Đặt cọc'
             }
             subtitle={`PHÒNG ${activeRoom.id}${roomTypeLabel ? ` · ${roomTypeLabel}` : ''}`}
             footer={
@@ -394,7 +419,9 @@ export default function BookingModal({
                     >
                         {willShowQr
                             ? 'Tiến hành đặt phòng & Nhận mã QR'
-                            : 'Xác nhận đặt phòng'}
+                            : !isWalkIn && isNoDeposit
+                                ? 'Xác nhận đặt phòng (Không cọc)'
+                                : 'Xác nhận đặt phòng'}
                     </Button>
                 </div>
             }
@@ -744,28 +771,71 @@ export default function BookingModal({
                 </div>
 
                 {/* Deposit & Payment Method */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField label="Mức đặt cọc">
-                        <FormSelect
-                            value={depositPercent}
-                            onChange={(e) => setDepositPercent(e.target.value)}
-                        >
-                            <option value="50">Đặt cọc 50% (Đảm bảo giữ phòng 5 sao)</option>
-                            <option value="100">Thanh toán toàn bộ 100%</option>
-                            <option value="0">Thanh toán khi nhận phòng (0% cọc)</option>
-                        </FormSelect>
-                    </FormField>
+                <div className="flex flex-col gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <FormField label="Mức đặt cọc">
+                            <FormSelect
+                                value={depositPercent}
+                                onChange={(e) => setDepositPercent(e.target.value)}
+                            >
+                                <option value="50">Đặt cọc 50% (Đảm bảo giữ phòng 5 sao)</option>
+                                <option value="100">Thanh toán toàn bộ 100% (Thanh toán trước)</option>
+                                <option value="0">Không đặt cọc – Thanh toán khi trả phòng (0%)</option>
+                            </FormSelect>
+                        </FormField>
 
-                    <FormField label="Phương thức thanh toán cọc">
-                        <FormSelect
-                            value={paymentMethod}
-                            onChange={(e) => setPaymentMethod(e.target.value)}
+                        {isNoDeposit ? (
+                            <FormField label="Phương thức thanh toán">
+                                <div className="bg-surface-recessed border border-hairline rounded-control px-3.5 py-2.5 text-body-sm text-on-surface-muted">
+                                    {isWalkIn
+                                        ? 'Chưa thu cọc (Thanh toán khi trả phòng)'
+                                        : 'Thanh toán tại khách sạn khi trả phòng'}
+                                </div>
+                            </FormField>
+                        ) : !isWalkIn ? (
+                            <FormField
+                                label="Phương thức thanh toán cọc"
+                                helperText="Hỗ trợ chuyển khoản tức thì 24/7, tự động xác nhận giữ phòng"
+                            >
+                                <FormSelect
+                                    value="VietQR"
+                                    onChange={(e) => {
+                                        if (e.target.value === 'VietQR') {
+                                            setPaymentMethod('VietQR');
+                                        }
+                                    }}
+                                >
+                                    <option value="VietQR">Chuyển khoản VietQR NAPAS 24/7</option>
+                                    <option value="Thẻ tín dụng" disabled>
+                                        Thẻ quốc tế Visa / Mastercard (Sắp hỗ trợ)
+                                    </option>
+                                </FormSelect>
+                            </FormField>
+                        ) : (
+                            <FormField label="Phương thức thanh toán cọc">
+                                <FormSelect
+                                    value={paymentMethod}
+                                    onChange={(e) => setPaymentMethod(e.target.value)}
+                                >
+                                    <option value="VietQR">Chuyển khoản VietQR NAPAS 24/7</option>
+                                    <option value="Thẻ tín dụng">Thẻ quốc tế (Visa / Mastercard)</option>
+                                    <option value="Tiền mặt">Tiền mặt tại quầy lễ tân</option>
+                                </FormSelect>
+                            </FormField>
+                        )}
+                    </div>
+
+                    {!isWalkIn && isNoDeposit && (
+                        <div
+                            role="note"
+                            className="bg-status-info-bg/70 border border-status-info-dot/25 rounded-control p-3.5 flex items-start gap-2.5 text-[13px] leading-[19px] text-on-surface"
                         >
-                            <option value="VietQR">Chuyển khoản VietQR NAPAS 24/7</option>
-                            <option value="Thẻ tín dụng">Thẻ quốc tế (Visa / Mastercard)</option>
-                            <option value="Tiền mặt">Tiền mặt tại quầy lễ tân</option>
-                        </FormSelect>
-                    </FormField>
+                            <ShieldCheck size={18} weight="fill" className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                            <span>
+                                Thanh toán 0 ₫ hôm nay. Quý khách thanh toán toàn bộ bằng Tiền mặt, Thẻ POS hoặc VietQR khi trả phòng. Lưu ý: Đơn không cọc được giữ phòng đến 18:00 ngày nhận phòng.
+                            </span>
+                        </div>
+                    )}
                 </div>
 
                 {/* Real-time Price Breakdown & Deposit Highlight */}
@@ -802,14 +872,20 @@ export default function BookingModal({
                     <div className="bg-primary-soft border border-primary-border rounded-control p-4 flex items-center justify-between gap-4">
                         <div className="min-w-0">
                             <p className="font-label text-label-md text-on-primary-soft">
-                                Số tiền cần đặt cọc ngay
+                                {isNoDeposit || depPct === 100
+                                    ? 'Số tiền cần thanh toán ngay'
+                                    : 'Số tiền cần đặt cọc ngay'}
                             </p>
                             <p className="font-mono text-mono-xs text-on-surface-muted tabular-nums mt-0.5">
-                                {`Mức cọc ${depPct}% · ${paymentMethod}`}
+                                {isNoDeposit
+                                    ? `Không đặt cọc · Thanh toán ${formatVND(grandTotal)} khi trả phòng`
+                                    : depPct === 100
+                                        ? `Thanh toán trước 100% · ${effectivePaymentMethod}`
+                                        : `Mức cọc ${depPct}% · ${effectivePaymentMethod}`}
                             </p>
                         </div>
                         <span className="font-mono text-title-md text-primary font-semibold tabular-nums shrink-0">
-                            {formatVND(depositNeeded)}
+                            {formatVND(isNoDeposit ? 0 : depositNeeded)}
                         </span>
                     </div>
                 </div>

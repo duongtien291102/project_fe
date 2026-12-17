@@ -6,7 +6,7 @@
  * App.jsx đóng vai trò kết nối bộ điều khiển useHotelController với các View hiển thị:
  * - Landing Page Views: Navbar, Hero, LandingRooms, AmenitiesBento, Footer
  * - Admin Panel Views: Sidebar, Topbar, Dashboard, Rooms, Bookings, SagaMonitor, Ledger, Staff, Permissions
- * - Interactive Dialogs: ModalsView (dispatcher cho 11 modal đã tách file)
+ * - Interactive Dialogs: ModalsView (dispatcher cho 12 modal đã tách file)
  * - Feedback View: ToastView
  */
 
@@ -96,6 +96,7 @@ export default function App() {
                                 <LandingRoomsView
                                     rooms={ctrl.rooms}
                                     availabilityRooms={ctrl.availabilityRooms}
+                                    hasAvailabilityData={ctrl.hasAvailabilityData}
                                     searchParams={ctrl.searchParams}
                                     isLoadingAvailability={ctrl.isLoadingAvailability}
                                     onApplySuggestedDates={ctrl.handleApplySuggestedDates}
@@ -274,10 +275,14 @@ export default function App() {
                 onCreateRole={ctrl.handleCreateRole}
                 bookings={ctrl.bookings}
                 rooms={ctrl.rooms}
+                availabilityRooms={ctrl.availabilityRooms}
+                searchParams={ctrl.searchParams}
                 rolesConfig={ctrl.rolesConfig}
                 initialCheckIn={ctrl.searchParams.checkIn}
                 initialCheckOut={ctrl.searchParams.checkOut}
                 initialGuests={ctrl.searchParams.guests}
+                onBookRoom={ctrl.handleBookRoomClick}
+                onApplySuggestedDates={ctrl.handleApplySuggestedDates}
             />
         </div>
     );
