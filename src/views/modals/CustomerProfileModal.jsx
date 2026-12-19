@@ -16,6 +16,14 @@ import {
     StatusPill,
 } from '../../components/ui/index.js';
 import { handleImageInputChange } from './imageUploadUtils.js';
+import {
+    LIMITS,
+    normalizePhone,
+    sanitizeText,
+    todayIso,
+    validateProfileForm,
+} from '../../utils/validators.js';
+import { focusFirstInvalid, useFormErrors } from '../../utils/useFormErrors.js';
 
 function getInitials(user, fallbackName) {
     const raw = String(user?.avatar || fallbackName || 'U').trim();
@@ -162,7 +170,22 @@ export default function CustomerProfileModal({
     const [backError, setBackError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    const { errors, setErrors, clearError, setFieldError } = useFormErrors();
+
     if (!currentUser) return null;
+
+    const formValues = { name, phone, dob, gender, address, cccd, cccdDate, cccdPlace };
+
+    /** Validate một trường khi rời khỏi ô nhập (blur). */
+    const blurField = (field) => {
+        setFieldError(field, validateProfileForm(formValues)[field]);
+    };
+
+    /** Đổi giá trị: xóa lỗi cũ của trường đó. */
+    const change = (field, setter) => (event) => {
+        setter(event.target.value);
+        clearError(field);
+    };
 
     const initials = getInitials(currentUser, name);
     const hasVerifiedCccd = Boolean(cccd && cccd.trim());
@@ -193,19 +216,27 @@ export default function CustomerProfileModal({
         event.preventDefault();
         if (isSubmitting) return;
 
+        const formEl = event.currentTarget;
+        const nextErrors = validateProfileForm(formValues);
+        setErrors(nextErrors);
+        if (Object.keys(nextErrors).length > 0 || frontError || backError) {
+            focusFirstInvalid(formEl);
+            return;
+        }
+
         setIsSubmitting(true);
         try {
-            const cleanName = name.trim().toUpperCase();
+            const cleanName = sanitizeText(name).toUpperCase();
             await onUpdateProfileSuccess?.({
                 ...currentUser,
                 name: cleanName,
-                phone: phone.trim(),
+                phone: normalizePhone(phone),
                 dob,
                 gender,
-                address: address.trim(),
-                cccd: cccd.trim(),
+                address: sanitizeText(address),
+                cccd: cccd.replace(/\s/g, ''),
                 cccdDate,
-                cccdPlace: cccdPlace.trim(),
+                cccdPlace: sanitizeText(cccdPlace),
                 cccdFront: frontImg,
                 cccdBack: backImg,
                 avatar: (cleanName.charAt(0) || 'U').toUpperCase(),
@@ -263,7 +294,7 @@ export default function CustomerProfileModal({
                 </div>
             }
         >
-            <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-6">
+            <form id={formId} onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
                 {/* Phần 1: Thông tin liên hệ */}
                 <section className="flex flex-col gap-4">
                     <div className="flex items-center gap-2 pb-2 border-b border-hairline">
@@ -282,21 +313,27 @@ export default function CustomerProfileModal({
                         <FormField
                             label="Họ và tên"
                             required
+                            error={errors.name}
                             inputClassName="uppercase"
                             inputProps={{
                                 type: 'text',
+                                maxLength: LIMITS.NAME_MAX,
                                 value: name,
-                                onChange: (e) => setName(e.target.value),
+                                onChange: change('name', setName),
+                                onBlur: () => blurField('name'),
                             }}
                         />
                         <FormField
                             label="Số điện thoại"
                             required
                             mono
+                            error={errors.phone}
                             inputProps={{
                                 type: 'tel',
+                                maxLength: 20,
                                 value: phone,
-                                onChange: (e) => setPhone(e.target.value),
+                                onChange: change('phone', setPhone),
+                                onBlur: () => blurField('phone'),
                             }}
                         />
                     </div>
@@ -315,16 +352,20 @@ export default function CustomerProfileModal({
                         <FormField
                             label="Ngày sinh"
                             mono
+                            error={errors.dob}
                             inputProps={{
                                 type: 'date',
+                                min: '1900-01-01',
+                                max: todayIso(),
                                 value: dob,
-                                onChange: (e) => setDob(e.target.value),
+                                onChange: change('dob', setDob),
+                                onBlur: () => blurField('dob'),
                             }}
                         />
-                        <FormField label="Giới tính">
+                        <FormField label="Giới tính" error={errors.gender}>
                             <FormSelect
                                 value={gender}
-                                onChange={(e) => setGender(e.target.value)}
+                                onChange={change('gender', setGender)}
                             >
                                 <option value="Nam">Nam</option>
                                 <option value="Nữ">Nữ</option>
@@ -335,11 +376,14 @@ export default function CustomerProfileModal({
 
                     <FormField
                         label="Địa chỉ thường trú"
+                        error={errors.address}
                         inputProps={{
                             type: 'text',
                             placeholder: 'Nhập địa chỉ thường trú',
+                            maxLength: LIMITS.ADDRESS_MAX,
                             value: address,
-                            onChange: (e) => setAddress(e.target.value),
+                            onChange: change('address', setAddress),
+                            onBlur: () => blurField('address'),
                         }}
                     />
                 </section>
@@ -363,31 +407,40 @@ export default function CustomerProfileModal({
                             label="Số CCCD / Hộ chiếu"
                             required
                             mono
+                            error={errors.cccd}
                             inputClassName="font-semibold tracking-[0.04em]"
                             inputProps={{
                                 type: 'text',
                                 maxLength: 15,
                                 value: cccd,
-                                onChange: (e) => setCccd(e.target.value),
+                                onChange: change('cccd', setCccd),
+                                onBlur: () => blurField('cccd'),
                             }}
                         />
                         <FormField
                             label="Ngày cấp"
                             required
                             mono
+                            error={errors.cccdDate}
                             inputProps={{
                                 type: 'date',
+                                min: '1900-01-01',
+                                max: todayIso(),
                                 value: cccdDate,
-                                onChange: (e) => setCccdDate(e.target.value),
+                                onChange: change('cccdDate', setCccdDate),
+                                onBlur: () => blurField('cccdDate'),
                             }}
                         />
                         <FormField
                             label="Nơi cấp"
                             required
+                            error={errors.cccdPlace}
                             inputProps={{
                                 type: 'text',
+                                maxLength: LIMITS.PLACE_MAX,
                                 value: cccdPlace,
-                                onChange: (e) => setCccdPlace(e.target.value),
+                                onChange: change('cccdPlace', setCccdPlace),
+                                onBlur: () => blurField('cccdPlace'),
                             }}
                         />
                     </div>

@@ -1,6 +1,8 @@
 import React, { useId, useState } from 'react';
 import { Plus, ShieldCheck } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
+import { LIMITS, sanitizeText, validateRoleForm } from '../../utils/validators.js';
+import { focusFirstInvalid } from '../../utils/useFormErrors.js';
 import {
     Button,
     FormField,
@@ -18,7 +20,7 @@ const PRESET_COLORS = [
     '#1E3A5F',
 ];
 
-export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
+export default function NewRoleModal({ isOpen = true, rolesConfig = [], onClose, onCreateRole }) {
     const formId = useId();
     const colorInputId = useId();
     const [name, setName] = useState('');
@@ -40,19 +42,21 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        const nextErrors = {};
-        const trimmedName = name.trim();
+        const formEl = e.currentTarget;
+        const trimmedName = sanitizeText(name);
         const canonicalId = normalizeRoleId(id);
-
-        if (!trimmedName) {
-            nextErrors.name = 'Vui lòng nhập tên vai trò chức danh.';
-        }
-        if (!canonicalId) {
-            nextErrors.id = 'Vui lòng nhập mã vai trò hợp lệ (chữ cái không dấu hoặc số).';
-        }
+        const nextErrors = validateRoleForm({
+            name: trimmedName,
+            id,
+            desc,
+            color,
+            normalize: normalizeRoleId,
+            existingIds: rolesConfig.map((r) => r.id),
+        });
 
         if (Object.keys(nextErrors).length > 0) {
             setErrors(nextErrors);
+            focusFirstInvalid(formEl);
             return;
         }
 
@@ -60,7 +64,7 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
             id: canonicalId,
             name: trimmedName,
             badgeColor: color,
-            description: desc.trim() || trimmedName,
+            description: sanitizeText(desc) || trimmedName,
         });
     };
 
@@ -111,6 +115,7 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                         type="text"
                         data-autofocus="true"
                         placeholder="VD: Quản lý F&B Nhà hàng"
+                        maxLength={LIMITS.ROLE_NAME_MAX}
                         value={name}
                         onChange={(e) => {
                             setName(e.target.value);
@@ -134,6 +139,7 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                         type="text"
                         mono
                         placeholder="VD: CONCIERGE hoặc fnb_manager"
+                        maxLength={LIMITS.ROLE_CODE_MAX}
                         value={id}
                         onChange={(e) => {
                             setId(e.target.value);
@@ -190,12 +196,20 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                     </div>
                 </div>
 
-                <FormField label="Mô tả nhiệm vụ">
+                <FormField
+                    label="Mô tả nhiệm vụ"
+                    error={errors.desc}
+                    helperText={`${desc.length}/${LIMITS.ROLE_DESC_MAX} ký tự`}
+                >
                     <FormTextarea
                         rows={2}
+                        maxLength={LIMITS.ROLE_DESC_MAX}
                         placeholder="Mô tả ngắn gọn phạm vi trách nhiệm của vai trò..."
                         value={desc}
-                        onChange={(e) => setDesc(e.target.value)}
+                        onChange={(e) => {
+                            setDesc(e.target.value);
+                            clearError('desc');
+                        }}
                     />
                 </FormField>
 

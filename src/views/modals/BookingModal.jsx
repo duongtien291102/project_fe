@@ -22,6 +22,13 @@ import {
     ModalShell,
     RoomAvailabilityCalendar,
 } from '../../components/ui/index.js';
+import {
+    LIMITS,
+    normalizePhone,
+    sanitizeText,
+    validateBookingForm,
+} from '../../utils/validators.js';
+import { focusFirstInvalid, useFormErrors } from '../../utils/useFormErrors.js';
 
 function pad2(num) {
     return String(num).padStart(2, '0');
@@ -124,6 +131,7 @@ export default function BookingModal({
         () => initialCheckOut || (initialCheckIn ? addDaysIso(initialCheckIn, 1) : tomorrowStr)
     );
     const [dateError, setDateError] = useState('');
+    const { errors, setErrors, clearError, setFieldError } = useFormErrors();
     const [conflictInfo, setConflictInfo] = useState(null);
     const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
     const [waitlistRegistered, setWaitlistRegistered] = useState(false);
@@ -259,8 +267,22 @@ export default function BookingModal({
     const roomTypeLabel = (activeRoom.type || '').toUpperCase();
     const walkInRoomList = availableRooms.length > 0 ? availableRooms : rooms;
 
+    /** Validate một trường khi rời khỏi ô nhập (blur). */
+    const blurField = (field) => {
+        const all = validateBookingForm({ customerName, phone, cccd, dob, checkIn, checkOut, isWalkIn });
+        setFieldError(field, all[field]);
+    };
+
+    /** Đổi giá trị ô nhập: xóa lỗi cũ của trường đó. */
+    const changeField = (field, setter) => (event) => {
+        setter(event.target.value);
+        clearError(field);
+    };
+
     const handleCheckInChange = (value) => {
         setCheckIn(value);
+        clearError('checkIn');
+        clearError('checkOut');
         setConflictInfo(null);
         const diff = daysBetweenIso(value, checkOut);
         if (dateError && value && checkOut && diff !== null && diff > 0) {
@@ -270,6 +292,8 @@ export default function BookingModal({
 
     const handleCheckOutChange = (value) => {
         setCheckOut(value);
+        clearError('checkIn');
+        clearError('checkOut');
         setConflictInfo(null);
         const diff = daysBetweenIso(checkIn, value);
         if (dateError && checkIn && value && diff !== null && diff > 0) {
@@ -285,6 +309,8 @@ export default function BookingModal({
         setCheckIn(nextCi);
         setCheckOut(nextCo);
         setDateError('');
+        clearError('checkIn');
+        clearError('checkOut');
         setConflictInfo(null);
     };
 
@@ -302,11 +328,25 @@ export default function BookingModal({
         event.preventDefault();
         if (isSubmitting) return;
 
-        if (!isDateRangeValid) {
-            setDateError('Ngày trả phòng phải sau ngày nhận phòng.');
+        const formEl = event.currentTarget;
+        const nextErrors = validateBookingForm({
+            customerName,
+            phone,
+            cccd,
+            dob,
+            checkIn,
+            checkOut,
+            isWalkIn,
+        });
+        setErrors(nextErrors);
+        setDateError('');
+        if (Object.keys(nextErrors).length > 0 || !isDateRangeValid) {
+            if (Object.keys(nextErrors).length === 0) {
+                setDateError('Ngày trả phòng phải sau ngày nhận phòng.');
+            }
+            focusFirstInvalid(formEl);
             return;
         }
-        setDateError('');
 
         const selectedAddons = [];
         if (breakfast) selectedAddons.push('Buffet Sáng Michelin');
@@ -321,9 +361,9 @@ export default function BookingModal({
             const res = await onSubmitBooking?.({
                 room: activeRoom,
                 isWalkIn: !!isWalkIn,
-                customerName: customerName.trim().toUpperCase(),
-                phone: phone.trim(),
-                cccd: cccd.trim(),
+                customerName: sanitizeText(customerName).toUpperCase(),
+                phone: normalizePhone(phone),
+                cccd: cccd.replace(/\s/g, ''),
                 dob,
                 checkIn,
                 checkOut,
@@ -426,7 +466,7 @@ export default function BookingModal({
                 </div>
             }
         >
-            <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-5">
+            <form id={formId} onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
                 {isWalkIn && (
                     <FormField
                         label="Chọn phòng trống cho khách"
@@ -494,12 +534,15 @@ export default function BookingModal({
                     <FormField
                         label="Tên quý khách"
                         required
+                        error={errors.customerName}
                         inputClassName="uppercase"
                         inputProps={{
                             type: 'text',
                             placeholder: 'NGUYỄN VĂN AN',
+                            maxLength: LIMITS.NAME_MAX,
                             value: customerName,
-                            onChange: (e) => setCustomerName(e.target.value),
+                            onChange: changeField('customerName', setCustomerName),
+                            onBlur: () => blurField('customerName'),
                             'data-autofocus': true,
                         }}
                     />
@@ -507,11 +550,14 @@ export default function BookingModal({
                         label="Số điện thoại"
                         required
                         mono
+                        error={errors.phone}
                         inputProps={{
                             type: 'tel',
                             placeholder: '0901234567',
+                            maxLength: 20,
                             value: phone,
-                            onChange: (e) => setPhone(e.target.value),
+                            onChange: changeField('phone', setPhone),
+                            onBlur: () => blurField('phone'),
                         }}
                     />
                     <FormField
@@ -519,42 +565,54 @@ export default function BookingModal({
                         required
                         mono
                         helperText="Dùng cho đăng ký tạm trú"
+                        error={errors.cccd}
                         inputProps={{
                             type: 'text',
                             placeholder: '079095001234',
+                            maxLength: 15,
                             value: cccd,
-                            onChange: (e) => setCccd(e.target.value),
+                            onChange: changeField('cccd', setCccd),
+                            onBlur: () => blurField('cccd'),
                         }}
                     />
                     <FormField
                         label="Ngày sinh"
                         required
                         mono
+                        error={errors.dob}
                         inputProps={{
                             type: 'date',
+                            min: '1900-01-01',
+                            max: todayStr,
                             value: dob,
-                            onChange: (e) => setDob(e.target.value),
+                            onChange: changeField('dob', setDob),
+                            onBlur: () => blurField('dob'),
                         }}
                     />
                     <FormField
                         label="Ngày nhận phòng (Check-in)"
                         required
                         mono
+                        error={errors.checkIn}
                         inputProps={{
                             type: 'date',
+                            min: isWalkIn ? undefined : todayStr,
                             value: checkIn,
                             onChange: (e) => handleCheckInChange(e.target.value),
+                            onBlur: () => blurField('checkIn'),
                         }}
                     />
                     <FormField
                         label="Ngày trả phòng (Check-out)"
                         required
                         mono
-                        error={dateError}
+                        error={errors.checkOut || dateError}
                         inputProps={{
                             type: 'date',
+                            min: checkIn ? addDaysIso(checkIn, 1) || undefined : undefined,
                             value: checkOut,
                             onChange: (e) => handleCheckOutChange(e.target.value),
+                            onBlur: () => blurField('checkOut'),
                         }}
                     />
                 </div>
@@ -580,6 +638,8 @@ export default function BookingModal({
                             setCheckIn(ci);
                             setCheckOut(co);
                             setDateError('');
+                            clearError('checkIn');
+                            clearError('checkOut');
                             setConflictInfo(null);
                         }}
                     />

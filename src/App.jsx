@@ -278,6 +278,7 @@ export default function App() {
                 availabilityRooms={ctrl.availabilityRooms}
                 searchParams={ctrl.searchParams}
                 rolesConfig={ctrl.rolesConfig}
+                staffUsers={ctrl.staffUsers}
                 initialCheckIn={ctrl.searchParams.checkIn}
                 initialCheckOut={ctrl.searchParams.checkOut}
                 initialGuests={ctrl.searchParams.guests}

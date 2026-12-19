@@ -1,6 +1,8 @@
 import React, { useId, useState } from 'react';
 import { Image as ImageIcon, Plus } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
+import { LIMITS, sanitizeText, validateRoomForm } from '../../utils/validators.js';
+import { focusFirstInvalid } from '../../utils/useFormErrors.js';
 import {
     Button,
     FormField,
@@ -16,7 +18,7 @@ const ROOM_TIERS = [
     { value: 'Villa', label: 'Presidential Villa' },
 ];
 
-export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
+export default function NewRoomModal({ isOpen = true, rooms = [], onClose, onCreateRoom }) {
     const formId = useId();
     const [num, setNum] = useState('');
     const [type, setType] = useState('Standard');
@@ -42,36 +44,25 @@ export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        const nextErrors = {};
-
-        if (!num.trim()) {
-            nextErrors.num = 'Vui lòng nhập số phòng.';
-        }
-        if (!name.trim()) {
-            nextErrors.name = 'Vui lòng nhập tên phòng hiển thị.';
-        }
-        if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
-            nextErrors.price = 'Vui lòng nhập giá phòng hợp lệ lớn hơn 0.';
-        }
-        if (trimmedImg) {
-            try {
-                const url = new URL(trimmedImg);
-                if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-                    nextErrors.img = 'URL ảnh phải bắt đầu bằng http:// hoặc https://.';
-                }
-            } catch {
-                nextErrors.img = 'Đường dẫn ảnh không hợp lệ.';
-            }
-        }
+        const formEl = e.currentTarget;
+        const nextErrors = validateRoomForm({
+            num,
+            name,
+            price,
+            type,
+            img,
+            existingIds: rooms.map((r) => r.id),
+        });
 
         if (Object.keys(nextErrors).length > 0) {
             setErrors(nextErrors);
+            focusFirstInvalid(formEl);
             return;
         }
 
         onCreateRoom({
             id: num.trim(),
-            name: name.trim(),
+            name: sanitizeText(name),
             type,
             price: parsedPrice,
             image: trimmedImg,
@@ -128,6 +119,7 @@ export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
                             mono
                             data-autofocus="true"
                             placeholder="VD: 501"
+                            maxLength={LIMITS.ROOM_NUMBER_MAX}
                             value={num}
                             onChange={(e) => {
                                 setNum(e.target.value);
@@ -159,6 +151,7 @@ export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
                         <FormInput
                             type="text"
                             placeholder="VD: Horizon Sunset Suite"
+                            maxLength={LIMITS.ROOM_NAME_MAX}
                             value={name}
                             onChange={(e) => {
                                 setName(e.target.value);
@@ -181,8 +174,9 @@ export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
                         <FormInput
                             type="number"
                             mono
-                            min="0"
-                            step="50000"
+                            min={LIMITS.ROOM_PRICE_MIN}
+                            max={LIMITS.ROOM_PRICE_MAX}
+                            step="1000"
                             placeholder="VD: 2500000"
                             value={price}
                             onChange={(e) => {
@@ -201,6 +195,7 @@ export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
                     <FormInput
                         type="url"
                         placeholder="https://..."
+                        maxLength={LIMITS.URL_MAX}
                         value={img}
                         onChange={(e) => {
                             setImg(e.target.value);
