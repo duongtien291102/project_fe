@@ -1,6 +1,8 @@
 import React, { useId, useState } from 'react';
 import { Receipt } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
+import { LIMITS, sanitizeText, validateManualTxForm } from '../../utils/validators.js';
+import { focusFirstInvalid } from '../../utils/useFormErrors.js';
 import {
     Button,
     FormField,
@@ -30,28 +32,20 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        const nextErrors = {};
-
-        if (!customer.trim()) {
-            nextErrors.customer = 'Vui lòng nhập tên khách hàng.';
-        }
-        if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-            nextErrors.amount = 'Vui lòng nhập số tiền thu hợp lệ lớn hơn 0.';
-        }
-        if (!reason.trim()) {
-            nextErrors.reason = 'Vui lòng nhập lý do hoặc nội dung thu tiền.';
-        }
+        const formEl = e.currentTarget;
+        const nextErrors = validateManualTxForm({ customer, amount, method, reason });
 
         if (Object.keys(nextErrors).length > 0) {
             setErrors(nextErrors);
+            focusFirstInvalid(formEl);
             return;
         }
 
         onCreateManualTx({
-            customerName: customer.trim().toUpperCase(),
+            customerName: sanitizeText(customer).toUpperCase(),
             amount: parsedAmount,
             method,
-            reason: reason.trim(),
+            reason: sanitizeText(reason),
         });
     };
 
@@ -102,6 +96,7 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
                         type="text"
                         data-autofocus="true"
                         placeholder="VD: Khách VIP Trịnh Thăng Bình"
+                        maxLength={LIMITS.NAME_MAX}
                         value={customer}
                         onChange={(e) => {
                             setCustomer(e.target.value);
@@ -125,8 +120,9 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
                         <FormInput
                             type="number"
                             mono
-                            min="1"
-                            step="50000"
+                            min={LIMITS.TX_AMOUNT_MIN}
+                            max={LIMITS.TX_AMOUNT_MAX}
+                            step="1000"
                             placeholder="VD: 1500000"
                             value={amount}
                             onChange={(e) => {
@@ -156,6 +152,7 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
                     <FormInput
                         type="text"
                         placeholder="VD: Đặt cọc phòng 301 / Phụ thu buffet"
+                        maxLength={LIMITS.TX_REASON_MAX}
                         value={reason}
                         onChange={(e) => {
                             setReason(e.target.value);
