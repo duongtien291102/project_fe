@@ -17,6 +17,7 @@ import {
     ShieldCheck,
 } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
+import { formatCompactRoleOption, getAvatarInitials } from '../../utils/avatarUtils.js';
 
 function formatNotificationTime(ts) {
     if (!ts) return 'Vừa xong';
@@ -26,22 +27,6 @@ function formatNotificationTime(ts) {
     if (diffSec < 60 && diffSec >= 0) return 'Vừa xong';
     if (diffSec < 3600 && diffSec >= 0) return `${Math.floor(diffSec / 60)} phút trước`;
     return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-}
-
-function getStaffInitials(name) {
-    const cleaned = (name || 'QT').replace(/\([^)]*\)/g, ' ').trim();
-    if (!cleaned) return 'QT';
-    const parts = cleaned
-        .split(/\s+/)
-        .map(p => p.replace(/^[^\p{L}\p{N}]+/u, ''))
-        .filter(Boolean);
-    if (parts.length >= 2) {
-        return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
-    }
-    if (parts.length === 1) {
-        return parts[0].slice(0, 2).toUpperCase();
-    }
-    return 'QT';
 }
 
 export default function AdminTopbarView({
@@ -119,15 +104,26 @@ export default function AdminTopbarView({
             activeStaffRoles.includes(normalizeRoleId(role.id))
     );
 
-    const displayName =
-        currentUser?.name ||
-        currentUser?.fullName ||
-        currentUser?.username ||
-        activeStaffName ||
-        'Quản Trị Viên';
+    const isSimulatingRole = Boolean(
+        canSwitchRoles &&
+            activeStaff &&
+            currentUser &&
+            activeStaff.id &&
+            currentUser.id &&
+            activeStaff.id !== currentUser.id
+    );
+
+    const realUserName =
+        currentUser?.name || currentUser?.fullName || currentUser?.username || 'Quản Trị Viên';
+    const displayName = isSimulatingRole
+        ? activeStaffName || realUserName
+        : realUserName || activeStaffName || 'Quản Trị Viên';
     const displayRoleName =
-        activeRole?.name || currentUser?.roleName || activeStaffRoleId || 'Quản Trị Viên';
-    const initials = getStaffInitials(displayName);
+        activeRole?.name ||
+        (isSimulatingRole ? activeStaff?.roleName : currentUser?.roleName) ||
+        activeStaffRoleId ||
+        'Quản Trị Viên';
+    const initials = getAvatarInitials(displayName, 'QT');
     const syncTimeText = lastSyncedAt
         ? lastSyncedAt.toLocaleTimeString('vi-VN', {
               hour: '2-digit',
@@ -137,28 +133,35 @@ export default function AdminTopbarView({
         : null;
 
     return (
-        <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:bg-surface border-b border-hairline px-4 lg:px-8 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:bg-surface border-b border-hairline px-3.5 sm:px-4 lg:px-8 flex items-center justify-between gap-2.5 sm:gap-3">
             {/* Trái: Nút mở drawer mobile + tiêu đề */}
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                 <button
                     type="button"
                     onClick={onToggleSidebar}
-                    title="Mở menu quản trị"
+                    title={isSimulatingRole ? `Mở menu quản trị (Đang mô phỏng: ${displayName})` : 'Mở menu quản trị'}
                     aria-label="Mở menu quản trị"
-                    className="lg:hidden w-11 h-11 min-h-[44px] min-w-[44px] rounded-control border border-hairline bg-surface hover:bg-surface-recessed flex items-center justify-center text-on-surface transition-colors duration-150 shrink-0 cursor-pointer"
+                    className="relative lg:hidden w-10 h-10 min-h-[40px] min-w-[40px] rounded-control border border-hairline bg-surface hover:bg-surface-recessed flex items-center justify-center text-on-surface transition-colors duration-150 shrink-0 cursor-pointer"
                 >
                     <List size={20} weight="regular" aria-hidden="true" />
+                    {isSimulatingRole && (
+                        <span
+                            aria-hidden="true"
+                            className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-status-pending-dot ring-2 ring-surface"
+                        />
+                    )}
                 </button>
                 <h1
                     id="adminHeaderTitle"
-                    className="font-headline text-[16px] sm:text-title-md text-on-surface truncate"
+                    title={title}
+                    className="font-headline text-[15px] sm:text-[18px] lg:text-title-md text-on-surface truncate min-w-0"
                 >
                     {title}
                 </h1>
             </div>
 
-            {/* Phải: Realtime Status + Thẻ nhân sự + Mô phỏng vai trò (SysAdmin) + Chuông SSE */}
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {/* Phải: Realtime Status + Thẻ nhân sự + Mô phỏng vai trò (Desktop) + Chuông SSE */}
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                 {/* Chỉ báo đồng bộ Realtime SSE (không nút bấm thủ công) */}
                 <div
                     role="status"
@@ -169,7 +172,7 @@ export default function AdminTopbarView({
                             : 'Mất kết nối SSE — đang tự động kết nối lại & đồng bộ nền'
                     }
                     className={[
-                        'min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3 rounded-full border inline-flex items-center gap-2 select-none transition-colors duration-150',
+                        'h-9 sm:h-10 px-2.5 sm:px-3 rounded-full border inline-flex items-center gap-1.5 sm:gap-2 select-none transition-colors duration-150 shrink-0',
                         isRealtimeConnected
                             ? 'bg-primary-soft border-primary-border text-primary'
                             : 'bg-status-pending-bg border-hairline text-status-pending-text',
@@ -184,34 +187,64 @@ export default function AdminTopbarView({
                         }`}
                     />
                     <span className="font-mono text-mono-xs font-semibold whitespace-nowrap">
-                        {isRealtimeConnected ? 'Realtime' : 'Đang kết nối lại...'}
+                        {isRealtimeConnected ? (
+                            'Realtime'
+                        ) : (
+                            <>
+                                <span className="sm:hidden">Kết nối lại</span>
+                                <span className="hidden sm:inline">Đang kết nối lại...</span>
+                            </>
+                        )}
                     </span>
                 </div>
 
-                {/* Thẻ định danh nhân sự (Squircle avatar + tên + vai trò) */}
+                {/* Thẻ định danh nhân sự (Squircle avatar + tên + vai trò / trạng thái mô phỏng) */}
                 <button
                     type="button"
                     onClick={() => onNavigateTab && onNavigateTab('users-management')}
-                    title="Bấm để mở trang Danh sách Quản Trị Viên & Nhân Sự"
-                    className="hidden md:inline-flex items-center gap-2.5 min-h-[44px] px-2.5 pr-3.5 rounded-control border border-hairline bg-surface hover:bg-surface-recessed transition-colors duration-150 cursor-pointer text-left"
+                    title={
+                        isSimulatingRole
+                            ? `Đang mô phỏng ${displayName} (${displayRoleName}) · Tài khoản thật: ${realUserName}`
+                            : 'Bấm để mở trang Danh sách Quản Trị Viên & Nhân Sự'
+                    }
+                    className={[
+                        'hidden md:inline-flex items-center gap-2 h-10 px-2 pr-3 rounded-control border transition-colors duration-150 cursor-pointer text-left shrink-0',
+                        isSimulatingRole
+                            ? 'border-status-pending-dot/50 bg-status-pending-bg/50 hover:bg-status-pending-bg'
+                            : 'border-hairline bg-surface hover:bg-surface-recessed',
+                    ].join(' ')}
                 >
-                    <span className="w-8 h-8 rounded-control bg-primary-soft border border-primary-border text-primary font-mono text-mono-xs font-semibold flex items-center justify-center shrink-0">
+                    <span
+                        className={[
+                            'w-7 h-7 rounded-[8px] border font-mono text-[10px] font-semibold flex items-center justify-center shrink-0',
+                            isSimulatingRole
+                                ? 'bg-status-pending-bg border-status-pending-dot/40 text-status-pending-text'
+                                : 'bg-primary-soft border-primary-border text-primary',
+                        ].join(' ')}
+                    >
                         {initials}
                     </span>
-                    <span className="flex flex-col leading-tight min-w-0">
-                        <span className="font-label text-label-md font-semibold text-on-surface truncate max-w-[140px]">
-                            {displayName}
+                    <span className="flex flex-col leading-none min-w-0 gap-0.5">
+                        <span className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-label text-[12px] leading-[15px] font-semibold text-on-surface truncate max-w-[132px]">
+                                {displayName}
+                            </span>
+                            {isSimulatingRole && (
+                                <span className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded-full bg-status-pending-bg border border-status-pending-dot/40 text-status-pending-text font-mono text-[9px] leading-none font-semibold whitespace-nowrap shrink-0">
+                                    Đang mô phỏng
+                                </span>
+                            )}
                         </span>
-                        <span className="font-mono text-mono-xs text-on-surface-subtle truncate max-w-[140px]">
+                        <span className="font-mono text-[10px] leading-[13px] text-on-surface-subtle truncate max-w-[150px]">
                             {displayRoleName}
                         </span>
                     </span>
                 </button>
 
-                {/* Dropdown Mô phỏng vai trò — CHỈ hiển thị khi isSysAdminUser / canSwitchRoles */}
+                {/* Dropdown Mô phỏng vai trò — Desktop (md+), mobile nằm gọn trong AdminSidebarView drawer */}
                 {canSwitchRoles && (
                     <div
-                        className="inline-flex items-center gap-1.5"
+                        className="hidden md:inline-flex items-center gap-1.5 shrink-0"
                         title="Chuyển vai trò nhân sự để kiểm tra ma trận phân quyền thực tế"
                     >
                         <ShieldCheck
@@ -228,7 +261,10 @@ export default function AdminTopbarView({
                             aria-label="Mô phỏng vai trò"
                             value={activeStaffId}
                             onChange={(e) => onSwitchActiveStaff?.(e.target.value)}
-                            className="min-h-[40px] sm:min-h-[44px] max-w-[148px] sm:max-w-[210px] rounded-control border border-hairline bg-surface px-2.5 sm:px-3 font-mono text-mono-xs text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                            className={[
+                                'h-10 w-[184px] lg:w-[200px] max-w-[200px] rounded-control border bg-surface px-2.5 pr-7 font-mono text-[11px] leading-none text-on-surface truncate whitespace-nowrap overflow-hidden focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer',
+                                isSimulatingRole ? 'border-status-pending-dot/60' : 'border-hairline',
+                            ].join(' ')}
                         >
                             {staffUsers.map((s) => {
                                 const sRoleId = normalizeRoleId(
@@ -242,10 +278,9 @@ export default function AdminTopbarView({
                                         normalizeRoleId(role.id) === sRoleId ||
                                         sRoles.includes(normalizeRoleId(role.id))
                                 );
-                                const sName = s.name || s.fullName || s.username || s.id;
                                 return (
                                     <option key={s.id} value={s.id}>
-                                        {sName} ({r ? r.name : sRoleId || 'Nhân sự'})
+                                        {formatCompactRoleOption(s, r)}
                                     </option>
                                 );
                             })}

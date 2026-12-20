@@ -23,7 +23,12 @@ import { Button, EmptyState, StatusPill } from '../../components/ui/index.js';
 
 const WINDOW_DAYS = 14;
 const WEEKDAY_VI = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-const ACTIVE_TIMELINE_STATUSES = new Set(['Đang giữ chỗ', 'Chờ check-in', 'Đã check-in']);
+const ACTIVE_TIMELINE_STATUSES = new Set([
+    'Đang giữ chỗ',
+    'Chờ xác nhận thanh toán',
+    'Chờ check-in',
+    'Đã check-in',
+]);
 
 function pad2(num) {
     return String(num).padStart(2, '0');
@@ -116,7 +121,7 @@ function getBarToneClasses(status) {
             dot: 'bg-status-info-dot',
         };
     }
-    if (status === 'Chờ check-in') {
+    if (status === 'Chờ check-in' || status === 'Chờ xác nhận thanh toán') {
         return {
             bar: 'bg-status-pending-bg text-status-pending-text border-status-pending-dot/40 hover:border-status-pending-dot',
             dot: 'bg-status-pending-dot',
@@ -173,8 +178,13 @@ export default function RoomTimelineView({
             if (!parsedStart) return;
             const bStart = parsedStart.iso;
             const parsedEnd = parseIsoYmd(b.checkOut);
-            const bEnd =
+            let bEnd =
                 parsedEnd && parsedEnd.iso > bStart ? parsedEnd.iso : addDaysIso(bStart, 1);
+
+            // Nếu khách vẫn đang ở (Đã check-in) quá ngày check-out dự kiến, kéo dài thanh tới hết hôm nay
+            if (b.status === 'Đã check-in' && bEnd <= todayIso) {
+                bEnd = addDaysIso(todayIso, 1);
+            }
 
             if (bStart >= windowEndExclusive || bEnd <= startDate) return;
 
@@ -187,8 +197,48 @@ export default function RoomTimelineView({
             });
         });
 
+        const todayInWindow = todayIso >= startDate && todayIso < windowEndExclusive;
+
         return rooms.map((room) => {
-            const items = (bookingsByRoom.get(String(room.id)) || []).slice().sort((a, b) => {
+            const roomItems = (bookingsByRoom.get(String(room.id)) || []).slice();
+
+            // Đồng bộ thanh trạng thái "Đang thuê" nếu phòng đang có khách ở nhưng chưa có bar bao phủ hôm nay
+            if (room.status === 'Đang thuê' && todayInWindow) {
+                const todayEnd = addDaysIso(todayIso, 1);
+                const hasCheckedInToday = roomItems.some(
+                    (it) =>
+                        it.booking?.status === 'Đã check-in' &&
+                        it.bStart <= todayIso &&
+                        it.bEnd > todayIso
+                );
+                if (!hasCheckedInToday) {
+                    const fallbackCheckedIn = bookings.find(
+                        (b) =>
+                            b &&
+                            String(b.roomId) === String(room.id) &&
+                            b.status === 'Đã check-in'
+                    );
+                    const syntheticBooking = fallbackCheckedIn || {
+                        id: `ROOM-OCC-${room.id}`,
+                        roomId: room.id,
+                        customerName: room.currentGuest || 'Khách đang lưu trú',
+                        status: 'Đã check-in',
+                        checkIn: todayIso,
+                        checkOut: todayEnd,
+                        totalAmount: Number(room.price) || 0,
+                        paidAmount: 0,
+                        remainingAmount: Number(room.price) || 0,
+                        __syntheticRoomOccupancy: true,
+                    };
+                    roomItems.push({
+                        booking: syntheticBooking,
+                        bStart: todayIso,
+                        bEnd: todayEnd,
+                    });
+                }
+            }
+
+            const items = roomItems.sort((a, b) => {
                 if (a.bStart !== b.bStart) return a.bStart < b.bStart ? -1 : 1;
                 return a.bEnd < b.bEnd ? -1 : a.bEnd > b.bEnd ? 1 : 0;
             });
@@ -236,12 +286,20 @@ export default function RoomTimelineView({
                 rowHeight,
             };
         });
-    }, [rooms, bookings, startDate, windowEndExclusive, days]);
+    }, [rooms, bookings, startDate, windowEndExclusive, days, todayIso]);
 
-    const selectedBooking = useMemo(
-        () => bookings.find((b) => b.id === selectedBookingId) || null,
-        [bookings, selectedBookingId]
-    );
+    const selectedBooking = useMemo(() => {
+        if (!selectedBookingId) return null;
+        const fromList = bookings.find((b) => b.id === selectedBookingId);
+        if (fromList) return fromList;
+        for (const row of roomRows) {
+            const foundBar = row.positionedBars.find(
+                (bar) => bar.booking?.id === selectedBookingId
+            );
+            if (foundBar) return foundBar.booking;
+        }
+        return null;
+    }, [bookings, roomRows, selectedBookingId]);
 
     const selectedRoom = useMemo(
         () =>
@@ -328,7 +386,7 @@ export default function RoomTimelineView({
                             className="w-3 h-3 rounded-[4px] bg-status-occupied-bg border border-status-occupied-dot/40 shrink-0"
                             aria-hidden="true"
                         />
-                        <span>Đã check-in</span>
+                        <span>Đang thuê (Đã check-in)</span>
                     </span>
                 </div>
             </div>
@@ -349,19 +407,19 @@ export default function RoomTimelineView({
                     aria-label="Lịch đặt phòng 14 ngày"
                     className="bg-surface border border-hairline rounded-card overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                    <div className="min-w-[1120px]">
+                    <div className="min-w-[864px] md:min-w-[1120px]">
                         {/* Header Row */}
                         <div className="flex items-stretch bg-surface-recessed border-b border-hairline">
-                            <div className="w-[210px] shrink-0 sticky left-0 z-20 bg-surface-recessed border-r border-hairline px-3.5 py-2.5 flex items-center justify-between gap-2">
-                                <span className="font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
+                            <div className="w-[136px] sm:w-[175px] md:w-[210px] shrink-0 sticky left-0 z-20 bg-surface-recessed border-r border-hairline px-2.5 sm:px-3.5 py-2.5 flex items-center justify-between gap-1.5">
+                                <span className="font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted truncate">
                                     Phòng ({rooms.length})
                                 </span>
-                                <span className="font-mono text-[10px] uppercase text-on-surface-subtle">
+                                <span className="hidden sm:inline font-mono text-[10px] uppercase text-on-surface-subtle">
                                     14 ngày
                                 </span>
                             </div>
 
-                            <div className="flex-1 grid grid-cols-[repeat(14,minmax(64px,1fr))] divide-x divide-hairline">
+                            <div className="flex-1 grid grid-cols-[repeat(14,minmax(52px,1fr))] md:grid-cols-[repeat(14,minmax(64px,1fr))] divide-x divide-hairline">
                                 {days.map((day) => (
                                     <div
                                         key={day.iso}
@@ -392,16 +450,16 @@ export default function RoomTimelineView({
                                     {/* Sticky Room Column */}
                                     <div
                                         style={{ minHeight: `${rowHeight}px` }}
-                                        className="w-[210px] shrink-0 sticky left-0 z-10 bg-surface border-r border-hairline px-3.5 py-2.5 flex flex-col justify-center gap-1"
+                                        className="w-[136px] sm:w-[175px] md:w-[210px] shrink-0 sticky left-0 z-10 bg-surface border-r border-hairline px-2.5 sm:px-3.5 py-2.5 flex flex-col justify-center gap-1"
                                     >
-                                        <div className="flex items-center justify-between gap-2">
+                                        <div className="flex flex-wrap items-center justify-between gap-1">
                                             <span className="font-mono text-mono-md font-semibold text-on-surface tabular-nums">
                                                 {room.id}
                                             </span>
                                             <StatusPill status={room.status} size="sm" />
                                         </div>
                                         <div
-                                            className="font-body text-[12px] leading-[16px] text-on-surface-muted truncate"
+                                            className="font-body text-[11px] sm:text-[12px] leading-[16px] text-on-surface-muted truncate"
                                             title={room.name}
                                         >
                                             {room.name}
@@ -414,10 +472,13 @@ export default function RoomTimelineView({
                                         className="flex-1 relative"
                                     >
                                         {/* Layer 1: Background Day Cells */}
-                                        <div className="grid grid-cols-[repeat(14,minmax(64px,1fr))] divide-x divide-hairline h-full">
+                                        <div className="grid grid-cols-[repeat(14,minmax(52px,1fr))] md:grid-cols-[repeat(14,minmax(64px,1fr))] divide-x divide-hairline h-full">
                                             {days.map((day) => {
                                                 const isOccupied = occupiedNights.has(day.iso);
-                                                const canWalkIn = !isOccupied && canCreateBooking;
+                                                const canWalkIn =
+                                                    !isOccupied &&
+                                                    (canCreateBooking || canCheckInOut) &&
+                                                    room.status !== 'Bảo trì';
                                                 const cellBg = day.isToday
                                                     ? 'bg-primary-soft/30'
                                                     : day.isWeekend

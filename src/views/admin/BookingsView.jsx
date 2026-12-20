@@ -36,11 +36,8 @@ function getBookingFinancials(booking) {
             : 0;
     const registeredDep = Math.max(0, Number(booking.depositAmount) || 0);
     const isPendingDeposit =
-        registeredDep > 0 &&
-        registeredDep > paidAmt &&
-        booking.status !== 'Đã hủy' &&
-        booking.status !== 'Đã hoàn thành' &&
-        booking.status !== 'Hết hạn giữ chỗ';
+        booking.status === 'Chờ xác nhận thanh toán' ||
+        (registeredDep > 0 && registeredDep > paidAmt && booking.status === 'Đang giữ chỗ');
     const remainingAmt =
         booking.remainingAmount !== undefined && booking.remainingAmount !== null
             ? Number(booking.remainingAmount)
@@ -59,6 +56,7 @@ function formatHoldExpiry(isoInstant) {
 
 export default function BookingsView({
     bookings = [],
+    financialSummary = null,
     checkPermission,
     onQuickWalkInBooking,
     onOpenCccdView,
@@ -104,10 +102,9 @@ export default function BookingsView({
         }
     );
 
-    const pendingDepositCount = bookings.reduce(
-        (count, b) => (getBookingFinancials(b).isPendingDeposit ? count + 1 : count),
-        0
-    );
+    const pendingDepositCount =
+        financialSummary?.pendingDepositConfirmationCount ??
+        bookings.filter((b) => b.status === 'Chờ xác nhận thanh toán').length;
 
     // Lọc danh sách đơn đặt phòng theo từ khóa và trạng thái
     const filteredBookings = bookings.filter((b) => {
@@ -349,7 +346,7 @@ export default function BookingsView({
     };
 
     // Tính tổng số cột để colspan khi rỗng & skeleton
-    const totalCols = 6 + (canViewRev ? 3 : 0) + (showActionColumn ? 1 : 0);
+    const totalCols = 3 + (canViewRev ? 1 : 0) + (showActionColumn ? 1 : 0);
 
     return (
         <div id="bookings-management" className="flex flex-col gap-5">
@@ -424,46 +421,32 @@ export default function BookingsView({
             {/* Responsive Bookings List + Pagination */}
             <div className="flex flex-col gap-3 md:gap-0 md:bg-surface md:border md:border-hairline md:rounded-card md:overflow-hidden">
                 {/* Desktop Table */}
-                <div className="hidden md:block overflow-x-auto">
+                <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Danh sách đơn đặt phòng"
+                    className="hidden md:block overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
                     <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="bg-surface-recessed border-b border-hairline">
-                                <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
-                                    Mã đơn
+                                <th className="px-3.5 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                    Mã đơn &amp; Phòng
                                 </th>
-                                <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
-                                    Khách hàng
-                                </th>
-                                <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
-                                    Số CCCD
-                                </th>
-                                <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
-                                    Hồ sơ CCCD
-                                </th>
-                                <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
-                                    Phòng
+                                <th className="px-3.5 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                    Khách hàng &amp; CCCD
                                 </th>
                                 {canViewRev && (
-                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
-                                        Tổng tiền
+                                    <th className="px-3.5 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
+                                        Tài chính
                                     </th>
                                 )}
-                                {canViewRev && (
-                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
-                                        Đã cọc
-                                    </th>
-                                )}
-                                {canViewRev && (
-                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
-                                        Còn lại
-                                    </th>
-                                )}
-                                <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                <th className="px-3.5 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
                                     Trạng thái
                                 </th>
                                 {showActionColumn && (
-                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
-                                        Xử lý
+                                    <th className="sticky right-0 z-10 bg-surface-recessed border-l border-hairline px-3.5 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap shadow-[-6px_0_12px_-8px_rgba(24,24,27,0.12)]">
+                                        Thao tác
                                     </th>
                                 )}
                             </tr>
@@ -490,58 +473,65 @@ export default function BookingsView({
                                     return (
                                         <tr
                                             key={b.id}
-                                            className="hover:bg-canvas transition-colors duration-150"
+                                            className="group hover:bg-canvas transition-colors duration-150"
                                         >
-                                            <td className="px-4 py-3.5 font-mono text-mono-md font-semibold text-on-surface tabular-nums whitespace-nowrap">
-                                                {b.id}
+                                            <td className="px-3.5 py-3.5 align-top whitespace-nowrap">
+                                                <div className="font-mono text-mono-md font-semibold text-on-surface tabular-nums">
+                                                    {b.id}
+                                                </div>
+                                                <div className="font-mono text-mono-xs font-medium text-on-surface-muted tabular-nums mt-0.5">
+                                                    Phòng {b.roomId}
+                                                </div>
+                                                {(b.checkIn || b.checkOut) && (
+                                                    <div className="font-mono text-[11px] text-on-surface-subtle tabular-nums mt-0.5">
+                                                        {b.checkIn || '---'} → {b.checkOut || '---'}
+                                                    </div>
+                                                )}
                                             </td>
-                                            <td className="px-4 py-3.5">
+                                            <td className="px-3.5 py-3.5 align-top">
                                                 <div className="font-body text-body-sm font-medium text-on-surface">
                                                     {b.customerName}
                                                 </div>
                                                 <div className="font-mono text-mono-xs text-on-surface-subtle tabular-nums mt-0.5">
-                                                    {b.phone || '---'}
+                                                    SĐT: {b.phone || '---'}
                                                 </div>
-                                            </td>
-                                            <td className="px-4 py-3.5 font-mono text-mono-md font-medium text-on-surface tabular-nums whitespace-nowrap">
-                                                {b.cccd || '---'}
-                                            </td>
-                                            <td className="px-4 py-3.5 whitespace-nowrap">
-                                                <Button
-                                                    variant="secondary"
-                                                    size="sm"
-                                                    leftIcon={
+                                                <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                                                    <span className="font-mono text-mono-xs text-on-surface tabular-nums">
+                                                        CCCD: {b.cccd || '---'}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => onOpenCccdView(b)}
+                                                        title="Xem CCCD và ảnh 2 mặt"
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] border border-hairline bg-surface hover:bg-surface-recessed font-label text-[11px] font-medium text-on-surface transition-colors cursor-pointer whitespace-nowrap"
+                                                    >
                                                         <IdentificationCard
-                                                            size={15}
+                                                            size={13}
                                                             weight="regular"
                                                             aria-hidden="true"
                                                         />
-                                                    }
-                                                    onClick={() => onOpenCccdView(b)}
-                                                    title="Xem CCCD và ảnh 2 mặt"
-                                                >
-                                                    Xem CCCD
-                                                </Button>
-                                            </td>
-                                            <td className="px-4 py-3.5 whitespace-nowrap">
-                                                <div className="font-mono text-mono-md text-on-surface tabular-nums">
-                                                    Phòng {b.roomId}
+                                                        <span>Xem CCCD</span>
+                                                    </button>
                                                 </div>
-                                                {(b.checkIn || b.checkOut) && (
-                                                    <div className="font-mono text-mono-xs text-on-surface-subtle tabular-nums mt-0.5">
-                                                        {b.checkIn || '---'} – {b.checkOut || '---'}
-                                                    </div>
-                                                )}
                                             </td>
                                             {canViewRev && (
-                                                <td className="px-4 py-3.5 font-mono text-mono-md font-semibold text-on-surface tabular-nums text-right whitespace-nowrap">
-                                                    {formatVND(b.totalAmount)}
-                                                </td>
-                                            )}
-                                            {canViewRev && (
-                                                <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                                                    <div className="font-mono text-mono-md font-medium text-primary tabular-nums">
-                                                        {formatVND(paidAmt)}
+                                                <td className="px-3.5 py-3.5 align-top text-right whitespace-nowrap">
+                                                    <div className="font-mono text-mono-md font-semibold text-on-surface tabular-nums">
+                                                        {formatVND(b.totalAmount)}
+                                                    </div>
+                                                    <div className="flex flex-col items-end gap-0.5 mt-0.5 font-mono text-mono-xs tabular-nums">
+                                                        <span className="text-primary">
+                                                            Cọc: {formatVND(paidAmt)}
+                                                        </span>
+                                                        <span
+                                                            className={
+                                                                remainingAmt > 0
+                                                                    ? 'font-semibold text-status-occupied-text'
+                                                                    : 'text-on-surface-subtle'
+                                                            }
+                                                        >
+                                                            Còn: {formatVND(remainingAmt)}
+                                                        </span>
                                                     </div>
                                                     {isPendingDeposit && (
                                                         <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-pending-bg text-status-pending-text font-mono text-[11px] font-medium tabular-nums">
@@ -551,24 +541,13 @@ export default function BookingsView({
                                                                 aria-hidden="true"
                                                             />
                                                             <span>
-                                                                Chờ duyệt cọc: {formatVND(registeredDep)}
+                                                                Chờ duyệt: {formatVND(registeredDep)}
                                                             </span>
                                                         </div>
                                                     )}
                                                 </td>
                                             )}
-                                            {canViewRev && (
-                                                <td
-                                                    className={`px-4 py-3.5 font-mono text-mono-md font-semibold tabular-nums text-right whitespace-nowrap ${
-                                                        remainingAmt > 0
-                                                            ? 'text-status-occupied-text'
-                                                            : 'text-on-surface-subtle'
-                                                    }`}
-                                                >
-                                                    {formatVND(remainingAmt)}
-                                                </td>
-                                            )}
-                                            <td className="px-4 py-3.5 whitespace-nowrap">
+                                            <td className="px-3.5 py-3.5 align-top whitespace-nowrap">
                                                 <div className="flex flex-col items-start gap-1">
                                                     <StatusPill status={b.status} size="sm" />
                                                     {b.status === 'Đang giữ chỗ' && b.holdExpiresAt && (
@@ -586,7 +565,7 @@ export default function BookingsView({
                                                 </div>
                                             </td>
                                             {showActionColumn && (
-                                                <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                                                <td className="sticky right-0 z-10 bg-surface group-hover:bg-canvas border-l border-hairline px-3.5 py-3.5 align-top text-right whitespace-nowrap shadow-[-6px_0_12px_-8px_rgba(24,24,27,0.12)] transition-colors duration-150">
                                                     {renderBookingActions(b, false)}
                                                 </td>
                                             )}
@@ -777,7 +756,7 @@ export default function BookingsView({
                 )}
 
                 {/* Pagination Footer */}
-                <div className="bg-surface border border-hairline rounded-card overflow-hidden md:border-0 md:rounded-none">
+                <div className="bg-surface border border-hairline rounded-card overflow-hidden md:border-0 md:rounded-none [&_nav_button]:min-h-[44px] [&_nav_button]:min-w-[44px] sm:[&_nav_button]:min-h-[36px] sm:[&_nav_button]:min-w-[36px] [&_[role='group']_button]:min-h-[44px] sm:[&_[role='group']_button]:min-h-[36px]">
                     <PaginationView
                         currentPage={currentPage}
                         pageSize={PAGE_SIZE}

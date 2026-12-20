@@ -20,17 +20,8 @@ import {
     UsersThree,
 } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
-import { Button, EmptyState, StatusPill } from '../../components/ui/index.js';
-
-function getInitials(name) {
-    const tokens = String(name || '')
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean);
-    if (tokens.length === 0) return 'NV';
-    if (tokens.length === 1) return tokens[0].slice(0, 2).toUpperCase();
-    return `${tokens[0][0]}${tokens[tokens.length - 1][0]}`.toUpperCase();
-}
+import { getAvatarInitials } from '../../utils/avatarUtils.js';
+import { Button, ConfirmDialog, EmptyState, StatusPill } from '../../components/ui/index.js';
 
 function resolveStaffRole(staff, rolesConfig) {
     const sRoleId = normalizeRoleId(
@@ -66,6 +57,9 @@ export default function StaffView({
 }) {
     const [searchVal, setSearchVal] = useState('');
     const [filterRoleId, setFilterRoleId] = useState('ALL');
+    const [statusFilter, setStatusFilter] = useState('ALL');
+    const [confirmAction, setConfirmAction] = useState(null); // { type: 'toggle' | 'delete', staff, isLocked, displayName }
+    const [isProcessingAction, setIsProcessingAction] = useState(false);
 
     const canManageStaff = Boolean(checkPermission?.('manage_staff'));
 
@@ -95,32 +89,63 @@ export default function StaffView({
             const sRoleId = normalizeRoleId(
                 s.roleId || (Array.isArray(s.roles) && s.roles[0]) || ''
             );
+            const isLocked = s.status === 'locked' || s.active === false;
 
             const matchSearch =
                 !q || sName.includes(q) || sEmail.includes(q) || sId.includes(q);
             const matchRole =
                 normalizedFilter === 'ALL' || sRoleId === normalizedFilter;
-            return matchSearch && matchRole;
+            const matchStatus =
+                statusFilter === 'ALL' ||
+                (statusFilter === 'locked' ? isLocked : !isLocked);
+            return matchSearch && matchRole && matchStatus;
         });
-    }, [staffUsers, searchVal, filterRoleId]);
+    }, [staffUsers, searchVal, filterRoleId, statusFilter]);
 
-    const hasActiveFilter = Boolean(searchVal.trim() || filterRoleId !== 'ALL');
+    const hasActiveFilter = Boolean(
+        searchVal.trim() || filterRoleId !== 'ALL' || statusFilter !== 'ALL'
+    );
 
     const handleResetFilters = () => {
         setSearchVal('');
         setFilterRoleId('ALL');
+        setStatusFilter('ALL');
     };
 
     const activeCount = staffUsers.filter(
         (s) => s.status !== 'locked' && s.active !== false
     ).length;
+    const lockedCount = staffUsers.length - activeCount;
+
+    const handleOpenToggleConfirm = (staff, displayName, isLocked) => {
+        setConfirmAction({ type: 'toggle', staff, isLocked, displayName });
+    };
+
+    const handleOpenDeleteConfirm = (staff, displayName) => {
+        setConfirmAction({ type: 'delete', staff, isLocked: false, displayName });
+    };
+
+    const handleConfirmStaffAction = async () => {
+        if (!confirmAction || isProcessingAction) return;
+        setIsProcessingAction(true);
+        try {
+            if (confirmAction.type === 'toggle') {
+                await onToggleStaffStatus?.(confirmAction.staff.id);
+            } else if (confirmAction.type === 'delete') {
+                await onDeleteStaffUser?.(confirmAction.staff.id);
+            }
+        } finally {
+            setIsProcessingAction(false);
+            setConfirmAction(null);
+        }
+    };
 
     return (
         <div id="users-management" className="flex flex-col gap-5">
-            {/* Toolbar: Search, Role Filter & Add Action */}
+            {/* Toolbar: Search, Role Filter, Status Filter & Add Action */}
             <div className="bg-surface border border-hairline rounded-card p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
-                    <div className="relative flex-1 sm:max-w-xs">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 flex-1 min-w-0">
+                    <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
                         <MagnifyingGlass
                             size={17}
                             weight="regular"
@@ -141,7 +166,7 @@ export default function StaffView({
                         value={filterRoleId}
                         onChange={(e) => setFilterRoleId(e.target.value)}
                         aria-label="Lọc theo vai trò"
-                        className="min-h-[44px] sm:w-64 rounded-control border border-hairline bg-surface px-3.5 font-mono text-mono-xs text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                        className="min-h-[44px] w-full sm:w-auto sm:min-w-[200px] rounded-control border border-hairline bg-surface px-3.5 font-mono text-mono-xs text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
                         <option value="ALL">Tất cả vai trò ({staffUsers.length})</option>
                         {roleOptions.map((r) => (
@@ -149,6 +174,17 @@ export default function StaffView({
                                 {r.name} ({r.id})
                             </option>
                         ))}
+                    </select>
+
+                    <select
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        aria-label="Lọc theo trạng thái tài khoản"
+                        className="min-h-[44px] w-full sm:w-auto sm:min-w-[180px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                    >
+                        <option value="ALL">Tất cả trạng thái ({staffUsers.length})</option>
+                        <option value="active">Hoạt động ({activeCount})</option>
+                        <option value="locked">Đã khóa ({lockedCount})</option>
                     </select>
 
                     <span className="inline-flex items-center self-start sm:self-auto px-3 py-1.5 rounded-full bg-surface-recessed border border-hairline font-mono text-mono-xs text-on-surface-muted tabular-nums whitespace-nowrap">
@@ -207,27 +243,26 @@ export default function StaffView({
                 <>
                     {/* Desktop Table View */}
                     <div className="hidden md:block bg-surface border border-hairline rounded-card overflow-hidden">
-                        <div className="overflow-x-auto">
+                        <div
+                            tabIndex={0}
+                            role="region"
+                            aria-label="Danh sách nhân sự"
+                            className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
                             <table className="w-full text-left border-collapse">
                                 <thead>
                                     <tr className="bg-surface-recessed border-b border-hairline">
-                                        <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted">
-                                            Nhân sự
+                                        <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted whitespace-nowrap">
+                                            Nhân sự &amp; Liên hệ
                                         </th>
-                                        <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted">
-                                            Email &amp; SĐT
-                                        </th>
-                                        <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted">
+                                        <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted whitespace-nowrap">
                                             Vai trò
                                         </th>
-                                        <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted">
-                                            Đăng nhập cuối
-                                        </th>
-                                        <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted">
-                                            Trạng thái
+                                        <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted whitespace-nowrap">
+                                            Trạng thái &amp; Đăng nhập
                                         </th>
                                         {canManageStaff && (
-                                            <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted text-right">
+                                            <th className="sticky right-0 z-10 bg-surface-recessed border-l border-hairline px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted text-right whitespace-nowrap shadow-[-6px_0_12px_-8px_rgba(24,24,27,0.12)]">
                                                 Thao tác
                                             </th>
                                         )}
@@ -244,53 +279,52 @@ export default function StaffView({
                                         return (
                                             <tr
                                                 key={s.id}
-                                                className="hover:bg-canvas transition-colors duration-150"
+                                                className="group hover:bg-canvas transition-colors duration-150"
                                             >
                                                 <td className="px-4 py-3.5 align-middle">
-                                                    <div className="flex items-center gap-3">
+                                                    <div className="flex items-start gap-3">
                                                         <span
                                                             aria-hidden="true"
                                                             className={[
-                                                                'w-9 h-9 rounded-control border font-mono text-mono-xs font-semibold flex items-center justify-center shrink-0',
+                                                                'w-9 h-9 rounded-control border font-mono text-mono-xs font-semibold flex items-center justify-center shrink-0 mt-0.5',
                                                                 isSysAdmin
                                                                     ? 'bg-primary-soft border-primary-border text-primary'
                                                                     : 'bg-surface-recessed border-hairline text-on-surface',
                                                             ].join(' ')}
                                                         >
-                                                            {getInitials(sName)}
+                                                            {getAvatarInitials(sName, 'NV')}
                                                         </span>
-                                                        <div className="min-w-0">
-                                                            <div className="font-body text-body-sm font-medium text-on-surface truncate">
-                                                                {sName}
+                                                        <div className="min-w-0 flex flex-col gap-0.5">
+                                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                                                <span className="font-body text-body-sm font-medium text-on-surface">
+                                                                    {sName}
+                                                                </span>
+                                                                <span className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
+                                                                    {s.id}
+                                                                </span>
                                                             </div>
-                                                            <div className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                                                                {s.id}
+                                                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-on-surface-muted">
+                                                                <span className="inline-flex items-center gap-1 font-body text-[12px] min-w-0">
+                                                                    <EnvelopeSimple
+                                                                        size={13}
+                                                                        weight="regular"
+                                                                        aria-hidden="true"
+                                                                        className="text-on-surface-subtle shrink-0"
+                                                                    />
+                                                                    <span className="truncate max-w-[200px]">
+                                                                        {s.email || '—'}
+                                                                    </span>
+                                                                </span>
+                                                                <span className="inline-flex items-center gap-1 font-mono text-mono-xs text-on-surface-subtle tabular-nums">
+                                                                    <Phone
+                                                                        size={12}
+                                                                        weight="regular"
+                                                                        aria-hidden="true"
+                                                                        className="shrink-0"
+                                                                    />
+                                                                    <span>{s.phone || '—'}</span>
+                                                                </span>
                                                             </div>
-                                                        </div>
-                                                    </div>
-                                                </td>
-
-                                                <td className="px-4 py-3.5 align-middle">
-                                                    <div className="flex flex-col gap-0.5">
-                                                        <div className="inline-flex items-center gap-1.5 font-body text-body-sm text-on-surface">
-                                                            <EnvelopeSimple
-                                                                size={14}
-                                                                weight="regular"
-                                                                aria-hidden="true"
-                                                                className="text-on-surface-subtle shrink-0"
-                                                            />
-                                                            <span className="truncate max-w-[220px]">
-                                                                {s.email || '—'}
-                                                            </span>
-                                                        </div>
-                                                        <div className="inline-flex items-center gap-1.5 font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                                                            <Phone
-                                                                size={13}
-                                                                weight="regular"
-                                                                aria-hidden="true"
-                                                                className="shrink-0"
-                                                            />
-                                                            <span>{s.phone || '—'}</span>
                                                         </div>
                                                     </div>
                                                 </td>
@@ -316,18 +350,26 @@ export default function StaffView({
                                                     </div>
                                                 </td>
 
-                                                <td className="px-4 py-3.5 align-middle font-mono text-mono-xs text-on-surface-muted tabular-nums whitespace-nowrap">
-                                                    {s.lastLogin || 'Chưa đăng nhập'}
-                                                </td>
-
-                                                <td className="px-4 py-3.5 align-middle">
-                                                    <StatusPill
-                                                        status={isLocked ? 'Đã khóa' : 'Hoạt động'}
-                                                    />
+                                                <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                                                    <div className="flex flex-col items-start gap-1">
+                                                        <StatusPill
+                                                            status={isLocked ? 'Đã khóa' : 'Hoạt động'}
+                                                            size="sm"
+                                                        />
+                                                        <span className="inline-flex items-center gap-1 font-mono text-mono-xs text-on-surface-subtle tabular-nums">
+                                                            <Clock
+                                                                size={12}
+                                                                weight="regular"
+                                                                aria-hidden="true"
+                                                                className="shrink-0"
+                                                            />
+                                                            <span>{s.lastLogin || 'Chưa đăng nhập'}</span>
+                                                        </span>
+                                                    </div>
                                                 </td>
 
                                                 {canManageStaff && (
-                                                    <td className="px-4 py-3.5 align-middle text-right">
+                                                    <td className="sticky right-0 z-10 bg-surface group-hover:bg-canvas border-l border-hairline px-4 py-3.5 align-middle text-right whitespace-nowrap shadow-[-6px_0_12px_-8px_rgba(24,24,27,0.12)] transition-colors duration-150">
                                                         <div className="inline-flex items-center justify-end gap-1.5">
                                                             <Button
                                                                 variant="secondary"
@@ -362,7 +404,9 @@ export default function StaffView({
                                                                         />
                                                                     )
                                                                 }
-                                                                onClick={() => onToggleStaffStatus(s.id)}
+                                                                onClick={() =>
+                                                                    handleOpenToggleConfirm(s, sName, isLocked)
+                                                                }
                                                                 aria-label={
                                                                     isLocked
                                                                         ? `Mở khóa tài khoản ${sName}`
@@ -381,7 +425,9 @@ export default function StaffView({
                                                                         aria-hidden="true"
                                                                     />
                                                                 }
-                                                                onClick={() => onDeleteStaffUser(s.id)}
+                                                                onClick={() =>
+                                                                    handleOpenDeleteConfirm(s, sName)
+                                                                }
                                                                 aria-label={`Xóa nhân sự ${sName}`}
                                                                 className="text-status-occupied-text hover:bg-status-occupied-bg/70 hover:text-status-occupied-text"
                                                             >
@@ -423,7 +469,7 @@ export default function StaffView({
                                                         : 'bg-surface-recessed border-hairline text-on-surface',
                                                 ].join(' ')}
                                             >
-                                                {getInitials(sName)}
+                                                {getAvatarInitials(sName, 'NV')}
                                             </span>
                                             <div className="min-w-0">
                                                 <h3 className="font-body text-body-sm font-medium text-on-surface truncate">
@@ -527,7 +573,9 @@ export default function StaffView({
                                                         />
                                                     )
                                                 }
-                                                onClick={() => onToggleStaffStatus(s.id)}
+                                                onClick={() =>
+                                                    handleOpenToggleConfirm(s, sName, isLocked)
+                                                }
                                                 className="min-h-[40px]"
                                             >
                                                 {isLocked ? 'Mở khóa' : 'Khóa'}
@@ -542,7 +590,7 @@ export default function StaffView({
                                                         aria-hidden="true"
                                                     />
                                                 }
-                                                onClick={() => onDeleteStaffUser(s.id)}
+                                                onClick={() => handleOpenDeleteConfirm(s, sName)}
                                                 className="min-h-[40px] text-status-occupied-text hover:bg-status-occupied-bg/70 hover:text-status-occupied-text"
                                             >
                                                 Xóa
@@ -555,6 +603,45 @@ export default function StaffView({
                     </div>
                 </>
             )}
+
+            {/* Confirm Dialog for Lock/Unlock & Delete */}
+            <ConfirmDialog
+                isOpen={Boolean(confirmAction)}
+                onClose={() => {
+                    if (!isProcessingAction) setConfirmAction(null);
+                }}
+                onConfirm={handleConfirmStaffAction}
+                isLoading={isProcessingAction}
+                tone={
+                    confirmAction?.type === 'delete'
+                        ? 'danger'
+                        : confirmAction?.isLocked
+                          ? 'primary'
+                          : 'warning'
+                }
+                title={
+                    confirmAction?.type === 'delete'
+                        ? 'Xóa tài khoản nhân sự?'
+                        : confirmAction?.isLocked
+                          ? 'Mở khóa tài khoản nhân sự?'
+                          : 'Tạm khóa tài khoản nhân sự?'
+                }
+                description={
+                    confirmAction?.type === 'delete'
+                        ? `Bạn có chắc chắn muốn xóa tài khoản "${confirmAction.displayName}" (${confirmAction.staff.id}) khỏi hệ thống? Thao tác này không thể hoàn tác.`
+                        : confirmAction?.isLocked
+                          ? `Mở khóa sẽ cho phép "${confirmAction.displayName}" (${confirmAction.staff.id}) đăng nhập và sử dụng lại hệ thống quản trị.`
+                          : `Tạm khóa sẽ ngăn "${confirmAction?.displayName}" (${confirmAction?.staff?.id}) đăng nhập vào hệ thống cho tới khi được mở khóa lại.`
+                }
+                confirmLabel={
+                    confirmAction?.type === 'delete'
+                        ? 'Xóa nhân sự'
+                        : confirmAction?.isLocked
+                          ? 'Mở khóa tài khoản'
+                          : 'Khóa tài khoản'
+                }
+                cancelLabel="Hủy bỏ"
+            />
         </div>
     );
 }

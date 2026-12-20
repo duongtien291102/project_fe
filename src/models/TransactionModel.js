@@ -23,7 +23,14 @@ export function isConfirmedTransaction(tx) {
     return Boolean(tx && tx.status !== 'Chờ xác nhận' && tx.status !== 'Đã hủy');
 }
 
+export function formatVietQRContent(content) {
+    return String(content || '')
+        .replace(/[^a-zA-Z0-9 ]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
 export function generateVietQRUrl(amount, content) {
-    const cleanContent = encodeURIComponent(String(content || '').replace(/[^a-zA-Z0-9 ]/g, ''));
+    const cleanContent = encodeURIComponent(formatVietQRContent(content));
     return `https://img.vietqr.io/image/${HOTEL_BANK_CONFIG.bankId}-${HOTEL_BANK_CONFIG.accountNo}-${HOTEL_BANK_CONFIG.template}.png?amount=${amount}&addInfo=${cleanContent}&accountName=${encodeURIComponent(HOTEL_BANK_CONFIG.accountName)}`;
 }

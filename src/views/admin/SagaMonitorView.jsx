@@ -16,10 +16,17 @@ import {
     CheckCircle,
     ClockCountdown,
     GitBranch,
+    MagnifyingGlass,
     WarningCircle,
     XCircle,
 } from '@phosphor-icons/react';
-import { Button, EmptyState, SkeletonBlock, StatusPill } from '../../components/ui/index.js';
+import {
+    Button,
+    ConfirmDialog,
+    EmptyState,
+    SkeletonBlock,
+    StatusPill,
+} from '../../components/ui/index.js';
 
 const STEP_LABELS_VI = {
     LOCK_INVENTORY: 'Khóa lịch đêm phòng (Inventory Lock)',
@@ -110,20 +117,20 @@ export default function SagaMonitorView({
     onSimulateRollback,
 }) {
     const [statusFilter, setStatusFilter] = useState('ALL');
-    const [selectedRoomId, setSelectedRoomId] = useState(() => rooms[0]?.id || '');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [selectedRoomId, setSelectedRoomId] = useState('');
+    const [isConfirmRollbackOpen, setIsConfirmRollbackOpen] = useState(false);
     const [isSimulating, setIsSimulating] = useState(false);
     const [expandedIds, setExpandedIds] = useState(() => new Set());
     const pendingExpandLatestRef = useRef(false);
 
-    // Đồng bộ phòng mặc định khi danh sách phòng tải về
+    // Chỉ xóa lựa chọn nếu phòng đã chọn không còn trong danh sách (KHÔNG tự động chọn Phòng 101)
     useEffect(() => {
-        if (rooms.length === 0) {
-            if (selectedRoomId) setSelectedRoomId('');
-            return;
-        }
+        if (!selectedRoomId) return;
         const exists = rooms.some((r) => String(r.id) === String(selectedRoomId));
         if (!exists) {
-            setSelectedRoomId(rooms[0].id);
+            setSelectedRoomId('');
+            setIsConfirmRollbackOpen(false);
         }
     }, [rooms, selectedRoomId]);
 
@@ -167,17 +174,40 @@ export default function SagaMonitorView({
     }, [sagas]);
 
     const filteredSagas = useMemo(() => {
-        if (statusFilter === 'ALL') return sortedSagas;
-        if (statusFilter === 'COMPENSATED') {
-            return sortedSagas.filter(
-                (s) =>
-                    s?.status === 'COMPENSATED' ||
-                    s?.status === 'COMPENSATING' ||
-                    s?.status === 'FAILED'
+        const q = searchQuery.trim().toLowerCase();
+        return sortedSagas.filter((s) => {
+            const matchStatus =
+                statusFilter === 'ALL'
+                    ? true
+                    : statusFilter === 'COMPENSATED'
+                      ? s?.status === 'COMPENSATED' ||
+                        s?.status === 'COMPENSATING' ||
+                        s?.status === 'FAILED'
+                      : s?.status === statusFilter;
+            if (!matchStatus) return false;
+            if (!q) return true;
+            return (
+                String(s?.id || '').toLowerCase().includes(q) ||
+                String(s?.sagaId || '').toLowerCase().includes(q) ||
+                String(s?.bookingId || '').toLowerCase().includes(q) ||
+                String(s?.roomId || '').toLowerCase().includes(q) ||
+                String(s?.sagaType || '').toLowerCase().includes(q) ||
+                String(s?.failureReason || '').toLowerCase().includes(q)
             );
-        }
-        return sortedSagas.filter((s) => s?.status === statusFilter);
-    }, [sortedSagas, statusFilter]);
+        });
+    }, [sortedSagas, statusFilter, searchQuery]);
+
+    const selectedRoomForDemo = useMemo(
+        () => rooms.find((r) => String(r.id) === String(selectedRoomId)) || null,
+        [rooms, selectedRoomId]
+    );
+
+    const hasActiveFilter = Boolean(statusFilter !== 'ALL' || searchQuery.trim());
+
+    const handleResetFilters = () => {
+        setStatusFilter('ALL');
+        setSearchQuery('');
+    };
 
     const toggleExpand = (sagaKey) => {
         setExpandedIds((prev) => {
@@ -188,14 +218,18 @@ export default function SagaMonitorView({
         });
     };
 
+    const handleRequestRollbackDemo = () => {
+        if (!onSimulateRollback || isSimulating || !selectedRoomForDemo) return;
+        setIsConfirmRollbackOpen(true);
+    };
+
     const handleRunRollbackDemo = async () => {
-        if (!onSimulateRollback || isSimulating) return;
-        const targetRoom =
-            rooms.find((r) => String(r.id) === String(selectedRoomId)) || rooms[0] || null;
+        if (!onSimulateRollback || isSimulating || !selectedRoomForDemo) return;
+        setIsConfirmRollbackOpen(false);
         setIsSimulating(true);
         pendingExpandLatestRef.current = true;
         try {
-            await onSimulateRollback(targetRoom);
+            await onSimulateRollback(selectedRoomForDemo);
         } finally {
             setIsSimulating(false);
         }
@@ -291,14 +325,31 @@ export default function SagaMonitorView({
                 </div>
             </section>
 
-            {/* Toolbar: Filter, Refresh & Demo Saga Rollback */}
-            <div className="bg-surface border border-hairline rounded-card p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            {/* Toolbar: Search, Filter, Refresh & Demo Saga Rollback */}
+            <div className="bg-surface border border-hairline rounded-card p-4 flex flex-col gap-3">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
+                    <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
+                        <MagnifyingGlass
+                            size={17}
+                            weight="regular"
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-subtle"
+                        />
+                        <input
+                            type="text"
+                            aria-label="Tìm kiếm Saga"
+                            placeholder="Tìm mã SAGA-*, BK-*, số phòng..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="min-h-[44px] w-full rounded-control border border-hairline bg-surface pl-10 pr-3.5 font-body text-body-sm text-on-surface placeholder:text-on-surface-subtle focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                        />
+                    </div>
+
                     <select
                         aria-label="Lọc theo trạng thái Saga"
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="min-h-[44px] w-full sm:w-auto sm:min-w-[260px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                        className="min-h-[44px] w-full sm:w-auto sm:min-w-[240px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
                         <option value="ALL">Tất cả trạng thái ({counts.total})</option>
                         <option value="COMPLETED">
@@ -325,27 +376,29 @@ export default function SagaMonitorView({
                 </div>
 
                 {showDemoControls && (
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-hairline">
-                        {rooms.length > 0 && (
-                            <select
-                                aria-label="Chọn phòng để mô phỏng Saga Rollback"
-                                value={selectedRoomId}
-                                onChange={(e) => setSelectedRoomId(e.target.value)}
-                                className="min-h-[44px] w-full sm:w-auto sm:min-w-[210px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
-                            >
-                                {rooms.map((r) => (
-                                    <option key={r.id} value={r.id}>
-                                        Phòng {r.id} · {r.name}
-                                    </option>
-                                ))}
-                            </select>
-                        )}
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-3 border-t border-hairline">
+                        <span className="font-mono text-mono-xs text-on-surface-subtle sm:mr-auto">
+                            Công cụ kiểm thử (SysAdmin): Chọn phòng trước khi mô phỏng lỗi thanh toán.
+                        </span>
+                        <select
+                            aria-label="Chọn phòng để mô phỏng Saga Rollback"
+                            value={selectedRoomId}
+                            onChange={(e) => setSelectedRoomId(e.target.value)}
+                            className="min-h-[44px] w-full sm:w-auto sm:min-w-[240px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                        >
+                            <option value="">-- Chọn phòng để mô phỏng --</option>
+                            {rooms.map((r) => (
+                                <option key={r.id} value={r.id}>
+                                    Phòng {r.id} · {r.name}
+                                </option>
+                            ))}
+                        </select>
 
                         <Button
                             variant="danger"
                             size="md"
                             loading={isSimulating}
-                            disabled={rooms.length === 0 && !onSimulateRollback}
+                            disabled={!selectedRoomForDemo || isSimulating}
                             leftIcon={
                                 <ArrowCounterClockwise
                                     size={17}
@@ -353,8 +406,12 @@ export default function SagaMonitorView({
                                     aria-hidden="true"
                                 />
                             }
-                            onClick={handleRunRollbackDemo}
-                            title="Mô phỏng lỗi thanh toán ở bước INITIALIZE_PAYMENT để kích hoạt Saga Compensation"
+                            onClick={handleRequestRollbackDemo}
+                            title={
+                                selectedRoomForDemo
+                                    ? `Mô phỏng lỗi thanh toán cho Phòng ${selectedRoomForDemo.id} để kích hoạt Saga Compensation`
+                                    : 'Vui lòng chọn một phòng trước khi chạy mô phỏng'
+                            }
                             className="w-full sm:w-auto"
                         >
                             Demo lỗi &amp; Saga Rollback
@@ -386,16 +443,12 @@ export default function SagaMonitorView({
                             icon={GitBranch}
                             title="Chưa có bản ghi Saga phù hợp"
                             description={
-                                statusFilter !== 'ALL'
-                                    ? 'Không có lượt Saga nào khớp trạng thái đang lọc.'
-                                    : 'Hệ thống chưa ghi nhận phiên điều phối Saga nào. Bạn có thể bấm "Demo lỗi & Saga Rollback" để kiểm thử.'
+                                hasActiveFilter
+                                    ? 'Không có lượt Saga nào khớp từ khóa tìm kiếm hoặc trạng thái đang lọc.'
+                                    : 'Hệ thống chưa ghi nhận phiên điều phối Saga nào. Bạn có thể chọn phòng và bấm "Demo lỗi & Saga Rollback" để kiểm thử.'
                             }
-                            actionLabel={statusFilter !== 'ALL' ? 'Xem tất cả Saga' : undefined}
-                            onAction={
-                                statusFilter !== 'ALL'
-                                    ? () => setStatusFilter('ALL')
-                                    : undefined
-                            }
+                            actionLabel={hasActiveFilter ? 'Đặt lại bộ lọc' : undefined}
+                            onAction={hasActiveFilter ? handleResetFilters : undefined}
                         />
                     </div>
                 ) : (
@@ -631,6 +684,23 @@ export default function SagaMonitorView({
                     })
                 )}
             </section>
+
+            {/* Confirmation Dialog for Saga Rollback Demo */}
+            <ConfirmDialog
+                isOpen={isConfirmRollbackOpen}
+                onClose={() => setIsConfirmRollbackOpen(false)}
+                onConfirm={handleRunRollbackDemo}
+                tone="danger"
+                isLoading={isSimulating}
+                title="Xác nhận chạy mô phỏng lỗi & Saga Rollback?"
+                description={
+                    selectedRoomForDemo
+                        ? `Hệ thống sẽ tạo một đơn mô phỏng (BK-SIM) trên Phòng ${selectedRoomForDemo.id} (${selectedRoomForDemo.name}) sau 30 ngày và cố tình gây lỗi thanh toán ở bước INITIALIZE_PAYMENT để kích hoạt bù trừ (Saga Compensation). Lịch sử giao dịch & Saga sẽ ghi nhận phiên kiểm thử này.`
+                        : undefined
+                }
+                confirmLabel="Chạy mô phỏng Rollback"
+                cancelLabel="Hủy bỏ"
+            />
         </div>
     );
 }

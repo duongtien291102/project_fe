@@ -24,6 +24,7 @@ import {
     CalendarBlank,
     ChartLineUp,
     ChartPieSlice,
+    ClockCountdown,
     DoorOpen,
     DownloadSimple,
     FileXls,
@@ -33,6 +34,11 @@ import {
     Wallet,
 } from '@phosphor-icons/react';
 import { formatVND, isConfirmedTransaction } from '../../models/TransactionModel.js';
+import {
+    aggregateRevenuePeriod,
+    formatTransactionDateTime,
+    normalizeMonthlyRevenueSeries,
+} from '../../models/RevenueModel.js';
 import { Button, EmptyState, StatusPill } from '../../components/ui/index.js';
 
 const FONT_SANS = '"Geist Variable", "Geist", "Be Vietnam Pro", system-ui, sans-serif';
@@ -46,6 +52,7 @@ export default function DashboardView({
     rooms = [],
     bookings = [],
     transactions = [],
+    financialSummary = null,
     historicalRevenue = { monthly: [] },
     checkPermission,
     onNavigateTab,
@@ -64,100 +71,60 @@ export default function DashboardView({
     const canViewKpi = checkPermission('view_kpi');
     const canViewRev = checkPermission('view_revenue');
     const canManageBookings = checkPermission('manage_bookings');
+    const canManageFinances = Boolean(checkPermission?.('manage_finances'));
 
-    const monthlyData = historicalRevenue?.monthly || [];
+    const hasServerSummary = Boolean(financialSummary && Array.isArray(financialSummary.monthly));
+    const rawMonthlySource = hasServerSummary
+        ? financialSummary.monthly
+        : (historicalRevenue?.monthly || []);
+    const monthlyData = normalizeMonthlyRevenueSeries(rawMonthlySource, rooms.length, [2024, 2025, 2026]);
 
     // Filter target months
-    let targetMonths = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    const allMonths = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    let targetMonths = allMonths;
     if (periodFilter === 'Q1') targetMonths = [1, 2, 3];
     else if (periodFilter === 'Q2') targetMonths = [4, 5, 6];
     else if (periodFilter === 'Q3') targetMonths = [7, 8, 9];
     else if (periodFilter === 'Q4') targetMonths = [10, 11, 12];
-
-    let totalRev = 0;
-    let totalRoomRev = 0;
-    let totalServiceRev = 0;
-    let totalNights = 0;
-    let totalDeposit = 0;
-    let totalOccSum = 0;
-    const countMonths = targetMonths.length;
 
     let filtered24 = 0;
     let filtered25 = 0;
     let filtered26 = 0;
 
     targetMonths.forEach((m) => {
-        const d24 = monthlyData.find((x) => x.year === 2024 && x.month === m) || {
-            total: 0,
-            roomRevenue: 0,
-            serviceRevenue: 0,
-            nights: 0,
-            depositCollected: 0,
-            occ: 0,
-        };
-        const d25 = monthlyData.find((x) => x.year === 2025 && x.month === m) || {
-            total: 0,
-            roomRevenue: 0,
-            serviceRevenue: 0,
-            nights: 0,
-            depositCollected: 0,
-            occ: 0,
-        };
-        const d26 = monthlyData.find((x) => x.year === 2026 && x.month === m) || {
-            total: 0,
-            roomRevenue: 0,
-            serviceRevenue: 0,
-            nights: 0,
-            depositCollected: 0,
-            occ: 0,
-        };
+        const d24 = monthlyData.find((x) => x.year === 2024 && x.month === m);
+        const d25 = monthlyData.find((x) => x.year === 2025 && x.month === m);
+        const d26 = monthlyData.find((x) => x.year === 2026 && x.month === m);
+        filtered24 += Number(d24?.total) || 0;
+        filtered25 += Number(d25?.total) || 0;
+        filtered26 += Number(d26?.total) || 0;
+    });
 
-        filtered24 += d24.total;
-        filtered25 += d25.total;
-        filtered26 += d26.total;
-
-        let monthTotal = 0;
-        let monthRoom = 0;
-        let monthService = 0;
-        let monthNights = 0;
-        let monthDep = 0;
-        let monthOcc = 0;
-
-        if (yearFilter === 'ALL') {
-            monthTotal = d24.total + d25.total + d26.total;
-            monthRoom = d24.roomRevenue + d25.roomRevenue + d26.roomRevenue;
-            monthService = d24.serviceRevenue + d25.serviceRevenue + d26.serviceRevenue;
-            monthNights = d24.nights + d25.nights + d26.nights;
-            monthDep = d24.depositCollected + d25.depositCollected + d26.depositCollected;
-            monthOcc = Math.round((d24.occ + d25.occ + d26.occ) / 3);
-        } else {
-            const y = parseInt(yearFilter, 10);
-            const d = y === 2024 ? d24 : y === 2025 ? d25 : d26;
-            monthTotal = d.total;
-            monthRoom = d.roomRevenue;
-            monthService = d.serviceRevenue;
-            monthNights = d.nights;
-            monthDep = d.depositCollected;
-            monthOcc = d.occ;
-        }
-
-        totalRev += monthTotal;
-        totalRoomRev += monthRoom;
-        totalServiceRev += monthService;
-        totalNights += monthNights;
-        totalDeposit += monthDep;
-        totalOccSum += monthOcc;
+    const selectedYears = yearFilter === 'ALL' ? [2024, 2025, 2026] : [parseInt(yearFilter, 10)];
+    const periodMetrics = aggregateRevenuePeriod(monthlyData, {
+        years: selectedYears,
+        months: targetMonths,
+        roomCount: rooms.length,
+    });
+    const annual2026 = aggregateRevenuePeriod(monthlyData, {
+        years: [2026],
+        months: allMonths,
+        roomCount: rooms.length,
     });
 
     const yoyGrowthText = (() => {
         if (yearFilter === '2024') return 'Năm Cơ Sở';
         if (yearFilter === '2025') {
-            if (filtered24 <= 0) return 'Chưa có dữ liệu 2024';
+            if (filtered24 <= 0) {
+                return filtered25 > 0 ? 'Dữ liệu thực tế 2025' : 'Chưa có dữ liệu so sánh';
+            }
             const pct = (((filtered25 - filtered24) / filtered24) * 100).toFixed(1);
             return `${Number(pct) >= 0 ? '+' : ''}${pct}% vs 2024`;
         }
         if (yearFilter === '2026') {
-            if (filtered25 <= 0) return 'Dữ liệu thực tế 2026';
+            if (filtered25 <= 0) {
+                return filtered26 > 0 ? 'Dữ liệu thực tế 2026' : 'Chưa có dữ liệu so sánh';
+            }
             const pct = (((filtered26 - filtered25) / filtered25) * 100).toFixed(1);
             return `${Number(pct) >= 0 ? '+' : ''}${pct}% YoY`;
         }
@@ -168,10 +135,17 @@ export default function DashboardView({
         return 'Tổng Hợp 3 Năm';
     })();
 
-    const avgOcc = countMonths > 0 ? Math.round(totalOccSum / countMonths) : 0;
-    const adr = totalNights > 0 ? Math.round(totalRev / totalNights) : 0;
-    const revPar = Math.round(adr * (avgOcc / 100));
-    const settled = Math.max(0, totalRev - totalDeposit);
+    const {
+        totalRev,
+        totalRoomRev,
+        totalServiceRev,
+        totalDeposit,
+        totalNights,
+        occ: avgOcc,
+        adr,
+        revPar,
+        settled,
+    } = periodMetrics;
 
     // Quick room KPIs
     const totalRooms = rooms.length;
@@ -179,18 +153,31 @@ export default function DashboardView({
     const occupiedRooms = rooms.filter((r) => r.status === 'Đang thuê').length;
     const reservedRooms = rooms.filter((r) => r.status === 'Đã đặt').length;
     const confirmedTransactions = (transactions || []).filter(isConfirmedTransaction);
-    const totalCollected = confirmedTransactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
-    const totalDepositHolding = bookings
-        .filter(
-            (b) =>
-                b.status === 'Chờ check-in' ||
-                b.status === 'Chờ xác nhận thanh toán' ||
-                b.status === 'Đã check-in'
-        )
-        .reduce(
-            (sum, b) => sum + (b.paidAmount !== undefined && b.paidAmount !== null ? Number(b.paidAmount) : 0),
-            0
-        );
+    const totalCollected =
+        financialSummary != null
+            ? Number(financialSummary.totalCollected || 0)
+            : confirmedTransactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
+    const totalDepositHolding =
+        financialSummary != null
+            ? Number(financialSummary.totalDepositHolding || 0)
+            : bookings
+                  .filter(
+                      (b) =>
+                          b.status === 'Chờ check-in' ||
+                          b.status === 'Chờ xác nhận thanh toán' ||
+                          b.status === 'Đã check-in'
+                  )
+                  .reduce(
+                      (sum, b) =>
+                          sum + (b.paidAmount !== undefined && b.paidAmount !== null ? Number(b.paidAmount) : 0),
+                      0
+                  );
+    const pendingDepositConfirmationCount =
+        financialSummary?.pendingDepositConfirmationCount ??
+        bookings.filter((b) => b.status === 'Chờ xác nhận thanh toán').length;
+    const pendingTransactionCount =
+        financialSummary?.pendingTransactionCount ??
+        (transactions || []).filter((t) => t.status === 'Chờ xác nhận').length;
     const occRate = totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0;
 
     // Charts Initialization via direct Chart.js import
@@ -210,15 +197,15 @@ export default function DashboardView({
         const monthNames = targetMonths.map((m) => `T${m}`);
         const data2024 = targetMonths.map((m) => {
             const item = monthlyData.find((x) => x.year === 2024 && x.month === m);
-            return item ? Math.round(item.total / 1000000) : 0;
+            return item ? Number((item.total / 1000000).toFixed(2)) : 0;
         });
         const data2025 = targetMonths.map((m) => {
             const item = monthlyData.find((x) => x.year === 2025 && x.month === m);
-            return item ? Math.round(item.total / 1000000) : 0;
+            return item ? Number((item.total / 1000000).toFixed(2)) : 0;
         });
         const data2026 = targetMonths.map((m) => {
             const item = monthlyData.find((x) => x.year === 2026 && x.month === m);
-            return item ? Math.round(item.total / 1000000) : 0;
+            return item ? Number((item.total / 1000000).toFixed(2)) : 0;
         });
 
         // 1. 3-Year Revenue Line Chart
@@ -309,7 +296,7 @@ export default function DashboardView({
                             bodyFont: { family: FONT_MONO, size: 12 },
                             callbacks: {
                                 label: (ctx) =>
-                                    `${ctx.dataset.label}: ${Number(ctx.raw).toLocaleString('vi-VN')} Tr ₫ (${(
+                                    `${ctx.dataset.label}: ${Number(ctx.raw).toLocaleString('vi-VN')} Tr ₫ (${Math.round(
                                         Number(ctx.raw) * 1000000
                                     ).toLocaleString('vi-VN')} ₫)`,
                             },
@@ -360,6 +347,21 @@ export default function DashboardView({
                 dLabels = Object.keys(roomTypeCounts);
                 dData = Object.values(roomTypeCounts);
                 hasDonutData = dLabels.length > 0;
+            } else if (financialSummary) {
+                const channels = financialSummary.channels || {};
+                const vietQrAmt = Number(channels['VietQR']?.totalAmount ?? financialSummary.vietQrTotal ?? 0);
+                const cashAmt = Number(channels['Tiền mặt']?.totalAmount ?? financialSummary.cashTotal ?? 0);
+                const cardAmt = Number(channels['Thẻ tín dụng']?.totalAmount ?? financialSummary.cardTotal ?? 0);
+                const otherAmt = Number(channels['Khác']?.totalAmount ?? financialSummary.otherChannelTotal ?? 0);
+                const entries = [
+                    ['VietQR', vietQrAmt],
+                    ['Tiền mặt', cashAmt],
+                    ['Thẻ POS / Tín dụng', cardAmt],
+                    ['Khác', otherAmt],
+                ].filter(([, val]) => val > 0);
+                dLabels = entries.map(([label]) => label);
+                dData = entries.map(([, val]) => val);
+                hasDonutData = entries.length > 0;
             } else {
                 const methodAmounts = {};
                 confirmedTransactions.forEach((t) => {
@@ -443,7 +445,7 @@ export default function DashboardView({
                 chartDonutInstance.current = null;
             }
         };
-    }, [yearFilter, periodFilter, roomTypeFilter, donutMode, historicalRevenue, bookings, rooms, transactions, canViewRev]);
+    }, [yearFilter, periodFilter, roomTypeFilter, donutMode, financialSummary, historicalRevenue, bookings, rooms, transactions, canViewRev]);
 
     // Export Excel via ExcelJS (2 sheets preserved)
     const handleExportExcel = async (mode) => {
@@ -477,8 +479,6 @@ export default function DashboardView({
         let tot24 = 0;
         let tot25 = 0;
         let tot26 = 0;
-        let totNights26 = 0;
-        let totOcc26 = 0;
 
         for (let m = 1; m <= 12; m++) {
             const d24 = monthlyData.find((x) => x.year === 2024 && x.month === m) || { total: 0 };
@@ -497,8 +497,6 @@ export default function DashboardView({
             tot24 += t24;
             tot25 += t25;
             tot26 += t26;
-            totNights26 += d26.nights;
-            totOcc26 += d26.occ || 0;
 
             const g25_24 = t24 > 0 ? (((t25 - t24) / t24) * 100).toFixed(1) + '%' : 'N/A';
             const g26_25 = t25 > 0 ? (((t26 - t25) / t25) * 100).toFixed(1) + '%' : 'N/A';
@@ -518,8 +516,9 @@ export default function DashboardView({
 
         const grandG25_24 = tot24 > 0 ? (((tot25 - tot24) / tot24) * 100).toFixed(1) + '%' : 'N/A';
         const grandG26_25 = tot25 > 0 ? (((tot26 - tot25) / tot25) * 100).toFixed(1) + '%' : 'N/A';
-        const grandADR = totNights26 > 0 ? Math.round(tot26 / totNights26) : 0;
-        const excelGrandOcc26 = Math.round(totOcc26 / 12);
+        const totNights26 = annual2026.totalNights;
+        const excelGrandADR = annual2026.adr;
+        const excelGrandOcc26 = annual2026.occ;
 
         summarySheetData.push([
             'TỔNG CỘNG CẢ NĂM',
@@ -530,7 +529,7 @@ export default function DashboardView({
             grandG26_25,
             totNights26,
             `${excelGrandOcc26}%`,
-            grandADR,
+            excelGrandADR,
         ]);
 
         const wsSummary = wb.addWorksheet('BaoCao_TongHop_3Nam');
@@ -563,7 +562,7 @@ export default function DashboardView({
             return {
                 id: t.id || '',
                 bookingId: t.bookingId || '',
-                date: dateStr || '---',
+                date: formatTransactionDateTime(t),
                 year: parsedYear,
                 customerName: t.customerName || b?.customerName || '---',
                 cccd: b?.cccd || '---',
@@ -647,8 +646,6 @@ export default function DashboardView({
     let grand24 = 0;
     let grand25 = 0;
     let grand26 = 0;
-    let grandNights26 = 0;
-    let grandOccSum26 = 0;
     const matrixRows = [];
 
     for (let m = 1; m <= 12; m++) {
@@ -668,8 +665,6 @@ export default function DashboardView({
         grand24 += t24;
         grand25 += t25;
         grand26 += t26;
-        grandNights26 += d26.nights;
-        grandOccSum26 += d26.occ || 0;
 
         const growth26_25 = t25 > 0 ? (((t26 - t25) / t25) * 100).toFixed(1) : 0;
         matrixRows.push({
@@ -686,8 +681,9 @@ export default function DashboardView({
     }
 
     const grandGrowth = grand25 > 0 ? (((grand26 - grand25) / grand25) * 100).toFixed(1) : 0;
-    const grandADR = grandNights26 > 0 ? Math.round(grand26 / grandNights26) : 0;
-    const grandOcc26 = Math.round(grandOccSum26 / 12);
+    const grandNights26 = annual2026.totalNights;
+    const grandADR = annual2026.adr;
+    const grandOcc26 = annual2026.occ;
 
     const kpiStripCols =
         canViewRev && canViewKpi
@@ -820,11 +816,11 @@ export default function DashboardView({
                     className={`bg-surface border border-hairline rounded-card grid ${kpiStripCols} divide-y md:divide-y-0 md:divide-x divide-hairline overflow-hidden`}
                 >
                     {canViewRev && (
-                        <div className="p-4 xl:p-5 border-t-2 border-primary flex flex-col justify-between gap-2">
+                        <div className="p-4 xl:p-5 border-t-2 border-primary flex flex-col justify-between gap-2 min-w-0">
                             <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
                                 Tổng doanh thu thuần
                             </p>
-                            <p className="font-mono text-[16px] xl:text-[18px] leading-[24px] font-semibold text-primary tabular-nums break-words">
+                            <p className="font-mono text-[15px] xl:text-[17px] leading-[24px] font-semibold text-primary tabular-nums whitespace-nowrap">
                                 {formatVND(totalRev)}
                             </p>
                             <div className="flex flex-wrap items-center gap-2">
@@ -840,11 +836,11 @@ export default function DashboardView({
                     )}
 
                     {canViewRev && (
-                        <div className="p-4 xl:p-5 flex flex-col justify-between gap-2">
+                        <div className="p-4 xl:p-5 flex flex-col justify-between gap-2 min-w-0">
                             <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
                                 Tiền phòng vs Dịch vụ
                             </p>
-                            <p className="font-mono text-[16px] xl:text-[18px] leading-[24px] font-semibold text-on-surface tabular-nums break-words">
+                            <p className="font-mono text-[15px] xl:text-[17px] leading-[24px] font-semibold text-on-surface tabular-nums whitespace-nowrap">
                                 {formatVND(totalRoomRev)}
                             </p>
                             <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
@@ -855,11 +851,11 @@ export default function DashboardView({
                     )}
 
                     {canViewKpi && (
-                        <div className="p-4 xl:p-5 flex flex-col justify-between gap-2">
+                        <div className="p-4 xl:p-5 flex flex-col justify-between gap-2 min-w-0">
                             <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
                                 Số đêm phòng &amp; Lấp đầy
                             </p>
-                            <p className="font-mono text-[16px] xl:text-[18px] leading-[24px] font-semibold text-on-surface tabular-nums">
+                            <p className="font-mono text-[15px] xl:text-[17px] leading-[24px] font-semibold text-on-surface tabular-nums whitespace-nowrap">
                                 {totalNights.toLocaleString('vi-VN')} đêm
                             </p>
                             <p className="font-mono text-mono-xs text-status-available-text tabular-nums">
@@ -869,28 +865,28 @@ export default function DashboardView({
                     )}
 
                     {canViewRev && (
-                        <div className="p-4 xl:p-5 flex flex-col justify-between gap-2">
+                        <div className="p-4 xl:p-5 flex flex-col justify-between gap-2 min-w-0">
                             <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
                                 Chỉ số ADR &amp; RevPAR
                             </p>
-                            <p className="font-mono text-[16px] xl:text-[18px] leading-[24px] font-semibold text-on-surface tabular-nums break-words">
+                            <p className="font-mono text-[15px] xl:text-[17px] leading-[24px] font-semibold text-on-surface tabular-nums whitespace-nowrap">
                                 {formatVND(adr)}
                             </p>
-                            <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
+                            <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums whitespace-nowrap">
                                 RevPAR: {formatVND(revPar)} / phòng
                             </p>
                         </div>
                     )}
 
                     {canViewRev && (
-                        <div className="p-4 xl:p-5 flex flex-col justify-between gap-2">
+                        <div className="p-4 xl:p-5 flex flex-col justify-between gap-2 min-w-0">
                             <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
                                 Dòng tiền cọc &amp; Thực thu
                             </p>
-                            <p className="font-mono text-[16px] xl:text-[18px] leading-[24px] font-semibold text-on-surface tabular-nums break-words">
+                            <p className="font-mono text-[15px] xl:text-[17px] leading-[24px] font-semibold text-on-surface tabular-nums whitespace-nowrap">
                                 {formatVND(totalDeposit)}
                             </p>
-                            <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
+                            <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums whitespace-nowrap">
                                 Thực thu: {formatVND(settled)}
                             </p>
                         </div>
@@ -1088,6 +1084,36 @@ export default function DashboardView({
                 </section>
             )}
 
+            {/* Đối soát đơn chờ xác nhận cọc từ financialSummary */}
+            {canViewRev && (pendingDepositConfirmationCount > 0 || pendingTransactionCount > 0) && (
+                <div className="bg-status-pending-bg/60 border border-hairline rounded-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <ClockCountdown
+                            size={20}
+                            weight="regular"
+                            className="text-status-pending-text shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span className="font-body text-body-sm text-on-surface">
+                            Đối soát: có{' '}
+                            <strong className="font-mono tabular-nums">{pendingDepositConfirmationCount}</strong>{' '}
+                            đơn chờ xác nhận cọc và{' '}
+                            <strong className="font-mono tabular-nums">{pendingTransactionCount}</strong>{' '}
+                            giao dịch chờ duyệt trên sổ cái.
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() =>
+                            onNavigateTab?.(canManageFinances ? 'financial-ledger' : 'bookings-management')
+                        }
+                        className="min-h-[44px] px-4 py-2 rounded-control border border-primary/30 bg-surface hover:bg-primary-soft inline-flex items-center justify-center font-label text-label-md font-medium text-primary cursor-pointer whitespace-nowrap transition-colors duration-150 w-full sm:w-auto"
+                    >
+                        {canManageFinances ? 'Mở Sổ quỹ đối soát' : 'Xem đơn đặt phòng'}
+                    </button>
+                </div>
+            )}
+
             {/* 4 chỉ số phòng nhanh */}
             {(canViewKpi || canViewRev) && (
                 <section
@@ -1155,12 +1181,17 @@ export default function DashboardView({
                                 <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
                                     Thực thu tiền về
                                 </p>
-                                <p className="font-mono text-title-md text-primary font-semibold tabular-nums mt-1 break-words">
+                                <p className="font-mono text-[15px] xl:text-[17px] leading-[24px] text-primary font-semibold tabular-nums mt-1 whitespace-nowrap">
                                     {formatVND(totalCollected)}
                                 </p>
-                                <p className="font-mono text-mono-xs text-on-surface-muted tabular-nums mt-1">
+                                <p className="font-mono text-mono-xs text-on-surface-muted tabular-nums mt-1 whitespace-nowrap">
                                     Cọc đang giữ: {formatVND(totalDepositHolding)}
                                 </p>
+                                {(pendingDepositConfirmationCount > 0 || pendingTransactionCount > 0) && (
+                                    <p className="font-mono text-[11px] text-status-pending-text tabular-nums mt-1">
+                                        {pendingDepositConfirmationCount} đơn chờ xác nhận cọc · {pendingTransactionCount} GD chờ duyệt
+                                    </p>
+                                )}
                             </div>
                             <span className="w-10 h-10 rounded-control bg-primary-soft text-primary flex items-center justify-center shrink-0">
                                 <Wallet size={20} weight="regular" aria-hidden="true" />

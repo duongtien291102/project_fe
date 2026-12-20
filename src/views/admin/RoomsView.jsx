@@ -13,21 +13,42 @@ import {
     Key,
     ListBullets,
     MagnifyingGlass,
+    PencilSimple,
     Plus,
     Receipt,
     Sparkle,
+    Trash,
     UserPlus,
+    WarningCircle,
+    X,
 } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
+import { ApiService } from '../../models/ApiService.js';
 import {
     Button,
+    ConfirmDialog,
     EmptyState,
     SkeletonBlock,
     StatusPill,
     TableSkeletonRows,
 } from '../../components/ui/index.js';
 import PaginationView from '../common/PaginationView.jsx';
+import NewRoomModal from '../modals/NewRoomModal.jsx';
 import RoomTimelineView from './RoomTimelineView.jsx';
+
+const ROOM_TIER_OPTIONS = [
+    { value: 'Standard', label: 'Standard' },
+    { value: 'Superior', label: 'Superior' },
+    { value: 'Suite', label: 'Suite' },
+    { value: 'Villa', label: 'Villa' },
+];
+
+const ACTIVE_BOOKING_STATUSES = new Set([
+    'Đã check-in',
+    'Chờ check-in',
+    'Đang giữ chỗ',
+    'Chờ xác nhận thanh toán',
+]);
 
 function getLocalTodayIso() {
     const now = new Date();
@@ -51,6 +72,9 @@ export default function RoomsView({
     bookings = [],
     checkPermission,
     onOpenNewRoomModal,
+    onOpenEditRoomModal,
+    onUpdateRoom,
+    onDeleteRoom,
     onQuickCheckIn,
     onConfirmCheckIn,
     onOpenCheckoutModal,
@@ -60,14 +84,34 @@ export default function RoomsView({
     const PAGE_SIZE = 10;
     const [searchVal, setSearchVal] = useState('');
     const [statusFilter, setStatusFilter] = useState('ALL');
+    const [tierFilter, setTierFilter] = useState('ALL');
     const [displayMode, setDisplayMode] = useState('list'); // 'list' | 'timeline'
     const [currentPage, setCurrentPage] = useState(1);
     const [loadedCount, setLoadedCount] = useState(PAGE_SIZE);
     const [viewMode, setViewMode] = useState('paginate'); // 'paginate' | 'lazy'
     const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const [editingRoom, setEditingRoom] = useState(null);
+    const [roomToDelete, setRoomToDelete] = useState(null);
+    const [isDeletingRoom, setIsDeletingRoom] = useState(false);
+    const [actionError, setActionError] = useState('');
+    const [localRoomPatches, setLocalRoomPatches] = useState({});
+    const [localDeletedIds, setLocalDeletedIds] = useState(() => new Set());
     const sentinelRef = useRef(null);
 
     const todayIso = getLocalTodayIso();
+
+    const effectiveRooms = useMemo(() => {
+        return rooms
+            .filter((room) => room && !localDeletedIds.has(String(room.id)))
+            .map((room) => {
+                const key = String(room.id);
+                const patch = localRoomPatches[key];
+                if (patch && room.updatedAt === patch.baseUpdatedAt) {
+                    return { ...room, ...patch.data };
+                }
+                return room;
+            });
+    }, [rooms, localDeletedIds, localRoomPatches]);
 
     const upcomingCountByRoom = useMemo(() => {
         const counts = new Map();
@@ -81,13 +125,33 @@ export default function RoomsView({
         return counts;
     }, [bookings, todayIso]);
 
+    const activeBookingRoomIds = useMemo(() => {
+        const ids = new Set();
+        bookings.forEach((b) => {
+            if (!b || !b.roomId) return;
+            if (ACTIVE_BOOKING_STATUSES.has(b.status)) {
+                ids.add(String(b.roomId));
+            }
+        });
+        return ids;
+    }, [bookings]);
+
+    const isRoomProtectedFromDelete = (room) => {
+        if (!room) return false;
+        return (
+            room.status === 'Đang thuê' ||
+            room.status === 'Đã đặt' ||
+            activeBookingRoomIds.has(String(room.id))
+        );
+    };
+
     const canCheckInOut = Boolean(checkPermission?.('room_checkin_checkout'));
     const canCreateBooking = Boolean(checkPermission?.('create_booking'));
     const canClean = Boolean(checkPermission?.('room_cleaning'));
     const canManageRooms = Boolean(checkPermission?.('manage_rooms'));
-    const showActionColumn = canCheckInOut || canCreateBooking || canClean;
+    const showActionColumn = canCheckInOut || canCreateBooking || canClean || canManageRooms;
 
-    const statusCounts = rooms.reduce(
+    const statusCounts = effectiveRooms.reduce(
         (acc, room) => {
             if (room.status === 'Trống') acc.available += 1;
             else if (room.status === 'Đang thuê') acc.occupied += 1;
@@ -99,8 +163,14 @@ export default function RoomsView({
         { available: 0, occupied: 0, reserved: 0, cleaning: 0, maintenance: 0 }
     );
 
-    // Lọc danh sách phòng theo từ khóa và trạng thái
-    const filteredRooms = rooms.filter((room) => {
+    const tierCounts = effectiveRooms.reduce((acc, room) => {
+        const key = String(room.type || '').trim();
+        if (key) acc[key] = (acc[key] || 0) + 1;
+        return acc;
+    }, {});
+
+    // Lọc danh sách phòng theo từ khóa, trạng thái và hạng phòng
+    const filteredRooms = effectiveRooms.filter((room) => {
         const q = searchVal.trim().toLowerCase();
         const matchSearch =
             !q ||
@@ -109,14 +179,17 @@ export default function RoomsView({
             (room.type && room.type.toLowerCase().includes(q)) ||
             (room.currentGuest && room.currentGuest.toLowerCase().includes(q));
         const matchStatus = statusFilter === 'ALL' || room.status === statusFilter;
-        return matchSearch && matchStatus;
+        const matchTier =
+            tierFilter === 'ALL' ||
+            String(room.type || '').toLowerCase() === tierFilter.toLowerCase();
+        return matchSearch && matchStatus && matchTier;
     });
 
     // Tự động đưa về trang 1 và nạp lại 10 mục khi thay đổi điều kiện lọc
     useEffect(() => {
         setCurrentPage(1);
         setLoadedCount(PAGE_SIZE);
-    }, [searchVal, statusFilter]);
+    }, [searchVal, statusFilter, tierFilter]);
 
     // Đảm bảo currentPage hợp lệ khi số trang giảm
     const totalPages = Math.max(1, Math.ceil(filteredRooms.length / PAGE_SIZE));
@@ -133,7 +206,9 @@ export default function RoomsView({
             : filteredRooms.slice(0, loadedCount);
 
     const hasMore = loadedCount < filteredRooms.length;
-    const hasActiveFilter = Boolean(searchVal.trim() || statusFilter !== 'ALL');
+    const hasActiveFilter = Boolean(
+        searchVal.trim() || statusFilter !== 'ALL' || tierFilter !== 'ALL'
+    );
 
     // Xử lý nạp thêm 10 dữ liệu tiếp theo
     const handleLoadMore = () => {
@@ -169,14 +244,113 @@ export default function RoomsView({
     const handleResetFilters = () => {
         setSearchVal('');
         setStatusFilter('ALL');
+        setTierFilter('ALL');
+    };
+
+    const handleEditClick = (room) => {
+        setActionError('');
+        if (onOpenEditRoomModal) {
+            onOpenEditRoomModal(room);
+            return;
+        }
+        setEditingRoom(room);
+    };
+
+    const handleSaveEditedRoom = async (payload) => {
+        setActionError('');
+        if (onUpdateRoom) {
+            const res = await onUpdateRoom(payload);
+            if (!res || res.ok !== false) {
+                setEditingRoom(null);
+            }
+            return res;
+        }
+        const saved = await ApiService.saveRoom({
+            ...(editingRoom || {}),
+            ...payload,
+        });
+        if (!saved) {
+            return {
+                ok: false,
+                message: 'Không thể lưu thay đổi thông tin phòng lên máy chủ.',
+            };
+        }
+        const key = String(saved.id || payload.id);
+        setLocalRoomPatches((prev) => ({
+            ...prev,
+            [key]: {
+                data: saved,
+                baseUpdatedAt: editingRoom?.updatedAt,
+            },
+        }));
+        setEditingRoom(null);
+        return { ok: true, data: saved };
+    };
+
+    const handleRequestDeleteRoom = (room) => {
+        setActionError('');
+        if (isRoomProtectedFromDelete(room)) {
+            setActionError(
+                `Không thể xóa Phòng ${room.id} vì phòng đang ở trạng thái "${room.status}" hoặc còn đơn đặt phòng đang hoạt động.`
+            );
+            return;
+        }
+        setRoomToDelete(room);
+    };
+
+    const handleConfirmDeleteRoom = async () => {
+        if (!roomToDelete || isDeletingRoom) return;
+        const target = roomToDelete;
+        if (isRoomProtectedFromDelete(target)) {
+            setRoomToDelete(null);
+            setActionError(
+                `Không thể xóa Phòng ${target.id} vì phòng đang có khách thuê hoặc đơn đặt phòng đang hoạt động.`
+            );
+            return;
+        }
+        setIsDeletingRoom(true);
+        setActionError('');
+        try {
+            if (onDeleteRoom) {
+                const res = await onDeleteRoom(target.id);
+                if (res && res.ok === false) {
+                    setActionError(
+                        res.message || `Không thể xóa Phòng ${target.id} trên máy chủ.`
+                    );
+                } else {
+                    setLocalDeletedIds((prev) => {
+                        const next = new Set(prev);
+                        next.add(String(target.id));
+                        return next;
+                    });
+                }
+            } else {
+                const ok = await ApiService.deleteRoom(target.id);
+                if (!ok) {
+                    setActionError(
+                        `Không thể xóa Phòng ${target.id} trên máy chủ. Vui lòng thử lại.`
+                    );
+                } else {
+                    setLocalDeletedIds((prev) => {
+                        const next = new Set(prev);
+                        next.add(String(target.id));
+                        return next;
+                    });
+                }
+            }
+        } finally {
+            setIsDeletingRoom(false);
+            setRoomToDelete(null);
+        }
     };
 
     const renderRoomAction = (room, isMobile = false) => {
         const size = isMobile ? 'md' : 'sm';
+        let operationalNode = null;
 
         if (room.status === 'Trống') {
-            if (canCheckInOut && canCreateBooking) {
-                return (
+            if (canCheckInOut || canCreateBooking) {
+                operationalNode = (
                     <Button
                         variant="primary"
                         size={size}
@@ -187,10 +361,7 @@ export default function RoomsView({
                     </Button>
                 );
             }
-            return null;
-        }
-
-        if (room.status === 'Đã đặt') {
+        } else if (room.status === 'Đã đặt') {
             if (canCheckInOut) {
                 const pendingForRoom = bookings
                     .filter((b) => String(b.roomId) === String(room.id) && b.status === 'Chờ check-in')
@@ -201,7 +372,7 @@ export default function RoomsView({
                     });
                 const targetBooking = pendingForRoom[0];
 
-                return (
+                operationalNode = (
                     <Button
                         variant="secondary"
                         size={size}
@@ -216,12 +387,9 @@ export default function RoomsView({
                     </Button>
                 );
             }
-            return null;
-        }
-
-        if (room.status === 'Đang thuê') {
+        } else if (room.status === 'Đang thuê') {
             if (canCheckInOut) {
-                return (
+                operationalNode = (
                     <Button
                         variant="secondary"
                         size={size}
@@ -232,12 +400,9 @@ export default function RoomsView({
                     </Button>
                 );
             }
-            return null;
-        }
-
-        if (room.status === 'Đang dọn') {
+        } else if (room.status === 'Đang dọn') {
             if (canClean) {
-                return (
+                operationalNode = (
                     <Button
                         variant="ghost"
                         size={size}
@@ -249,10 +414,50 @@ export default function RoomsView({
                     </Button>
                 );
             }
-            return null;
         }
 
-        return null;
+        if (!canManageRooms) {
+            return operationalNode;
+        }
+
+        const isProtected = isRoomProtectedFromDelete(room);
+        const deleteTitle = isProtected
+            ? `Không thể xóa phòng đang thuê, đã đặt hoặc còn đơn đặt phòng hoạt động`
+            : `Xóa phòng ${room.id}`;
+
+        return (
+            <div
+                className={
+                    isMobile
+                        ? 'flex flex-wrap items-center justify-end gap-2 w-full'
+                        : 'inline-flex items-center justify-end gap-1.5 flex-wrap'
+                }
+            >
+                {operationalNode}
+                <Button
+                    variant="secondary"
+                    size={size}
+                    leftIcon={<PencilSimple size={15} weight="regular" aria-hidden="true" />}
+                    onClick={() => handleEditClick(room)}
+                    aria-label={`Sửa phòng ${room.id}`}
+                    title={`Sửa thông tin phòng ${room.id}`}
+                >
+                    Sửa
+                </Button>
+                <Button
+                    variant="ghost"
+                    size={size}
+                    disabled={isProtected}
+                    leftIcon={<Trash size={15} weight="regular" aria-hidden="true" />}
+                    onClick={() => handleRequestDeleteRoom(room)}
+                    aria-label={`Xóa phòng ${room.id}`}
+                    title={deleteTitle}
+                    className="text-status-occupied-text hover:bg-status-occupied-bg hover:text-status-occupied-text"
+                >
+                    Xóa
+                </Button>
+            </div>
+        );
     };
 
     const buildRoomMeta = (room) =>
@@ -268,10 +473,35 @@ export default function RoomsView({
 
     return (
         <div id="rooms-management" className="flex flex-col gap-5">
+            {actionError && (
+                <div
+                    role="alert"
+                    className="bg-status-occupied-bg border border-status-occupied-dot/35 rounded-card px-4 py-3 flex items-start justify-between gap-3 text-status-occupied-text"
+                >
+                    <div className="flex items-start gap-2.5 font-body text-body-sm">
+                        <WarningCircle
+                            size={18}
+                            weight="fill"
+                            className="shrink-0 mt-0.5 text-status-occupied-dot"
+                            aria-hidden="true"
+                        />
+                        <span>{actionError}</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setActionError('')}
+                        aria-label="Đóng thông báo lỗi"
+                        className="w-8 h-8 rounded-control flex items-center justify-center hover:bg-surface/60 cursor-pointer shrink-0"
+                    >
+                        <X size={15} weight="bold" aria-hidden="true" />
+                    </button>
+                </div>
+            )}
+
             {/* Filter & Action Bar */}
             <div className="bg-surface border border-hairline rounded-card p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
-                    <div className="relative w-full sm:w-80">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 flex-1 min-w-0">
+                    <div className="relative w-full sm:w-72">
                         <MagnifyingGlass
                             size={17}
                             weight="regular"
@@ -292,14 +522,28 @@ export default function RoomsView({
                         aria-label="Lọc theo trạng thái phòng"
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="min-h-[44px] w-full sm:w-auto sm:min-w-[200px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                        className="min-h-[44px] w-full sm:w-auto sm:min-w-[185px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
-                        <option value="ALL">Tất cả trạng thái ({rooms.length})</option>
+                        <option value="ALL">Tất cả trạng thái ({effectiveRooms.length})</option>
                         <option value="Trống">Trống ({statusCounts.available})</option>
                         <option value="Đang thuê">Đang thuê ({statusCounts.occupied})</option>
                         <option value="Đã đặt">Đã đặt ({statusCounts.reserved})</option>
                         <option value="Đang dọn">Đang dọn ({statusCounts.cleaning})</option>
                         <option value="Bảo trì">Bảo trì ({statusCounts.maintenance})</option>
+                    </select>
+
+                    <select
+                        aria-label="Lọc theo hạng phòng"
+                        value={tierFilter}
+                        onChange={(e) => setTierFilter(e.target.value)}
+                        className="min-h-[44px] w-full sm:w-auto sm:min-w-[170px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                    >
+                        <option value="ALL">Tất cả hạng phòng ({effectiveRooms.length})</option>
+                        {ROOM_TIER_OPTIONS.map((tier) => (
+                            <option key={tier.value} value={tier.value}>
+                                {tier.label} ({tierCounts[tier.value] || 0})
+                            </option>
+                        ))}
                     </select>
                 </div>
 
@@ -307,35 +551,37 @@ export default function RoomsView({
                     <div
                         role="group"
                         aria-label="Chế độ xem phòng"
-                        className="inline-flex items-center p-1 rounded-control bg-surface-recessed border border-hairline w-full sm:w-auto"
+                        className="inline-flex flex-wrap items-center gap-1 p-1 rounded-control bg-surface-recessed border border-hairline w-full sm:w-auto"
                     >
                         <button
                             type="button"
                             onClick={() => setDisplayMode('list')}
                             aria-pressed={displayMode === 'list'}
                             className={[
-                                'min-h-[36px] flex-1 sm:flex-initial px-3 rounded-[8px] inline-flex items-center justify-center gap-1.5 font-label text-[13px] transition-colors duration-150 cursor-pointer whitespace-nowrap',
+                                'min-h-[40px] sm:min-h-[36px] flex-1 sm:flex-initial px-2.5 sm:px-3 rounded-[8px] inline-flex items-center justify-center gap-1.5 font-label text-[13px] transition-colors duration-150 cursor-pointer whitespace-nowrap',
                                 displayMode === 'list'
                                     ? 'bg-surface text-on-surface font-semibold shadow-xs'
                                     : 'text-on-surface-muted hover:text-on-surface',
                             ].join(' ')}
                         >
                             <ListBullets size={16} weight="regular" aria-hidden="true" />
-                            <span>Danh sách phòng</span>
+                            <span className="sm:hidden">Danh sách</span>
+                            <span className="hidden sm:inline">Danh sách phòng</span>
                         </button>
                         <button
                             type="button"
                             onClick={() => setDisplayMode('timeline')}
                             aria-pressed={displayMode === 'timeline'}
                             className={[
-                                'min-h-[36px] flex-1 sm:flex-initial px-3 rounded-[8px] inline-flex items-center justify-center gap-1.5 font-label text-[13px] transition-colors duration-150 cursor-pointer whitespace-nowrap',
+                                'min-h-[40px] sm:min-h-[36px] flex-1 sm:flex-initial px-2.5 sm:px-3 rounded-[8px] inline-flex items-center justify-center gap-1.5 font-label text-[13px] transition-colors duration-150 cursor-pointer whitespace-nowrap',
                                 displayMode === 'timeline'
                                     ? 'bg-surface text-primary font-semibold shadow-xs'
                                     : 'text-on-surface-muted hover:text-on-surface',
                             ].join(' ')}
                         >
                             <CalendarBlank size={16} weight="regular" aria-hidden="true" />
-                            <span>Lịch phòng 14 ngày (Timeline)</span>
+                            <span className="sm:hidden">Timeline 14 ngày</span>
+                            <span className="hidden sm:inline">Lịch phòng 14 ngày (Timeline)</span>
                         </button>
                     </div>
 
@@ -543,7 +789,7 @@ export default function RoomsView({
                                         </p>
                                     )}
 
-                                    <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-hairline">
+                                    <div className="flex flex-col gap-2.5 pt-2.5 border-t border-hairline">
                                         <span className="font-mono text-mono-md font-medium text-on-surface tabular-nums">
                                             {formatVND(room.price)}
                                             <span className="text-mono-xs text-on-surface-subtle font-normal">
@@ -595,7 +841,7 @@ export default function RoomsView({
                 )}
 
                 {/* Pagination Footer */}
-                <div className="bg-surface border border-hairline rounded-card overflow-hidden md:border-0 md:rounded-none">
+                <div className="bg-surface border border-hairline rounded-card overflow-hidden md:border-0 md:rounded-none [&_nav_button]:min-h-[44px] [&_nav_button]:min-w-[44px] sm:[&_nav_button]:min-h-[36px] sm:[&_nav_button]:min-w-[36px] [&_[role='group']_button]:min-h-[44px] sm:[&_[role='group']_button]:min-h-[36px]">
                     <PaginationView
                         currentPage={currentPage}
                         pageSize={PAGE_SIZE}
@@ -612,6 +858,36 @@ export default function RoomsView({
                 </div>
             </div>
             )}
+
+            {/* Local Edit Room Modal fallback (when App.jsx doesn't supply onOpenEditRoomModal) */}
+            {editingRoom && !onOpenEditRoomModal && (
+                <NewRoomModal
+                    isOpen
+                    roomToEdit={editingRoom}
+                    existingRooms={effectiveRooms}
+                    onClose={() => setEditingRoom(null)}
+                    onUpdateRoom={handleSaveEditedRoom}
+                />
+            )}
+
+            {/* Delete Room Confirmation Dialog */}
+            <ConfirmDialog
+                isOpen={Boolean(roomToDelete)}
+                onClose={() => {
+                    if (!isDeletingRoom) setRoomToDelete(null);
+                }}
+                onConfirm={handleConfirmDeleteRoom}
+                tone="danger"
+                isLoading={isDeletingRoom}
+                title={roomToDelete ? `Xóa phòng ${roomToDelete.id}?` : 'Xóa phòng?'}
+                description={
+                    roomToDelete
+                        ? `Bạn có chắc chắn muốn gỡ Phòng ${roomToDelete.id} (${roomToDelete.name}) khỏi danh mục hệ thống? Thao tác này không thể hoàn tác.`
+                        : undefined
+                }
+                confirmLabel="Xóa phòng"
+                cancelLabel="Hủy bỏ"
+            />
         </div>
     );
 }

@@ -13,9 +13,20 @@ import {
     LockSimple,
     Plus,
     ShieldCheck,
+    Trash,
 } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
-import { Button, EmptyState } from '../../components/ui/index.js';
+import { Button, ConfirmDialog, EmptyState } from '../../components/ui/index.js';
+
+const PROTECTED_SYSTEM_ROLES = new Set([
+    'ROLE_SYSADMIN',
+    'ROLE_ADMIN',
+    'ROLE_MANAGER',
+    'ROLE_RECEPTIONIST',
+    'ROLE_CASHIER',
+    'ROLE_HOUSEKEEPING',
+    'ROLE_USER',
+]);
 
 export default function PermissionsView({
     rolesConfig = [],
@@ -24,8 +35,13 @@ export default function PermissionsView({
     onOpenNewRoleModal,
     onResetRolesMatrix,
     onSavePermissions,
+    onDeleteRole,
+    isSavingPermissions = false,
+    dirtyRolesCount = 0,
 }) {
     const [selectedRoleId, setSelectedRoleId] = useState('');
+    const [rolePendingDelete, setRolePendingDelete] = useState(null);
+    const [isDeletingRole, setIsDeletingRole] = useState(false);
 
     useEffect(() => {
         if (rolesConfig.length === 0) {
@@ -55,8 +71,22 @@ export default function PermissionsView({
         [rolesConfig, selectedRoleId]
     );
 
-    const selectedIsSysAdmin =
-        Boolean(selectedRole) && normalizeRoleId(selectedRole.id) === 'ROLE_SYSADMIN';
+    const selectedCanonicalId = selectedRole ? normalizeRoleId(selectedRole.id) : '';
+    const selectedIsSysAdmin = selectedCanonicalId === 'ROLE_SYSADMIN';
+    const selectedIsSystemRole = PROTECTED_SYSTEM_ROLES.has(selectedCanonicalId);
+
+    const handleConfirmDeleteRole = async () => {
+        if (!rolePendingDelete || !onDeleteRole) return;
+        setIsDeletingRole(true);
+        try {
+            const res = await onDeleteRole(rolePendingDelete.id);
+            if (res?.ok !== false) {
+                setRolePendingDelete(null);
+            }
+        } finally {
+            setIsDeletingRole(false);
+        }
+    };
 
     const selectedGrantedCount = useMemo(() => {
         if (!selectedRole) return 0;
@@ -69,9 +99,9 @@ export default function PermissionsView({
     }, [selectedRole, permissionGroups]);
 
     return (
-        <div id="permissions-config" className="flex flex-col gap-5">
-            {/* Toolbar */}
-            <div className="bg-surface border border-hairline rounded-card p-4 sm:p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div id="permissions-config" className="scroll-mt-20 flex flex-col gap-5">
+            {/* Toolbar — dính ngay dưới topbar h-16 để không bị che khi cuộn */}
+            <div className="scroll-mt-20 md:sticky md:top-16 z-20 bg-surface/95 backdrop-blur-sm [@media(prefers-reduced-transparency:reduce)]:bg-surface border border-hairline rounded-card p-4 sm:p-5 shadow-card flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div className="min-w-0 flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2.5">
                         <h2 className="font-headline text-title-md text-on-surface">
@@ -80,9 +110,14 @@ export default function PermissionsView({
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-recessed border border-hairline font-mono text-mono-xs text-on-surface-muted tabular-nums">
                             {totalPermissions} quyền · {permissionGroups.length} nhóm · {rolesConfig.length} vai trò
                         </span>
+                        {dirtyRolesCount > 0 && (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-status-pending-bg border border-status-pending-dot/40 font-mono text-mono-xs font-semibold text-status-pending-text tabular-nums">
+                                {dirtyRolesCount} vai trò chưa lưu
+                            </span>
+                        )}
                     </div>
                     <p className="font-body text-body-sm text-on-surface-muted">
-                        ROLE_SYSADMIN luôn giữ toàn quyền và được bảo vệ khỏi chỉnh sửa trực tiếp.
+                        7 vai trò hệ thống được bảo vệ khỏi xóa; ROLE_SYSADMIN luôn giữ toàn quyền.
                     </p>
                 </div>
 
@@ -112,6 +147,7 @@ export default function PermissionsView({
                     <Button
                         variant="primary"
                         size="md"
+                        loading={isSavingPermissions}
                         leftIcon={<FloppyDisk size={16} weight="regular" aria-hidden="true" />}
                         onClick={onSavePermissions}
                     >
@@ -156,46 +192,85 @@ export default function PermissionsView({
                 <>
                     {/* Desktop Sticky Matrix Table */}
                     <div className="hidden md:block bg-surface border border-hairline rounded-card overflow-hidden">
-                        <div className="overflow-x-auto">
+                        <div
+                            tabIndex={0}
+                            role="region"
+                            aria-label="Ma trận phân quyền RBAC"
+                            className="overflow-x-auto"
+                        >
                             <table
                                 id="permissionsMatrixTable"
                                 className="w-full text-left border-collapse"
                             >
                                 <thead>
                                     <tr className="bg-surface-recessed border-b border-hairline">
-                                        <th className="sticky left-0 z-20 bg-surface-recessed border-r border-hairline px-4 py-3 min-w-[290px] font-mono text-mono-xs uppercase text-on-surface-muted">
+                                        <th className="sticky left-0 z-20 bg-surface-recessed border-r border-hairline px-3.5 py-2.5 w-[232px] min-w-[216px] max-w-[250px] font-mono text-mono-xs uppercase text-on-surface-muted">
                                             Nhóm &amp; Quyền hạn
                                         </th>
                                         {rolesConfig.map((r) => {
-                                            const isSysAdmin =
-                                                normalizeRoleId(r.id) === 'ROLE_SYSADMIN';
+                                            const canonicalId = normalizeRoleId(r.id);
+                                            const isSysAdmin = canonicalId === 'ROLE_SYSADMIN';
+                                            const isCustomRole =
+                                                !PROTECTED_SYSTEM_ROLES.has(canonicalId);
+                                            const shortRoleId = String(r.id || '').replace(
+                                                /^ROLE_/,
+                                                ''
+                                            );
                                             return (
                                                 <th
                                                     key={r.id}
-                                                    className="min-w-[144px] px-3 py-3 text-center align-middle"
+                                                    className="min-w-[96px] max-w-[116px] px-1.5 py-2.5 text-center align-top"
                                                 >
                                                     <div className="flex flex-col items-center gap-1">
-                                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface border border-hairline font-label text-[12px] font-medium text-on-surface whitespace-nowrap">
+                                                        <div className="flex items-center justify-center gap-1 max-w-full">
                                                             <span
-                                                                aria-hidden="true"
-                                                                className="w-2 h-2 rounded-full shrink-0"
-                                                                style={{
-                                                                    backgroundColor:
-                                                                        r.badgeColor || '#0F5132',
-                                                                }}
-                                                            />
-                                                            <span>{r.name}</span>
-                                                            {isSysAdmin && (
-                                                                <LockSimple
-                                                                    size={12}
-                                                                    weight="fill"
-                                                                    aria-label="Vai trò được bảo vệ"
-                                                                    className="text-primary shrink-0"
+                                                                title={`${r.name} (${r.id})`}
+                                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface border border-hairline font-label text-[11px] leading-[14px] font-semibold text-on-surface max-w-full"
+                                                            >
+                                                                <span
+                                                                    aria-hidden="true"
+                                                                    className="w-2 h-2 rounded-full shrink-0"
+                                                                    style={{
+                                                                        backgroundColor:
+                                                                            r.badgeColor ||
+                                                                            '#0F5132',
+                                                                    }}
                                                                 />
+                                                                <span className="line-clamp-2 break-words">
+                                                                    {r.name}
+                                                                </span>
+                                                                {isSysAdmin && (
+                                                                    <LockSimple
+                                                                        size={11}
+                                                                        weight="fill"
+                                                                        aria-label="Vai trò được bảo vệ"
+                                                                        className="text-primary shrink-0"
+                                                                    />
+                                                                )}
+                                                            </span>
+                                                            {isCustomRole && onDeleteRole && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        setRolePendingDelete(r)
+                                                                    }
+                                                                    title={`Xóa vai trò tùy chỉnh ${r.name}`}
+                                                                    aria-label={`Xóa vai trò ${r.name}`}
+                                                                    className="w-6 h-6 rounded-[6px] inline-flex items-center justify-center text-on-surface-subtle hover:text-status-occupied-text hover:bg-status-occupied-bg transition-colors shrink-0 cursor-pointer"
+                                                                >
+                                                                    <Trash
+                                                                        size={13}
+                                                                        weight="regular"
+                                                                        aria-hidden="true"
+                                                                    />
+                                                                </button>
                                                             )}
-                                                        </span>
-                                                        <span className="font-mono text-mono-xs text-on-surface-subtle font-normal">
-                                                            {r.id}
+                                                        </div>
+                                                        <span
+                                                            title={r.id}
+                                                            className="font-mono text-[10px] leading-[13px] text-on-surface-subtle font-normal truncate max-w-[100px]"
+                                                        >
+                                                            {shortRoleId}
                                                         </span>
                                                     </div>
                                                 </th>
@@ -208,7 +283,7 @@ export default function PermissionsView({
                                     {permissionGroups.map((group, gIdx) => (
                                         <React.Fragment key={group.groupName || gIdx}>
                                             <tr className="bg-canvas">
-                                                <td className="sticky left-0 z-10 bg-canvas border-r border-hairline px-4 py-2 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
+                                                <td className="sticky left-0 z-10 bg-canvas border-r border-hairline px-3.5 py-2 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
                                                     <span className="inline-flex items-center gap-2">
                                                         <FolderSimple
                                                             size={14}
@@ -230,16 +305,16 @@ export default function PermissionsView({
                                                     key={perm.key}
                                                     className="group hover:bg-canvas/70 transition-colors duration-150"
                                                 >
-                                                    <td className="sticky left-0 z-10 bg-surface group-hover:bg-canvas border-r border-hairline px-4 py-3 align-top transition-colors duration-150">
-                                                        <div className="font-body text-body-sm font-medium text-on-surface">
+                                                    <td className="sticky left-0 z-10 bg-surface group-hover:bg-canvas border-r border-hairline px-3.5 py-2.5 align-top transition-colors duration-150">
+                                                        <div className="font-body text-[13px] leading-[18px] font-medium text-on-surface">
                                                             {perm.label}
                                                         </div>
                                                         {perm.desc && (
-                                                            <div className="font-body text-[12px] leading-[17px] text-on-surface-subtle mt-0.5">
+                                                            <div className="font-body text-[11px] leading-[15px] text-on-surface-subtle mt-0.5">
                                                                 {perm.desc}
                                                             </div>
                                                         )}
-                                                        <div className="font-mono text-mono-xs text-on-surface-subtle mt-1">
+                                                        <div className="font-mono text-[10px] leading-[14px] text-on-surface-subtle mt-0.5">
                                                             {perm.key}
                                                         </div>
                                                     </td>
@@ -255,11 +330,11 @@ export default function PermissionsView({
                                                         return (
                                                             <td
                                                                 key={r.id}
-                                                                className="px-3 py-2 text-center align-middle"
+                                                                className="px-1.5 py-1.5 text-center align-middle"
                                                             >
                                                                 <label
                                                                     className={[
-                                                                        'min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-control transition-colors duration-150',
+                                                                        'min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-control transition-colors duration-150',
                                                                         isSysAdmin
                                                                             ? 'cursor-not-allowed'
                                                                             : 'cursor-pointer hover:bg-primary-soft/60',
@@ -350,6 +425,18 @@ export default function PermissionsView({
                                         Vai trò hệ thống này luôn giữ toàn quyền và không thể tắt quyền.
                                     </p>
                                 )}
+
+                                {!selectedIsSystemRole && onDeleteRole && (
+                                    <Button
+                                        variant="danger"
+                                        size="sm"
+                                        leftIcon={<Trash size={15} weight="regular" aria-hidden="true" />}
+                                        onClick={() => setRolePendingDelete(selectedRole)}
+                                        className="self-start"
+                                    >
+                                        Xóa vai trò
+                                    </Button>
+                                )}
                             </div>
                         )}
 
@@ -420,6 +507,28 @@ export default function PermissionsView({
                     </div>
                 </>
             )}
+
+            <ConfirmDialog
+                isOpen={Boolean(rolePendingDelete)}
+                onClose={() => {
+                    if (!isDeletingRole) setRolePendingDelete(null);
+                }}
+                onConfirm={handleConfirmDeleteRole}
+                tone="danger"
+                title={
+                    rolePendingDelete
+                        ? `Xóa vai trò "${rolePendingDelete.name}"?`
+                        : 'Xóa vai trò?'
+                }
+                description={
+                    rolePendingDelete
+                        ? `Bạn có chắc muốn xóa vai trò tùy chỉnh ${rolePendingDelete.id}? Thao tác sẽ bị từ chối nếu vẫn còn nhân sự hoặc tài khoản đang sử dụng vai trò này.`
+                        : ''
+                }
+                confirmLabel="Xóa vai trò"
+                cancelLabel="Hủy bỏ"
+                isLoading={isDeletingRole}
+            />
         </div>
     );
 }
