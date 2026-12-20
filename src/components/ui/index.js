@@ -1,4 +1,5 @@
 export { Button } from './Button.jsx';
+export { BrandMark } from './BrandMark.jsx';
 export { StatusPill, STATUS_CONFIG } from './StatusPill.jsx';
 export { ModalShell } from './ModalShell.jsx';
 export {
