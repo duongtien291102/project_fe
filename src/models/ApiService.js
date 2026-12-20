@@ -158,7 +158,7 @@ export const ApiService = {
         }
     },
 
-    async getRoomsAvailability({ checkIn, checkOut, type = 'ALL', guests } = {}) {
+    async getRoomsAvailability({ checkIn, checkOut, type = 'ALL', guests } = {}, { signal } = {}) {
         try {
             const params = new URLSearchParams();
             if (checkIn) params.set('checkIn', checkIn);
@@ -168,12 +168,16 @@ export const ApiService = {
                 params.set('guests', String(guests));
             }
             const res = await apiFetch(`${API_BASE_URL}/public/rooms/availability?${params.toString()}`, {
-                headers: getAuthHeaders()
+                headers: getAuthHeaders(),
+                signal
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return Array.isArray(json.data) ? json.data : [];
         } catch (err) {
+            if (err?.name === 'AbortError' || signal?.aborted) {
+                return { __aborted: true };
+            }
             console.warn('[ApiService] Không thể lấy rooms availability từ BE:', err);
             return null;
         }
@@ -336,15 +340,30 @@ export const ApiService = {
         }
     },
 
-    async updateBookingStatus(bookingId, status, paidAmount, remainingAmount) {
+    async updateBookingStatus(bookingId, status, optionsOrPaidAmount, legacyRemainingAmount) {
         try {
             const params = new URLSearchParams({ status });
-            if (paidAmount !== undefined && paidAmount !== null) {
-                params.append('paidAmount', String(paidAmount));
+            let paidAmount;
+            let remainingAmount;
+            let minibar;
+
+            if (optionsOrPaidAmount !== null && typeof optionsOrPaidAmount === 'object') {
+                ({ minibar, paidAmount, remainingAmount } = optionsOrPaidAmount);
+            } else {
+                paidAmount = optionsOrPaidAmount;
+                remainingAmount = legacyRemainingAmount;
             }
-            if (remainingAmount !== undefined && remainingAmount !== null) {
-                params.append('remainingAmount', String(remainingAmount));
+
+            if (paidAmount !== undefined && paidAmount !== null && Number.isFinite(Number(paidAmount))) {
+                params.append('paidAmount', String(Number(paidAmount)));
             }
+            if (remainingAmount !== undefined && remainingAmount !== null && Number.isFinite(Number(remainingAmount))) {
+                params.append('remainingAmount', String(Number(remainingAmount)));
+            }
+            if (minibar !== undefined && minibar !== null && Number.isFinite(Number(minibar)) && Number(minibar) >= 0) {
+                params.append('minibar', String(Number(minibar)));
+            }
+
             const res = await apiFetch(`${API_BASE_URL}/public/bookings/${encodeURIComponent(bookingId)}/status?${params.toString()}`, {
                 method: 'PUT',
                 headers: getAuthHeaders()
@@ -377,6 +396,56 @@ export const ApiService = {
             return json.data || [];
         } catch (err) {
             console.warn('[ApiService] Không thể lấy transactions từ BE:', err);
+            return null;
+        }
+    },
+
+    async fetchFinancialSummary() {
+        try {
+            const res = await apiFetch(`${API_BASE_URL}/public/transactions/summary`, {
+                headers: getAuthHeaders()
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const json = await res.json();
+            return json.data || null;
+        } catch (err) {
+            console.warn('[ApiService] Không thể lấy tổng hợp tài chính từ BE:', err);
+            return null;
+        }
+    },
+
+    async fetchTransactionsPaged({ page = 0, size = 50, search, method, status, year, month } = {}, { signal } = {}) {
+        try {
+            const params = new URLSearchParams();
+            params.set('page', String(Math.max(0, Number(page) || 0)));
+            params.set('size', String(Math.max(1, Number(size) || 50)));
+            if (search !== undefined && search !== null && String(search).trim() !== '') {
+                params.set('search', String(search).trim());
+            }
+            if (method && String(method).trim() !== '' && String(method).trim().toUpperCase() !== 'ALL') {
+                params.set('method', String(method).trim());
+            }
+            if (status && String(status).trim() !== '' && String(status).trim().toUpperCase() !== 'ALL') {
+                params.set('status', String(status).trim());
+            }
+            if (year !== undefined && year !== null && String(year).trim() !== '' && String(year).trim().toUpperCase() !== 'ALL') {
+                params.set('year', String(year).trim());
+            }
+            if (month !== undefined && month !== null && String(month).trim() !== '' && String(month).trim().toUpperCase() !== 'ALL') {
+                params.set('month', String(month).trim());
+            }
+            const res = await apiFetch(`${API_BASE_URL}/public/transactions/paged?${params.toString()}`, {
+                headers: getAuthHeaders(),
+                signal
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const json = await res.json();
+            return json.data || null;
+        } catch (err) {
+            if (err?.name === 'AbortError' || signal?.aborted) {
+                return { __aborted: true };
+            }
+            console.warn('[ApiService] Không thể lấy transactions phân trang từ BE:', err);
             return null;
         }
     },
@@ -475,6 +544,28 @@ export const ApiService = {
         }
     },
 
+    async deleteRole(roleId) {
+        try {
+            const res = await apiFetch(`${API_BASE_URL}/public/roles/${encodeURIComponent(roleId)}`, {
+                method: 'DELETE',
+                headers: getAuthHeaders()
+            });
+            const json = await res.json().catch(() => ({}));
+            return {
+                ok: res.ok && json.success !== false,
+                status: res.status,
+                message: json.message || (res.ok ? 'Đã xóa vai trò thành công' : `HTTP ${res.status}`)
+            };
+        } catch (err) {
+            console.warn('[ApiService] Lỗi xóa role trên BE:', err);
+            return {
+                ok: false,
+                status: 0,
+                message: 'Không thể kết nối tới máy chủ Backend.'
+            };
+        }
+    },
+
     async getStaff() {
         try {
             const res = await apiFetch(`${API_BASE_URL}/public/staff`, {
@@ -533,7 +624,9 @@ export const ApiService = {
         }
     },
 
-    async subscribeNotifications(token, { onEvent, onOpen, onError, signal } = {}) {
+    async subscribeNotifications(token, { onEvent, onOpen, onHeartbeat, onError, signal } = {}) {
+        let reader = null;
+        let onAbort = null;
         try {
             const headers = {
                 Accept: 'text/event-stream',
@@ -545,16 +638,27 @@ export const ApiService = {
                 signal
             });
             if (!res.ok || !res.body) {
-                if (onError) onError(new Error(`HTTP ${res.status}`));
+                const err = new Error(`HTTP ${res.status}`);
+                err.status = res.status;
+                if (!signal?.aborted && onError) onError(err);
                 return;
             }
+            if (signal?.aborted) return;
             if (onOpen) onOpen();
 
-            const reader = res.body.getReader();
+            reader = res.body.getReader();
+            if (signal) {
+                onAbort = () => {
+                    reader?.cancel().catch(() => {});
+                };
+                signal.addEventListener('abort', onAbort, { once: true });
+            }
+
             const decoder = new TextDecoder('utf-8');
             let buffer = '';
 
             while (true) {
+                if (signal?.aborted) break;
                 const { done, value } = await reader.read();
                 if (done) break;
 
@@ -566,16 +670,24 @@ export const ApiService = {
                     sepIdx = buffer.indexOf('\n\n');
 
                     let eventName = 'message';
+                    let isCommentHeartbeat = false;
                     const dataLines = [];
                     rawEvent.split('\n').forEach(line => {
-                        if (line.startsWith('event:')) {
+                        if (line.startsWith(':')) {
+                            isCommentHeartbeat = true;
+                        } else if (line.startsWith('event:')) {
                             eventName = line.slice(6).trim();
                         } else if (line.startsWith('data:')) {
                             dataLines.push(line.slice(5).trim());
                         }
                     });
 
-                    if (dataLines.length > 0 && eventName !== 'ping' && eventName !== 'connected') {
+                    if (isCommentHeartbeat || eventName === 'ping' || eventName === 'connected') {
+                        onHeartbeat?.(isCommentHeartbeat ? 'comment' : eventName);
+                        continue;
+                    }
+
+                    if (dataLines.length > 0) {
                         const rawData = dataLines.join('\n');
                         try {
                             const parsed = JSON.parse(rawData);
@@ -597,6 +709,22 @@ export const ApiService = {
                 return;
             }
             if (onError) onError(err);
+        } finally {
+            if (signal && onAbort) {
+                signal.removeEventListener('abort', onAbort);
+            }
+            if (reader) {
+                try {
+                    await reader.cancel();
+                } catch {
+                    // Ignore cancel error on closed stream
+                }
+                try {
+                    reader.releaseLock();
+                } catch {
+                    // Ignore release error
+                }
+            }
         }
     },
 

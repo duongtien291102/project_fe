@@ -20,6 +20,7 @@ import NavbarView from './views/landing/NavbarView.jsx';
 import HeroView from './views/landing/HeroView.jsx';
 import LandingRoomsView from './views/landing/LandingRoomsView.jsx';
 import RoomDetailView from './views/landing/RoomDetailView.jsx';
+import PolicyDetailView from './views/landing/PolicyDetailView.jsx';
 import AmenitiesBentoView from './views/landing/AmenitiesBentoView.jsx';
 import FooterView from './views/landing/FooterView.jsx';
 
@@ -42,7 +43,9 @@ export default function App() {
     const pendingBookingsCount = ctrl.bookings.filter(
         b => b.status === 'Chờ check-in' || b.status === 'Đang giữ chỗ'
     ).length;
-    const pendingTransactionsCount = ctrl.transactions.filter(t => t.status === 'Chờ xác nhận').length;
+    const pendingTransactionsCount =
+        ctrl.financialSummary?.pendingTransactionCount ??
+        ctrl.transactions.filter(t => t.status === 'Chờ xác nhận').length;
 
     const landingRoomSource =
         Array.isArray(ctrl.availabilityRooms) && ctrl.availabilityRooms.length > 0
@@ -54,6 +57,24 @@ export default function App() {
           ctrl.rooms.find(r => String(r.id) === String(ctrl.selectedRoomId)) ||
           null
         : null;
+
+    const handleSwitchActiveStaff = id => {
+        if (!ctrl.isSysAdminUser) return;
+        ctrl.setActiveStaffId(id);
+        const targetStaff = ctrl.staffUsers.find(s => s.id === id);
+        ctrl.addToast(
+            'Chuyển vai trò thành công',
+            `Đang thao tác với tư cách: ${targetStaff?.name || id}`,
+            'info'
+        );
+    };
+
+    const isOnSubpage = Boolean(ctrl.selectedRoomId || ctrl.selectedPolicySlug);
+    const handleNavigateFromSubpage = ctrl.selectedPolicySlug
+        ? href => ctrl.handleClosePolicy(href)
+        : ctrl.selectedRoomId
+          ? href => ctrl.handleCloseRoomDetail(href)
+          : undefined;
 
     return (
         <div className="grand-hotel-react-app min-h-[100dvh] bg-canvas text-on-surface">
@@ -68,13 +89,22 @@ export default function App() {
                         onOpenMyBookings={() => ctrl.openModal('myBookings')}
                         onEnterAdmin={() => ctrl.handleSetViewMode('admin')}
                         onLogout={ctrl.handleLogout}
-                        onNavigateSection={
-                            ctrl.selectedRoomId ? href => ctrl.handleCloseRoomDetail(href) : undefined
-                        }
+                        isSubpage={isOnSubpage}
+                        onNavigateSection={handleNavigateFromSubpage}
                     />
 
                     <main className="flex-1">
-                        {ctrl.selectedRoomId ? (
+                        {ctrl.selectedPolicySlug ? (
+                            <PolicyDetailView
+                                policySlug={ctrl.selectedPolicySlug}
+                                currentUser={ctrl.currentUser}
+                                onBack={ctrl.handleClosePolicy}
+                                onSelectPolicy={ctrl.handleSelectPolicy}
+                                onOpenAuthModal={() => ctrl.openModal('auth')}
+                                onOpenCustomerProfile={() => ctrl.openModal('customerProfile')}
+                                onNotify={ctrl.addToast}
+                            />
+                        ) : ctrl.selectedRoomId ? (
                             <RoomDetailView
                                 room={selectedDetailRoom}
                                 roomId={ctrl.selectedRoomId}
@@ -112,7 +142,11 @@ export default function App() {
                         )}
                     </main>
 
-                    <FooterView onShowPolicy={(title, detail) => ctrl.addToast(title, detail, 'info')} />
+                    <FooterView
+                        activePolicySlug={ctrl.selectedPolicySlug}
+                        onOpenPolicy={ctrl.handleSelectPolicy}
+                        onNavigateSection={handleNavigateFromSubpage}
+                    />
                 </div>
             ) : (
                 <div id="admin-view" className="min-h-[100dvh] bg-canvas text-on-surface flex">
@@ -127,6 +161,11 @@ export default function App() {
                         onLogout={ctrl.handleLogout}
                         pendingBookingsCount={pendingBookingsCount}
                         pendingTransactionsCount={pendingTransactionsCount}
+                        staffUsers={ctrl.staffUsers}
+                        rolesConfig={ctrl.rolesConfig}
+                        activeStaffId={ctrl.activeStaffId}
+                        currentUser={ctrl.currentUser}
+                        onSwitchActiveStaff={handleSwitchActiveStaff}
                     />
 
                     <div className="flex-1 min-w-0 flex flex-col min-h-[100dvh]">
@@ -145,15 +184,7 @@ export default function App() {
                             bellShakeTick={ctrl.bellShakeTick}
                             onNotificationClick={ctrl.handleNotificationClick}
                             onMarkAllNotificationsRead={ctrl.handleMarkAllNotificationsRead}
-                            onSwitchActiveStaff={id => {
-                                if (!ctrl.isSysAdminUser) return;
-                                ctrl.setActiveStaffId(id);
-                                ctrl.addToast(
-                                    'Chuyển vai trò thành công',
-                                    `Đang thao tác với tư cách: ${ctrl.staffUsers.find(s => s.id === id)?.name}`,
-                                    'info'
-                                );
-                            }}
+                            onSwitchActiveStaff={handleSwitchActiveStaff}
                             onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
                         />
 
@@ -163,6 +194,7 @@ export default function App() {
                                     rooms={ctrl.rooms}
                                     bookings={ctrl.bookings}
                                     transactions={ctrl.transactions}
+                                    financialSummary={ctrl.financialSummary}
                                     historicalRevenue={ctrl.historicalRevenue}
                                     checkPermission={ctrl.checkPermission}
                                     onNavigateTab={ctrl.handleTabChange}
@@ -176,6 +208,9 @@ export default function App() {
                                     bookings={ctrl.bookings}
                                     checkPermission={ctrl.checkPermission}
                                     onOpenNewRoomModal={() => ctrl.openModal('newRoom')}
+                                    onOpenEditRoomModal={room => ctrl.openModal('newRoom', { room })}
+                                    onUpdateRoom={ctrl.handleUpdateRoom}
+                                    onDeleteRoom={ctrl.handleDeleteRoom}
                                     onQuickCheckIn={ctrl.handleQuickCheckIn}
                                     onConfirmCheckIn={ctrl.handleConfirmCheckIn}
                                     onOpenCheckoutModal={ctrl.handleOpenCheckoutModal}
@@ -187,6 +222,7 @@ export default function App() {
                             {ctrl.adminTab === 'bookings-management' && (
                                 <BookingsView
                                     bookings={ctrl.bookings}
+                                    financialSummary={ctrl.financialSummary}
                                     checkPermission={ctrl.checkPermission}
                                     onQuickWalkInBooking={() => ctrl.handleQuickCheckIn()}
                                     onOpenCccdView={b => ctrl.openModal('adminCccdView', b)}
@@ -212,6 +248,11 @@ export default function App() {
                                 <LedgerView
                                     transactions={ctrl.transactions}
                                     bookings={ctrl.bookings}
+                                    financialSummary={ctrl.financialSummary}
+                                    transactionsPage={ctrl.transactionsPage}
+                                    isLoadingTransactionsPage={ctrl.isLoadingTransactionsPage}
+                                    fetchTransactionsPaged={ctrl.fetchTransactionsPaged}
+                                    fetchFinancialSummary={ctrl.fetchFinancialSummary}
                                     checkPermission={ctrl.checkPermission}
                                     onOpenManualTxModal={() => ctrl.openModal('manualTx')}
                                     onConfirmTransaction={ctrl.handleConfirmTransaction}
@@ -238,6 +279,9 @@ export default function App() {
                                     onOpenNewRoleModal={() => ctrl.openModal('newRole')}
                                     onResetRolesMatrix={ctrl.handleResetRolesMatrix}
                                     onSavePermissions={ctrl.handleSavePermissions}
+                                    onDeleteRole={ctrl.handleDeleteRole}
+                                    isSavingPermissions={ctrl.isSavingPermissions}
+                                    dirtyRolesCount={ctrl.dirtyRolesCount}
                                 />
                             )}
 
@@ -271,6 +315,7 @@ export default function App() {
                 onConfirmChangeRoom={ctrl.handleConfirmChangeRoom}
                 onCreateManualTx={ctrl.handleCreateManualTx}
                 onCreateRoom={ctrl.handleCreateRoom}
+                onUpdateRoom={ctrl.handleUpdateRoom}
                 onSaveStaff={ctrl.handleSaveStaff}
                 onCreateRole={ctrl.handleCreateRole}
                 bookings={ctrl.bookings}

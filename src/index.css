@@ -137,6 +137,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.policy-breadcrumb > ol > li + li::before {
+  content: "/";
+  content: "/" / "";
+  margin-inline-end: 0.5rem;
+  color: var(--color-on-surface-subtle);
+}
+
 @keyframes skeleton-sweep {
   0% {
     transform: translateX(-100%);
