@@ -7,33 +7,26 @@
 
 import React from 'react';
 import { EnvelopeSimple, IdentificationCard, MapPin, Phone, QrCode, ShieldCheck } from '@phosphor-icons/react';
+import { LEGAL_POLICY_LIST } from '../../models/PolicyModel.js';
 
-const LEGAL_NOTES = [
-    {
-        title: 'Quy định lưu trú CCCD',
-        detail: 'Khách lưu trú thực hiện định danh CCCD 2 mặt trực tuyến hoặc xuất trình giấy tờ hợp lệ khi nhận phòng theo quy định cư trú hiện hành.',
-        Icon: IdentificationCard,
-    },
-    {
-        title: 'Cổng thanh toán VietQR NAPAS',
-        detail: 'Hỗ trợ chuyển khoản VietQR 24/7 tới tài khoản MB Bank 098888899 với xác nhận đối soát trực tiếp từ bộ phận tài chính.',
-        Icon: QrCode,
-    },
-    {
-        title: 'Chính sách bảo mật',
-        detail: 'Thông tin cá nhân và ảnh CCCD được mã hóa lưu trữ nội bộ, chỉ phục vụ nghiệp vụ lưu trú khách sạn.',
-        Icon: ShieldCheck,
-    },
-];
+const POLICY_ICONS = {
+    cccd: IdentificationCard,
+    vietqr: QrCode,
+    privacy: ShieldCheck,
+};
 
-export default function FooterView({ onShowPolicy }) {
-    const handlePolicyClick = (title, detail) => {
-        if (onShowPolicy) {
-            onShowPolicy(title, detail);
-            return;
+export default function FooterView({ activePolicySlug = null, onOpenPolicy, onNavigateSection }) {
+    const handleSectionClick = (event, href) => {
+        if (onNavigateSection) {
+            event.preventDefault();
+            onNavigateSection(href);
         }
-        if (typeof document !== 'undefined') {
-            document.getElementById('amenities')?.scrollIntoView({ behavior: 'smooth' });
+    };
+
+    const handlePolicyClick = (event, slug) => {
+        if (onOpenPolicy) {
+            event.preventDefault();
+            onOpenPolicy(slug);
         }
     };
 
@@ -45,6 +38,7 @@ export default function FooterView({ onShowPolicy }) {
                     <div className="flex flex-col gap-3">
                         <a
                             href="#home"
+                            onClick={(e) => handleSectionClick(e, '#home')}
                             className="inline-flex flex-col leading-none w-fit rounded-control py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                             <span className="font-headline text-[15px] font-semibold tracking-[0.08em] text-on-surface">
@@ -84,18 +78,21 @@ export default function FooterView({ onShowPolicy }) {
                         </h3>
                         <a
                             href="#home"
+                            onClick={(e) => handleSectionClick(e, '#home')}
                             className="min-h-[44px] inline-flex items-center font-body text-body-sm text-on-surface-muted hover:text-primary transition-colors duration-150 w-fit"
                         >
                             Trang chủ
                         </a>
                         <a
                             href="#rooms"
+                            onClick={(e) => handleSectionClick(e, '#rooms')}
                             className="min-h-[44px] inline-flex items-center font-body text-body-sm text-on-surface-muted hover:text-primary transition-colors duration-150 w-fit"
                         >
                             Bộ sưu tập phòng
                         </a>
                         <a
                             href="#amenities"
+                            onClick={(e) => handleSectionClick(e, '#amenities')}
                             className="min-h-[44px] inline-flex items-center font-body text-body-sm text-on-surface-muted hover:text-primary transition-colors duration-150 w-fit"
                         >
                             Tiện ích &amp; Chuẩn mực
@@ -107,17 +104,27 @@ export default function FooterView({ onShowPolicy }) {
                         <h3 className="font-mono text-mono-xs uppercase tracking-[0.12em] text-on-surface-subtle mb-1">
                             Quy định &amp; Pháp lý
                         </h3>
-                        {LEGAL_NOTES.map(({ title, detail, Icon }) => (
-                            <button
-                                key={title}
-                                type="button"
-                                onClick={() => handlePolicyClick(title, detail)}
-                                className="min-h-[44px] inline-flex items-center gap-2 text-left font-body text-body-sm text-on-surface-muted hover:text-primary transition-colors duration-150 cursor-pointer w-fit"
-                            >
-                                <Icon size={16} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
-                                <span>{title}</span>
-                            </button>
-                        ))}
+                        {LEGAL_POLICY_LIST.map((policy) => {
+                            const Icon = POLICY_ICONS[policy.iconKey] || ShieldCheck;
+                            const isActive = activePolicySlug === policy.slug;
+                            return (
+                                <a
+                                    key={policy.slug}
+                                    href={`#policy/${policy.slug}`}
+                                    aria-current={isActive ? 'page' : undefined}
+                                    onClick={(e) => handlePolicyClick(e, policy.slug)}
+                                    className={[
+                                        'min-h-[44px] inline-flex items-center gap-2 text-left font-body text-body-sm transition-colors duration-150 w-fit rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                                        isActive
+                                            ? 'text-primary font-medium'
+                                            : 'text-on-surface-muted hover:text-primary',
+                                    ].join(' ')}
+                                >
+                                    <Icon size={16} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
+                                    <span>{policy.title}</span>
+                                </a>
+                            );
+                        })}
                     </div>
                 </div>
 

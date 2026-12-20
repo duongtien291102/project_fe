@@ -19,14 +19,40 @@ const NAV_LINKS = [
 
 const DRAWER_SPRING = { type: 'spring', stiffness: 260, damping: 28 };
 
+function sanitizeAvatarSource(text) {
+    if (!text) return '';
+    return String(text)
+        .trim()
+        .replace(/^(?:(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})\s*)+/u, '')
+        .replace(/^[^\p{L}\p{N}]+/u, '')
+        .trim();
+}
+
+function extractFirstChar(token) {
+    const match = /[\p{L}\p{N}]/u.exec(token || '');
+    return match ? match[0] : '';
+}
+
 function getInitials(user) {
-    const raw = (user?.avatar || user?.name || 'U').trim();
-    if (!raw) return 'U';
-    const parts = raw.split(/\s+/).filter(Boolean);
+    const cleanAvatar = sanitizeAvatarSource(user?.avatar);
+    const cleanName = sanitizeAvatarSource(user?.name || user?.fullName || user?.username);
+    const source = cleanAvatar || cleanName;
+    if (!source) return 'U';
+
+    const parts = source
+        .split(/\s+/)
+        .map((token) => token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+        .filter((token) => Boolean(extractFirstChar(token)));
+
     if (parts.length >= 2) {
-        return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
+        return `${extractFirstChar(parts[0])}${extractFirstChar(parts[parts.length - 1])}`.toUpperCase();
     }
-    return raw.slice(0, 2).toUpperCase();
+
+    const chars = Array.from(source.matchAll(/[\p{L}\p{N}]/gu), (m) => m[0]);
+    if (chars.length > 0) {
+        return chars.slice(0, 2).join('').toUpperCase();
+    }
+    return 'U';
 }
 
 export default function NavbarView({
@@ -37,6 +63,7 @@ export default function NavbarView({
     onEnterAdmin,
     onLogout,
     onNavigateSection,
+    isSubpage = false,
 }) {
     const shouldReduceMotion = useReducedMotion();
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -181,7 +208,7 @@ export default function NavbarView({
 
                             <nav aria-label="Điều hướng di động" className="flex flex-col gap-1.5">
                                 {NAV_LINKS.map((link) => {
-                                    const isActive = activeHash === link.href;
+                                    const isActive = !isSubpage && activeHash === link.href;
                                     return (
                                         <a
                                             key={link.href}
@@ -310,7 +337,7 @@ export default function NavbarView({
                     {/* Center: 3 Clean Anchor Links */}
                     <nav aria-label="Điều hướng chính" className="hidden md:flex items-center gap-8">
                         {NAV_LINKS.map((link) => {
-                            const isActive = activeHash === link.href;
+                            const isActive = !isSubpage && activeHash === link.href;
                             return (
                                 <a
                                     key={link.href}

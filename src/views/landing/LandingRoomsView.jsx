@@ -83,9 +83,18 @@ function resolveAvailabilityState(room) {
     return 'BOOKED';
 }
 
+const ROOM_FALLBACK_DESCRIPTIONS = {
+    '301': 'Không gian Suite tầng cao sở hữu phòng khách tiếp đón riêng biệt, ban công thoáng rộng đón nắng sớm và nội thất gỗ óc chó kết hợp đá tự nhiên chuẩn 5 sao.',
+    '302': 'Phòng Suite thiết kế mở tối ưu tầm nhìn hoàng hôn trên vịnh, tích hợp khu làm việc yên tĩnh, bồn tắm ngâm đá cẩm thạch và trải nghiệm nghỉ dưỡng riêng tư.',
+};
+
 function getLeadDescription(room) {
     if (room?.description) return room.description;
     if (room?.desc) return room.desc;
+    const roomIdKey = room?.id != null ? String(room.id) : '';
+    if (roomIdKey && ROOM_FALLBACK_DESCRIPTIONS[roomIdKey]) {
+        return ROOM_FALLBACK_DESCRIPTIONS[roomIdKey];
+    }
     if (room?.type === 'Villa') {
         return 'Biệt thự hồ bơi riêng với sân hiên đá tự nhiên và phòng khách mở hướng thẳng ra vịnh biển.';
     }
@@ -358,29 +367,62 @@ export default function LandingRoomsView({
 
         if (state === 'AVAILABLE') {
             return (
-                <Button
-                    variant="primary"
-                    size="md"
-                    rightIcon={<ArrowRight size={16} weight="bold" aria-hidden="true" />}
-                    onClick={() => handleOpenDetail?.(room)}
-                    className="px-5 shrink-0"
+                <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="flex flex-wrap items-center justify-end gap-2 shrink-0"
                 >
-                    Xem chi tiết
-                </Button>
+                    <Button
+                        variant="secondary"
+                        size="md"
+                        onClick={() => handleOpenDetail?.(room)}
+                        className="px-4 shrink-0"
+                    >
+                        Xem chi tiết
+                    </Button>
+                    <Button
+                        variant="primary"
+                        size="md"
+                        rightIcon={<ArrowRight size={16} weight="bold" aria-hidden="true" />}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            (onBookRoom || handleOpenDetail)?.(room);
+                        }}
+                        className="px-4 shrink-0"
+                    >
+                        Đặt phòng
+                    </Button>
+                </div>
             );
         }
 
         if (state === 'HELD') {
             return (
-                <Button
-                    variant="secondary"
-                    size="md"
-                    rightIcon={<ArrowRight size={16} weight="regular" aria-hidden="true" />}
-                    onClick={() => handleOpenDetail?.(room)}
-                    className="shrink-0"
+                <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="flex flex-wrap items-center justify-end gap-2 shrink-0"
                 >
-                    Xem chi tiết
-                </Button>
+                    {room?.nextAvailableDate && (
+                        <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onApplySuggestedDates?.(room.nextAvailableDate, nights);
+                            }}
+                        >
+                            {`Đổi sang ${room.nextAvailableDate}`}
+                        </Button>
+                    )}
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        rightIcon={<ArrowRight size={15} weight="regular" aria-hidden="true" />}
+                        onClick={() => handleOpenDetail?.(room)}
+                        className="shrink-0"
+                    >
+                        Xem chi tiết
+                    </Button>
+                </div>
             );
         }
 

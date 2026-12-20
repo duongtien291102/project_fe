@@ -5,9 +5,32 @@
  * Khối giới thiệu 5 sao bố cục bất đối xứng 55/45 và thẻ tìm kiếm phòng trống
  */
 
-import React, { useId } from 'react';
-import { MagnifyingGlass } from '@phosphor-icons/react';
+import React, { useEffect, useId, useState } from 'react';
+import { MagnifyingGlass, WarningCircle } from '@phosphor-icons/react';
 import { Button } from '../../components/ui/index.js';
+
+function parseIsoYmd(isoStr) {
+    if (!isoStr || typeof isoStr !== 'string') return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr.trim());
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    const check = new Date(Date.UTC(year, month - 1, day));
+    if (
+        check.getUTCFullYear() !== year ||
+        check.getUTCMonth() + 1 !== month ||
+        check.getUTCDate() !== day
+    ) {
+        return null;
+    }
+    return { year, month, day };
+}
+
+function isValidIsoYmd(isoStr) {
+    return Boolean(parseIsoYmd(isoStr));
+}
 
 export default function HeroView({
     searchParams = { checkIn: '', checkOut: '', roomType: 'ALL', guests: '2' },
@@ -20,6 +43,7 @@ export default function HeroView({
     const checkOutId = `${baseId}-checkout`;
     const roomTypeId = `${baseId}-roomtype`;
     const guestsId = `${baseId}-guests`;
+    const errorId = `${baseId}-date-error`;
 
     const todayIso = (() => {
         const now = new Date();
@@ -30,19 +54,81 @@ export default function HeroView({
     })();
 
     const addDaysIso = (isoStr, days) => {
-        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr || '');
-        if (!match) return '';
-        const dt = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + days));
+        const parsed = parseIsoYmd(isoStr);
+        if (!parsed) return '';
+        const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + days));
         return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
     };
 
-    const updateField = (field, value) => {
-        if (field === 'checkIn' && value && searchParams.checkOut && searchParams.checkOut <= value) {
-            const nextOut = addDaysIso(value, 1);
-            if (setSearchParams) {
-                setSearchParams((prev) => ({ ...prev, checkIn: value, checkOut: nextOut }));
-                return;
+    const [draftCheckIn, setDraftCheckIn] = useState(searchParams.checkIn || '');
+    const [draftCheckOut, setDraftCheckOut] = useState(searchParams.checkOut || '');
+    const [dateError, setDateError] = useState('');
+
+    useEffect(() => {
+        setDraftCheckIn(searchParams.checkIn || '');
+        setDraftCheckOut(searchParams.checkOut || '');
+        setDateError('');
+    }, [searchParams.checkIn, searchParams.checkOut]);
+
+    const validateDates = (inVal, outVal) => {
+        if (!inVal || !isValidIsoYmd(inVal)) {
+            return 'Vui lòng chọn ngày nhận phòng hợp lệ.';
+        }
+        if (inVal < todayIso) {
+            return `Ngày nhận phòng không được ở trong quá khứ (tối thiểu từ ${todayIso}).`;
+        }
+        if (!outVal || !isValidIsoYmd(outVal)) {
+            return 'Vui lòng chọn ngày trả phòng hợp lệ.';
+        }
+        if (outVal <= inVal) {
+            return 'Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm.';
+        }
+        return '';
+    };
+
+    const pushValidDates = (nextIn, nextOut) => {
+        if (setSearchParams) {
+            setSearchParams((prev) => ({ ...prev, checkIn: nextIn, checkOut: nextOut }));
+        } else if (onSearchParamChange) {
+            onSearchParamChange('checkIn', nextIn);
+            onSearchParamChange('checkOut', nextOut);
+        }
+    };
+
+    const handleCheckInChange = (nextIn) => {
+        setDraftCheckIn(nextIn);
+        if (isValidIsoYmd(nextIn) && nextIn >= todayIso) {
+            const nextOut =
+                !isValidIsoYmd(draftCheckOut) || draftCheckOut <= nextIn
+                    ? addDaysIso(nextIn, 1)
+                    : draftCheckOut;
+            if (nextOut !== draftCheckOut) {
+                setDraftCheckOut(nextOut);
             }
+            setDateError('');
+            pushValidDates(nextIn, nextOut);
+        } else {
+            setDateError(validateDates(nextIn, draftCheckOut));
+        }
+    };
+
+    const handleCheckOutChange = (nextOut) => {
+        setDraftCheckOut(nextOut);
+        const err = validateDates(draftCheckIn, nextOut);
+        setDateError(err);
+        if (!err) {
+            pushValidDates(draftCheckIn, nextOut);
+        }
+    };
+
+    const updateField = (field, value) => {
+        if (field === 'checkIn') {
+            handleCheckInChange(value);
+            return;
+        }
+        if (field === 'checkOut') {
+            handleCheckOutChange(value);
+            return;
         }
         if (onSearchParamChange) {
             onSearchParamChange(field, value);
@@ -53,11 +139,30 @@ export default function HeroView({
 
     const handleSubmit = (event) => {
         event.preventDefault();
+        const err = validateDates(draftCheckIn, draftCheckOut);
+        if (err) {
+            setDateError(err);
+            return;
+        }
+        setDateError('');
         onSearch?.();
     };
 
+    const isCheckInInvalid = Boolean(!draftCheckIn || !isValidIsoYmd(draftCheckIn) || draftCheckIn < todayIso);
+    const isCheckOutInvalid = Boolean(
+        !draftCheckOut ||
+        !isValidIsoYmd(draftCheckOut) ||
+        (isValidIsoYmd(draftCheckIn) && draftCheckOut <= draftCheckIn)
+    );
+    const checkOutMin =
+        isValidIsoYmd(draftCheckIn) && draftCheckIn >= todayIso
+            ? addDaysIso(draftCheckIn, 1)
+            : addDaysIso(todayIso, 1);
+
     const controlCls =
-        'min-h-[44px] w-full rounded-control border border-hairline bg-surface px-3 text-on-surface transition-[border-color,box-shadow] duration-150 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20';
+        'min-h-[44px] w-full rounded-control border border-hairline bg-surface px-2.5 text-on-surface transition-[border-color,box-shadow] duration-150 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20';
+    const invalidControlCls =
+        'border-status-occupied-dot focus:border-status-occupied-dot focus:ring-status-occupied-dot/20';
 
     return (
         <section
@@ -86,8 +191,9 @@ export default function HeroView({
 
                     {/* 4. Availability Search Card */}
                     <form
+                        noValidate
                         onSubmit={handleSubmit}
-                        className="bg-surface rounded-card border border-hairline p-4 shadow-card grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.95fr)_auto] gap-3 items-end"
+                        className="bg-surface rounded-card border border-hairline p-4 shadow-card grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(130px,1.08fr)_minmax(130px,1.08fr)_minmax(126px,1.05fr)_minmax(102px,0.82fr)_auto] gap-3 xl:gap-2.5 items-end"
                     >
                         <div className="flex flex-col gap-1.5 min-w-0">
                             <label
@@ -100,9 +206,11 @@ export default function HeroView({
                                 id={checkInId}
                                 type="date"
                                 min={todayIso}
-                                value={searchParams.checkIn || ''}
+                                value={draftCheckIn}
+                                aria-invalid={dateError && isCheckInInvalid ? 'true' : undefined}
+                                aria-describedby={dateError ? errorId : undefined}
                                 onChange={(e) => updateField('checkIn', e.target.value)}
-                                className={`${controlCls} font-mono text-[13px] tabular-nums`}
+                                className={`${controlCls} ${dateError && isCheckInInvalid ? invalidControlCls : ''} font-mono text-[13px] tabular-nums`}
                             />
                         </div>
 
@@ -116,10 +224,12 @@ export default function HeroView({
                             <input
                                 id={checkOutId}
                                 type="date"
-                                min={searchParams.checkIn || undefined}
-                                value={searchParams.checkOut || ''}
+                                min={checkOutMin}
+                                value={draftCheckOut}
+                                aria-invalid={dateError && isCheckOutInvalid ? 'true' : undefined}
+                                aria-describedby={dateError ? errorId : undefined}
                                 onChange={(e) => updateField('checkOut', e.target.value)}
-                                className={`${controlCls} font-mono text-[13px] tabular-nums`}
+                                className={`${controlCls} ${dateError && isCheckOutInvalid ? invalidControlCls : ''} font-mono text-[13px] tabular-nums`}
                             />
                         </div>
 
@@ -134,7 +244,7 @@ export default function HeroView({
                                 id={roomTypeId}
                                 value={searchParams.roomType || 'ALL'}
                                 onChange={(e) => updateField('roomType', e.target.value)}
-                                className={`${controlCls} font-body text-body-sm`}
+                                className={`${controlCls} font-body text-[13px] leading-[18px] whitespace-nowrap`}
                             >
                                 <option value="ALL">Tất cả hạng</option>
                                 <option value="Standard">Standard</option>
@@ -155,7 +265,7 @@ export default function HeroView({
                                 id={guestsId}
                                 value={searchParams.guests || '2'}
                                 onChange={(e) => updateField('guests', e.target.value)}
-                                className={`${controlCls} font-mono text-[13px] tabular-nums`}
+                                className={`${controlCls} font-mono text-[13px] leading-[18px] tabular-nums whitespace-nowrap`}
                             >
                                 <option value="1">1 khách</option>
                                 <option value="2">2 khách</option>
@@ -170,12 +280,23 @@ export default function HeroView({
                                 variant="primary"
                                 size="md"
                                 fullWidth
-                                className="xl:w-auto px-5"
+                                className="xl:w-auto xl:px-4 px-5 whitespace-nowrap"
                                 leftIcon={<MagnifyingGlass size={16} weight="regular" aria-hidden="true" />}
                             >
                                 Tìm phòng
                             </Button>
                         </div>
+
+                        {dateError && (
+                            <div
+                                id={errorId}
+                                role="alert"
+                                className="col-span-full bg-status-occupied-bg/75 text-status-occupied-text border border-status-occupied-dot/30 rounded-control px-3 py-2 font-body text-[12px] leading-[16px] flex items-center gap-2"
+                            >
+                                <WarningCircle size={15} weight="fill" className="shrink-0" aria-hidden="true" />
+                                <span>{dateError}</span>
+                            </div>
+                        )}
                     </form>
                 </div>
 
