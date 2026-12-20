@@ -7,6 +7,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+    ArrowsClockwise,
     Checks,
     ClockCountdown,
     CreditCard,
@@ -17,6 +18,7 @@ import {
     Receipt,
     Vault,
     Wallet,
+    WarningCircle,
 } from '@phosphor-icons/react';
 import { formatVND, isConfirmedTransaction } from '../../models/TransactionModel.js';
 import { formatTransactionDateTime } from '../../models/RevenueModel.js';
@@ -74,6 +76,7 @@ export default function LedgerView({
     transactions = [],
     bookings = [],
     financialSummary = null,
+    financialSummaryError = false,
     transactionsPage = null,
     isLoadingTransactionsPage = false,
     fetchTransactionsPaged,
@@ -88,6 +91,8 @@ export default function LedgerView({
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [currentPage, setCurrentPage] = useState(1);
     const [serverPagingReady, setServerPagingReady] = useState(false);
+    const [serverPagingError, setServerPagingError] = useState(false);
+    const [isRetryingServer, setIsRetryingServer] = useState(false);
     const [refreshTick, setRefreshTick] = useState(0);
 
     const hasFetchPaged = typeof fetchTransactionsPaged === 'function';
@@ -130,13 +135,19 @@ export default function LedgerView({
                 status: statusFilter,
             })
             .then((res) => {
-                if (cancelled) return;
+                if (cancelled || res?.__aborted) return;
                 if (res && Array.isArray(res.items)) {
                     setServerPagingReady(true);
+                    setServerPagingError(false);
+                } else {
+                    setServerPagingReady(false);
+                    setServerPagingError(true);
                 }
             })
             .catch(() => {
-                // Giữ chế độ fallback nếu endpoint phân trang gặp lỗi
+                if (cancelled) return;
+                setServerPagingReady(false);
+                setServerPagingError(true);
             });
         return () => {
             cancelled = true;
@@ -284,6 +295,23 @@ export default function LedgerView({
             Array.isArray(transactionsPage.items)
     );
 
+    const isSummaryFallback = Boolean(!financialSummary && financialSummaryError);
+    const isPagingFallback = Boolean(!useServerData && serverPagingError);
+    const showFallbackWarning = isSummaryFallback || isPagingFallback;
+
+    const handleRetryServer = async () => {
+        if (isRetryingServer) return;
+        setIsRetryingServer(true);
+        try {
+            if (typeof fetchSummaryRef.current === 'function') {
+                await fetchSummaryRef.current();
+            }
+            setRefreshTick((t) => t + 1);
+        } finally {
+            setIsRetryingServer(false);
+        }
+    };
+
     const totalItems = useServerData
         ? Number(transactionsPage.totalElements) || 0
         : clientFiltered.length;
@@ -337,12 +365,48 @@ export default function LedgerView({
         kpi.pendingVietQrCount > 0 ? kpi.pendingVietQrCount : kpi.pendingTxCount;
 
     const stickyThClass =
-        'sticky right-0 z-10 bg-surface-recessed border-l border-hairline/70';
+        'xl:sticky xl:right-0 xl:z-20 bg-surface-recessed xl:border-l xl:border-hairline xl:shadow-[-8px_0_12px_-8px_rgba(24,24,27,0.14)] min-w-[128px]';
     const stickyTdClass =
-        'sticky right-0 z-10 bg-surface group-hover:bg-canvas border-l border-hairline/70 shadow-[-6px_0_10px_-6px_rgba(24,24,27,0.12)]';
+        'xl:sticky xl:right-0 xl:z-10 bg-surface group-hover:bg-canvas xl:border-l xl:border-hairline xl:shadow-[-8px_0_12px_-8px_rgba(24,24,27,0.14)] min-w-[128px] transition-colors duration-150';
 
     return (
         <div id="financial-ledger" className="flex flex-col gap-5">
+            {showFallbackWarning && (
+                <div
+                    role="alert"
+                    className="bg-status-pending-bg/70 border border-status-pending-dot/40 rounded-card px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                >
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                        <WarningCircle
+                            size={20}
+                            weight="fill"
+                            className="text-status-pending-text shrink-0 mt-0.5"
+                            aria-hidden="true"
+                        />
+                        <div className="font-body text-body-sm text-on-surface">
+                            <strong>Cảnh báo giới hạn dữ liệu:</strong>{' '}
+                            {isSummaryFallback && isPagingFallback
+                                ? 'Không tải được dữ liệu tổng hợp và phân trang từ máy chủ.'
+                                : isSummaryFallback
+                                  ? 'Không tải được tổng hợp sổ quỹ (/api/public/transactions/summary) từ máy chủ.'
+                                  : 'Không tải được dữ liệu phân trang (/api/public/transactions/paged) từ máy chủ.'}{' '}
+                            Số liệu hiển thị đang tạm dùng tối đa{' '}
+                            <strong className="font-mono tabular-nums">500</strong> giao dịch gần nhất phía trình duyệt nên có thể bị giới hạn hoặc sai lệch.
+                        </div>
+                    </div>
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={isRetryingServer}
+                        leftIcon={<ArrowsClockwise size={15} weight="regular" aria-hidden="true" />}
+                        onClick={handleRetryServer}
+                        className="w-full sm:w-auto shrink-0"
+                    >
+                        Thử tải lại
+                    </Button>
+                </div>
+            )}
+
             {/* 5-Column Architectural KPI Strip */}
             <section
                 aria-label="Chỉ số sổ quỹ thu chi"
@@ -553,30 +617,35 @@ export default function LedgerView({
             {/* Responsive Ledger Table (Desktop) + Card List (Mobile) + Pagination */}
             <div className="flex flex-col gap-3 md:gap-0 md:bg-surface md:border md:border-hairline md:rounded-card md:overflow-hidden">
                 {/* Desktop Table */}
-                <div className="hidden md:block overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
+                <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Bảng sổ quỹ thu chi"
+                    className="hidden md:block overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                    <table className="w-full min-w-[980px] text-left border-separate border-spacing-0">
                         <thead>
-                            <tr className="bg-surface-recessed border-b border-hairline">
-                                <th className="px-3 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                            <tr className="bg-surface-recessed">
+                                <th className="px-3 py-3 border-b border-hairline font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
                                     Mã GD
                                 </th>
-                                <th className="px-3 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                <th className="px-3 py-3 border-b border-hairline font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
                                     Khách hàng / Mã đơn
                                 </th>
-                                <th className="px-3 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                <th className="px-3 py-3 border-b border-hairline font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
                                     Nội dung thu
                                 </th>
-                                <th className="px-3 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                <th className="px-3 py-3 border-b border-hairline font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
                                     Phương thức
                                 </th>
-                                <th className="px-3 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
+                                <th className="px-3 py-3 border-b border-hairline min-w-[128px] font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
                                     Số tiền
                                 </th>
-                                <th className="px-3 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                <th className="px-3 py-3 border-b border-hairline font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
                                     Thời gian / NV thu
                                 </th>
                                 <th
-                                    className={`px-3 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap ${
+                                    className={`px-3 py-3 border-b border-hairline min-w-[132px] font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap ${
                                         !canConfirmPayment ? stickyThClass : ''
                                     }`}
                                 >
@@ -584,14 +653,14 @@ export default function LedgerView({
                                 </th>
                                 {canConfirmPayment && (
                                     <th
-                                        className={`px-3 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap ${stickyThClass}`}
+                                        className={`px-3 py-3 border-b border-hairline font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap ${stickyThClass}`}
                                     >
                                         Thao tác
                                     </th>
                                 )}
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-hairline">
+                        <tbody className="[&_tr:not(:last-child)_td]:border-b [&_tr:not(:last-child)_td]:border-hairline">
                             {showSkeletons ? (
                                 <TableSkeletonRows rows={6} columns={canConfirmPayment ? 8 : 7} />
                             ) : visibleTransactions.length === 0 ? (
@@ -660,7 +729,7 @@ export default function LedgerView({
                                                 {renderMethodBadge(t.method)}
                                             </td>
                                             <td
-                                                className={`px-3 py-3 font-mono text-mono-md font-semibold tabular-nums text-right whitespace-nowrap ${amountCls}`}
+                                                className={`px-3 py-3 min-w-[128px] font-mono text-mono-md font-semibold tabular-nums text-right whitespace-nowrap ${amountCls}`}
                                             >
                                                 {isCancelledTx ? '' : '+ '}
                                                 {formatVND(t.amount)}
@@ -677,7 +746,7 @@ export default function LedgerView({
                                                 </div>
                                             </td>
                                             <td
-                                                className={`px-3 py-3 whitespace-nowrap ${
+                                                className={`px-3 py-3 min-w-[132px] whitespace-nowrap ${
                                                     !canConfirmPayment ? stickyTdClass : ''
                                                 }`}
                                             >

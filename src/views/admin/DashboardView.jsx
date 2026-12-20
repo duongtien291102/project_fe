@@ -20,6 +20,7 @@ import {
     ArrowDown,
     ArrowRight,
     ArrowUp,
+    ArrowsClockwise,
     Buildings,
     CalendarBlank,
     ChartLineUp,
@@ -32,11 +33,14 @@ import {
     TrendUp,
     UserCheck,
     Wallet,
+    WarningCircle,
 } from '@phosphor-icons/react';
 import { formatVND, isConfirmedTransaction } from '../../models/TransactionModel.js';
 import {
     aggregateRevenuePeriod,
     formatTransactionDateTime,
+    getDefaultBaselineYears,
+    isServiceTransaction,
     normalizeMonthlyRevenueSeries,
 } from '../../models/RevenueModel.js';
 import { Button, EmptyState, StatusPill } from '../../components/ui/index.js';
@@ -44,6 +48,21 @@ import { Button, EmptyState, StatusPill } from '../../components/ui/index.js';
 const FONT_SANS = '"Geist Variable", "Geist", "Be Vietnam Pro", system-ui, sans-serif';
 const FONT_MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
 const DONUT_PALETTE = ['#0F5132', '#18181B', '#52525B', '#0284C7', '#D97706', '#94A3B8'];
+
+const TREND_LINE_COLORS = [
+    { stroke: '#0F5132', fill: 'rgba(15, 81, 50, 0.08)', width: 3, radius: 4, hoverRadius: 6, dash: undefined },
+    { stroke: '#0284C7', fill: 'rgba(2, 132, 199, 0.06)', width: 2.5, radius: 3.5, hoverRadius: 5.5, dash: undefined },
+    { stroke: '#18181B', fill: 'rgba(24, 24, 27, 0.06)', width: 2, radius: 3, hoverRadius: 5, dash: undefined },
+    { stroke: '#A1A1AA', fill: 'rgba(161, 161, 170, 0.06)', width: 1.5, radius: 2.5, hoverRadius: 4, dash: [4, 4] },
+];
+
+function extractYearFromValue(value) {
+    if (!value) return null;
+    const match = String(value).match(/(20\d{2})/);
+    if (!match) return null;
+    const parsed = Number(match[1]);
+    return Number.isInteger(parsed) && parsed >= 1900 && parsed <= 2200 ? parsed : null;
+}
 
 const SELECT_CLASS =
     'min-h-[44px] rounded-control border border-hairline bg-surface px-3 py-2 text-on-surface transition-[border-color,box-shadow] duration-150 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer';
@@ -53,15 +72,19 @@ export default function DashboardView({
     bookings = [],
     transactions = [],
     financialSummary = null,
+    financialSummaryError = false,
+    fetchFinancialSummary,
     historicalRevenue = { monthly: [] },
     checkPermission,
     onNavigateTab,
     addToast,
 }) {
-    const [yearFilter, setYearFilter] = useState('2026');
+    const currentYear = new Date().getFullYear();
+    const [yearFilter, setYearFilter] = useState(String(currentYear));
     const [periodFilter, setPeriodFilter] = useState('ALL');
     const [roomTypeFilter, setRoomTypeFilter] = useState('ALL');
     const [donutMode, setDonutMode] = useState('room');
+    const [isRetryingSummary, setIsRetryingSummary] = useState(false);
 
     const chartTrendRef = useRef(null);
     const chartDonutRef = useRef(null);
@@ -74,10 +97,48 @@ export default function DashboardView({
     const canManageFinances = Boolean(checkPermission?.('manage_finances'));
 
     const hasServerSummary = Boolean(financialSummary && Array.isArray(financialSummary.monthly));
+    const showFallbackWarning = Boolean(
+        (canViewRev || canManageFinances) && !hasServerSummary && financialSummaryError
+    );
+
+    const handleRetrySummary = async () => {
+        if (!fetchFinancialSummary || isRetryingSummary) return;
+        setIsRetryingSummary(true);
+        try {
+            await fetchFinancialSummary();
+        } finally {
+            setIsRetryingSummary(false);
+        }
+    };
     const rawMonthlySource = hasServerSummary
         ? financialSummary.monthly
         : (historicalRevenue?.monthly || []);
-    const monthlyData = normalizeMonthlyRevenueSeries(rawMonthlySource, rooms.length, [2024, 2025, 2026]);
+
+    const availableYears = (() => {
+        const yearSet = new Set(getDefaultBaselineYears());
+        (Array.isArray(rawMonthlySource) ? rawMonthlySource : []).forEach((item) => {
+            const y = Number(item?.year);
+            if (Number.isInteger(y) && y >= 1900 && y <= 2200) yearSet.add(y);
+        });
+        (Array.isArray(transactions) ? transactions : []).forEach((tx) => {
+            const y = Number(tx?.year) || extractYearFromValue(tx?.date) || extractYearFromValue(tx?.createdAtInstant);
+            if (Number.isInteger(y) && y >= 1900 && y <= 2200) yearSet.add(y);
+        });
+        (Array.isArray(bookings) ? bookings : []).forEach((b) => {
+            if (!b || b.status === 'Đã hủy' || b.status === 'Hết hạn giữ chỗ') return;
+            const ciY = extractYearFromValue(b.checkIn);
+            const coY = extractYearFromValue(b.checkOut);
+            if (ciY) yearSet.add(ciY);
+            if (coY) yearSet.add(coY);
+        });
+        return Array.from(yearSet).sort((a, b) => a - b);
+    })();
+    const firstYear = availableYears[0];
+    const lastYear = availableYears[availableYears.length - 1];
+    const yearRangeLabel = `${firstYear}–${lastYear}`;
+    const yearSpanCount = availableYears.length;
+
+    const monthlyData = normalizeMonthlyRevenueSeries(rawMonthlySource, rooms.length, availableYears);
 
     // Filter target months
     const allMonths = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -87,52 +148,55 @@ export default function DashboardView({
     else if (periodFilter === 'Q3') targetMonths = [7, 8, 9];
     else if (periodFilter === 'Q4') targetMonths = [10, 11, 12];
 
-    let filtered24 = 0;
-    let filtered25 = 0;
-    let filtered26 = 0;
-
-    targetMonths.forEach((m) => {
-        const d24 = monthlyData.find((x) => x.year === 2024 && x.month === m);
-        const d25 = monthlyData.find((x) => x.year === 2025 && x.month === m);
-        const d26 = monthlyData.find((x) => x.year === 2026 && x.month === m);
-        filtered24 += Number(d24?.total) || 0;
-        filtered25 += Number(d25?.total) || 0;
-        filtered26 += Number(d26?.total) || 0;
+    const filteredByYear = {};
+    availableYears.forEach((y) => {
+        let sum = 0;
+        targetMonths.forEach((m) => {
+            const cell = monthlyData.find((x) => x.year === y && x.month === m);
+            sum += Number(cell?.total) || 0;
+        });
+        filteredByYear[y] = sum;
     });
 
-    const selectedYears = yearFilter === 'ALL' ? [2024, 2025, 2026] : [parseInt(yearFilter, 10)];
+    const parsedYearFilter = yearFilter === 'ALL' ? null : parseInt(yearFilter, 10);
+    const focusYear = parsedYearFilter && availableYears.includes(parsedYearFilter)
+        ? parsedYearFilter
+        : availableYears.includes(currentYear)
+            ? currentYear
+            : lastYear;
+    const prevFocusYear = focusYear - 1;
+    const selectedYears = yearFilter === 'ALL' ? availableYears : [focusYear];
     const periodMetrics = aggregateRevenuePeriod(monthlyData, {
         years: selectedYears,
         months: targetMonths,
         roomCount: rooms.length,
     });
-    const annual2026 = aggregateRevenuePeriod(monthlyData, {
-        years: [2026],
+    const annualFocusYear = aggregateRevenuePeriod(monthlyData, {
+        years: [focusYear],
         months: allMonths,
         roomCount: rooms.length,
     });
 
     const yoyGrowthText = (() => {
-        if (yearFilter === '2024') return 'Năm Cơ Sở';
-        if (yearFilter === '2025') {
-            if (filtered24 <= 0) {
-                return filtered25 > 0 ? 'Dữ liệu thực tế 2025' : 'Chưa có dữ liệu so sánh';
+        if (yearFilter !== 'ALL') {
+            const currTotal = filteredByYear[focusYear] || 0;
+            const prevTotal = filteredByYear[prevFocusYear] || 0;
+            if (!availableYears.includes(prevFocusYear)) {
+                return currTotal > 0 ? 'Năm Cơ Sở' : `Chưa có dữ liệu ${focusYear}`;
             }
-            const pct = (((filtered25 - filtered24) / filtered24) * 100).toFixed(1);
-            return `${Number(pct) >= 0 ? '+' : ''}${pct}% vs 2024`;
-        }
-        if (yearFilter === '2026') {
-            if (filtered25 <= 0) {
-                return filtered26 > 0 ? 'Dữ liệu thực tế 2026' : 'Chưa có dữ liệu so sánh';
+            if (prevTotal <= 0) {
+                return currTotal > 0 ? `Dữ liệu thực tế ${focusYear}` : 'Chưa có dữ liệu so sánh';
             }
-            const pct = (((filtered26 - filtered25) / filtered25) * 100).toFixed(1);
-            return `${Number(pct) >= 0 ? '+' : ''}${pct}% YoY`;
+            const pct = (((currTotal - prevTotal) / prevTotal) * 100).toFixed(1);
+            return `${Number(pct) >= 0 ? '+' : ''}${pct}% vs ${prevFocusYear}`;
         }
-        if (filtered24 > 0) {
-            const pct = (((filtered26 - filtered24) / filtered24) * 100).toFixed(1);
+        const firstTotal = filteredByYear[firstYear] || 0;
+        const latestTotal = filteredByYear[focusYear] || 0;
+        if (firstTotal > 0 && focusYear !== firstYear) {
+            const pct = (((latestTotal - firstTotal) / firstTotal) * 100).toFixed(1);
             return `${Number(pct) >= 0 ? '+' : ''}${pct}% Lũy Kế`;
         }
-        return 'Tổng Hợp 3 Năm';
+        return `Tổng Hợp ${yearSpanCount} Năm`;
     })();
 
     const {
@@ -195,76 +259,37 @@ export default function DashboardView({
         }
 
         const monthNames = targetMonths.map((m) => `T${m}`);
-        const data2024 = targetMonths.map((m) => {
-            const item = monthlyData.find((x) => x.year === 2024 && x.month === m);
-            return item ? Number((item.total / 1000000).toFixed(2)) : 0;
-        });
-        const data2025 = targetMonths.map((m) => {
-            const item = monthlyData.find((x) => x.year === 2025 && x.month === m);
-            return item ? Number((item.total / 1000000).toFixed(2)) : 0;
-        });
-        const data2026 = targetMonths.map((m) => {
-            const item = monthlyData.find((x) => x.year === 2026 && x.month === m);
-            return item ? Number((item.total / 1000000).toFixed(2)) : 0;
-        });
 
-        // 1. 3-Year Revenue Line Chart
+        // 1. Multi-Year Revenue Line Chart
         if (chartTrendRef.current) {
             if (chartTrendInstance.current) {
                 chartTrendInstance.current.destroy();
                 chartTrendInstance.current = null;
             }
 
-            const datasets = [];
-            if (yearFilter === 'ALL' || yearFilter === '2026') {
-                datasets.push({
-                    label: '2026 (Triệu ₫)',
-                    data: data2026,
-                    borderColor: '#0F5132',
-                    backgroundColor: 'rgba(15, 81, 50, 0.08)',
-                    borderWidth: 3,
-                    tension: 0.35,
-                    fill: true,
-                    pointBackgroundColor: '#0F5132',
-                    pointBorderColor: '#FFFFFF',
-                    pointBorderWidth: 2,
-                    pointRadius: 4,
-                    pointHoverRadius: 6,
+            const chartYears = yearFilter === 'ALL' ? [...availableYears].reverse() : [focusYear];
+            const datasets = chartYears.map((y, idx) => {
+                const style = TREND_LINE_COLORS[idx % TREND_LINE_COLORS.length];
+                const seriesData = targetMonths.map((m) => {
+                    const item = monthlyData.find((x) => x.year === y && x.month === m);
+                    return item ? Number((item.total / 1000000).toFixed(2)) : 0;
                 });
-            }
-            if (yearFilter === 'ALL' || yearFilter === '2025') {
-                datasets.push({
-                    label: '2025 (Triệu ₫)',
-                    data: data2025,
-                    borderColor: '#18181B',
-                    backgroundColor: 'rgba(24, 24, 27, 0.06)',
-                    borderWidth: 2,
+                return {
+                    label: `${y} (Triệu ₫)`,
+                    data: seriesData,
+                    borderColor: style.stroke,
+                    backgroundColor: style.fill,
+                    borderWidth: style.width,
+                    borderDash: style.dash,
                     tension: 0.35,
-                    fill: false,
-                    pointBackgroundColor: '#18181B',
+                    fill: idx === 0,
+                    pointBackgroundColor: style.stroke,
                     pointBorderColor: '#FFFFFF',
-                    pointBorderWidth: 1.5,
-                    pointRadius: 3,
-                    pointHoverRadius: 5,
-                });
-            }
-            if (yearFilter === 'ALL' || yearFilter === '2024') {
-                datasets.push({
-                    label: '2024 (Triệu ₫)',
-                    data: data2024,
-                    borderColor: '#A1A1AA',
-                    backgroundColor: 'rgba(161, 161, 170, 0.06)',
-                    borderWidth: 1.5,
-                    borderDash: [4, 4],
-                    tension: 0.35,
-                    fill: false,
-                    pointBackgroundColor: '#A1A1AA',
-                    pointBorderColor: '#FFFFFF',
-                    pointBorderWidth: 1,
-                    pointRadius: 2.5,
-                    pointHoverRadius: 4,
-                });
-            }
+                    pointBorderWidth: idx === 0 ? 2 : 1.5,
+                    pointRadius: style.radius,
+                    pointHoverRadius: style.hoverRadius,
+                };
+            });
 
             chartTrendInstance.current = new Chart(chartTrendRef.current, {
                 type: 'line',
@@ -460,88 +485,72 @@ export default function DashboardView({
 
         const summarySheetData = [
             ['THE GRAND HORIZON LUXURY RESORT & HOTEL'],
-            ['BÁO CÁO KẾT QUẢ KINH DOANH & TỔNG HỢP DOANH THU 3 NĂM (2024 - 2026)'],
+            [`BÁO CÁO KẾT QUẢ KINH DOANH & TỔNG HỢP DOANH THU ${yearSpanCount} NĂM (${firstYear} - ${lastYear})`],
             [`Thời gian xuất: ${new Date().toLocaleString('vi-VN')} | Đơn vị tính: VNĐ | Kiểm toán: Ban Tài Chính Khách Sạn`],
             [],
             [
                 'Tháng / Kỳ Báo Cáo',
-                'Doanh Thu 2024 (VNĐ)',
-                'Doanh Thu 2025 (VNĐ)',
-                'Doanh Thu 2026 (VNĐ)',
-                'Tăng Trưởng 2025 vs 2024',
-                'Tăng Trưởng 2026 vs 2025',
-                'Đêm Phòng (2026)',
-                'Tỷ Lệ Lấp Đầy (2026)',
-                'Giá TB ADR (2026) (VNĐ)',
+                ...availableYears.map((y) => `Doanh Thu ${y} (VNĐ)`),
+                `Tăng Trưởng ${focusYear} vs ${prevFocusYear}`,
+                `Đêm Phòng (${focusYear})`,
+                `Tỷ Lệ Lấp Đầy (${focusYear})`,
+                `Giá TB ADR (${focusYear}) (VNĐ)`,
             ],
         ];
 
-        let tot24 = 0;
-        let tot25 = 0;
-        let tot26 = 0;
+        const totalsByYear = {};
+        availableYears.forEach((y) => {
+            totalsByYear[y] = 0;
+        });
 
         for (let m = 1; m <= 12; m++) {
-            const d24 = monthlyData.find((x) => x.year === 2024 && x.month === m) || { total: 0 };
-            const d25 = monthlyData.find((x) => x.year === 2025 && x.month === m) || { total: 0 };
-            const d26 = monthlyData.find((x) => x.year === 2026 && x.month === m) || {
+            const yearTotals = availableYears.map((y) => {
+                const cell = monthlyData.find((x) => x.year === y && x.month === m);
+                const val = Number(cell?.total) || 0;
+                totalsByYear[y] += val;
+                return val;
+            });
+            const focusCell = monthlyData.find((x) => x.year === focusYear && x.month === m) || {
                 total: 0,
                 nights: 0,
                 occ: 0,
                 adr: 0,
             };
-
-            const t24 = d24.total;
-            const t25 = d25.total;
-            const t26 = d26.total;
-
-            tot24 += t24;
-            tot25 += t25;
-            tot26 += t26;
-
-            const g25_24 = t24 > 0 ? (((t25 - t24) / t24) * 100).toFixed(1) + '%' : 'N/A';
-            const g26_25 = t25 > 0 ? (((t26 - t25) / t25) * 100).toFixed(1) + '%' : 'N/A';
+            const prevCell = monthlyData.find((x) => x.year === prevFocusYear && x.month === m) || { total: 0 };
+            const growthStr = prevCell.total > 0
+                ? (((focusCell.total - prevCell.total) / prevCell.total) * 100).toFixed(1) + '%'
+                : 'N/A';
 
             summarySheetData.push([
                 `Tháng ${m < 10 ? '0' + m : m}`,
-                t24,
-                t25,
-                t26,
-                g25_24,
-                g26_25,
-                d26.nights,
-                d26.occ + '%',
-                d26.adr,
+                ...yearTotals,
+                growthStr,
+                focusCell.nights,
+                focusCell.occ + '%',
+                focusCell.adr,
             ]);
         }
 
-        const grandG25_24 = tot24 > 0 ? (((tot25 - tot24) / tot24) * 100).toFixed(1) + '%' : 'N/A';
-        const grandG26_25 = tot25 > 0 ? (((tot26 - tot25) / tot25) * 100).toFixed(1) + '%' : 'N/A';
-        const totNights26 = annual2026.totalNights;
-        const excelGrandADR = annual2026.adr;
-        const excelGrandOcc26 = annual2026.occ;
+        const grandPrev = totalsByYear[prevFocusYear] || 0;
+        const grandCurr = totalsByYear[focusYear] || 0;
+        const grandGrowthStr = grandPrev > 0 ? (((grandCurr - grandPrev) / grandPrev) * 100).toFixed(1) + '%' : 'N/A';
 
         summarySheetData.push([
             'TỔNG CỘNG CẢ NĂM',
-            tot24,
-            tot25,
-            tot26,
-            grandG25_24,
-            grandG26_25,
-            totNights26,
-            `${excelGrandOcc26}%`,
-            excelGrandADR,
+            ...availableYears.map((y) => totalsByYear[y] || 0),
+            grandGrowthStr,
+            annualFocusYear.totalNights,
+            `${annualFocusYear.occ}%`,
+            annualFocusYear.adr,
         ]);
 
-        const wsSummary = wb.addWorksheet('BaoCao_TongHop_3Nam');
+        const wsSummary = wb.addWorksheet(`BaoCao_${firstYear}_${lastYear}`);
         summarySheetData.forEach((row) => {
             wsSummary.addRow(row.map(sanitizeExcelCell));
         });
         wsSummary.columns = [
             { width: 18 },
-            { width: 22 },
-            { width: 22 },
-            { width: 22 },
-            { width: 22 },
+            ...availableYears.map(() => ({ width: 22 })),
             { width: 22 },
             { width: 18 },
             { width: 18 },
@@ -553,12 +562,13 @@ export default function DashboardView({
         const allTx = (transactions || []).map((t) => {
             const b = bookingMap.get(t.bookingId);
             const dateStr = t.date || t.createdAt || '';
-            const yearMatch = String(dateStr).match(/(20\d{2})/);
-            const parsedYear = t.year || (yearMatch ? Number(yearMatch[1]) : new Date().getFullYear());
+            const parsedYear = t.year || extractYearFromValue(dateStr) || extractYearFromValue(t.createdAtInstant) || currentYear;
             const nights = b?.nights || 1;
-            const serviceAmount = b?.minibar || 0;
-            const totalAmount = b?.totalAmount ?? t.amount ?? 0;
-            const roomAmount = Math.max(0, totalAmount - serviceAmount);
+            const isSvc = isServiceTransaction(t);
+            const txAmount = Number(t.amount) || 0;
+            const serviceAmount = isSvc ? txAmount : (b?.minibar || 0);
+            const totalAmount = isSvc ? txAmount : (b?.totalAmount ?? txAmount);
+            const roomAmount = isSvc ? 0 : Math.max(0, totalAmount - serviceAmount);
             return {
                 id: t.id || '',
                 bookingId: t.bookingId || '',
@@ -567,14 +577,14 @@ export default function DashboardView({
                 customerName: t.customerName || b?.customerName || '---',
                 cccd: b?.cccd || '---',
                 phone: b?.phone || '---',
-                roomName: b?.roomName || '---',
-                nights,
+                roomName: b?.roomName || (isSvc ? 'Dịch vụ / Minibar' : '---'),
+                nights: isSvc ? 0 : nights,
                 roomAmount,
                 serviceAmount,
-                depositAmount: b?.depositAmount || 0,
+                depositAmount: isSvc ? 0 : (b?.depositAmount || 0),
                 totalAmount,
                 method: t.method || '---',
-                status: b?.status || t.status || t.type || 'Đã ghi nhận',
+                status: t.status || b?.status || t.type || 'Đã ghi nhận',
             };
         });
 
@@ -624,8 +634,8 @@ export default function DashboardView({
 
         const fileName =
             mode === 'detailed'
-                ? 'Grand_Hotel_Chi_Tiet_Giao_Dich_3_Nam_2024_2026.xlsx'
-                : 'Grand_Hotel_Bao_Cao_Doanh_Thu_3_Nam_2024_2026.xlsx';
+                ? `Grand_Hotel_Chi_Tiet_Giao_Dich_${firstYear}_${lastYear}.xlsx`
+                : `Grand_Hotel_Bao_Cao_Doanh_Thu_${firstYear}_${lastYear}.xlsx`;
 
         const buffer = await wb.xlsx.writeBuffer();
         const blob = new Blob([buffer], {
@@ -642,48 +652,47 @@ export default function DashboardView({
         addToast?.('Xuất Excel Thành Công', `Đã tải xuống bảng tính: ${fileName}`, 'success');
     };
 
-    // Matrix rows computation
-    let grand24 = 0;
-    let grand25 = 0;
-    let grand26 = 0;
+    // Matrix rows computation (dynamic years)
+    const grandByYear = {};
+    availableYears.forEach((y) => {
+        grandByYear[y] = 0;
+    });
     const matrixRows = [];
 
     for (let m = 1; m <= 12; m++) {
-        const d24 = monthlyData.find((x) => x.year === 2024 && x.month === m) || { total: 0 };
-        const d25 = monthlyData.find((x) => x.year === 2025 && x.month === m) || { total: 0 };
-        const d26 = monthlyData.find((x) => x.year === 2026 && x.month === m) || {
+        const totals = {};
+        availableYears.forEach((y) => {
+            const cell = monthlyData.find((x) => x.year === y && x.month === m);
+            const val = Number(cell?.total) || 0;
+            totals[y] = val;
+            grandByYear[y] += val;
+        });
+        const focusCell = monthlyData.find((x) => x.year === focusYear && x.month === m) || {
             total: 0,
             nights: 0,
             occ: 0,
             adr: 0,
         };
+        const prevVal = totals[prevFocusYear] || 0;
+        const growthVsPrev = prevVal > 0 ? (((focusCell.total - prevVal) / prevVal) * 100).toFixed(1) : 0;
 
-        const t24 = d24.total;
-        const t25 = d25.total;
-        const t26 = d26.total;
-
-        grand24 += t24;
-        grand25 += t25;
-        grand26 += t26;
-
-        const growth26_25 = t25 > 0 ? (((t26 - t25) / t25) * 100).toFixed(1) : 0;
         matrixRows.push({
             month: m,
-            t24,
-            t25,
-            t26,
-            growth: growth26_25,
-            nights: d26.nights,
-            occ: d26.occ,
-            adr: d26.adr,
+            totals,
+            growth: growthVsPrev,
+            nights: focusCell.nights,
+            occ: focusCell.occ,
+            adr: focusCell.adr,
             isIncluded: targetMonths.includes(m),
         });
     }
 
-    const grandGrowth = grand25 > 0 ? (((grand26 - grand25) / grand25) * 100).toFixed(1) : 0;
-    const grandNights26 = annual2026.totalNights;
-    const grandADR = annual2026.adr;
-    const grandOcc26 = annual2026.occ;
+    const grandPrevVal = grandByYear[prevFocusYear] || 0;
+    const grandFocusVal = grandByYear[focusYear] || 0;
+    const grandGrowth = grandPrevVal > 0 ? (((grandFocusVal - grandPrevVal) / grandPrevVal) * 100).toFixed(1) : 0;
+    const grandNightsFocus = annualFocusYear.totalNights;
+    const grandADR = annualFocusYear.adr;
+    const grandOccFocus = annualFocusYear.occ;
 
     const kpiStripCols =
         canViewRev && canViewKpi
@@ -728,6 +737,40 @@ export default function DashboardView({
 
     return (
         <div id="dashboard" className="flex flex-col gap-6">
+            {showFallbackWarning && (
+                <div
+                    role="alert"
+                    className="bg-status-pending-bg/70 border border-status-pending-dot/40 rounded-card px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                >
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                        <WarningCircle
+                            size={20}
+                            weight="fill"
+                            className="text-status-pending-text shrink-0 mt-0.5"
+                            aria-hidden="true"
+                        />
+                        <div className="font-body text-body-sm text-on-surface">
+                            <strong>Cảnh báo giới hạn dữ liệu:</strong> Không tải được tổng hợp từ máy chủ (
+                            <code className="font-mono text-mono-xs">/api/public/transactions/summary</code>).
+                            Số liệu doanh thu và KPI hiện đang tạm ước tính phía trình duyệt từ tối đa{' '}
+                            <strong className="font-mono tabular-nums">500</strong> giao dịch gần nhất nên có thể bị giới hạn hoặc sai lệch.
+                        </div>
+                    </div>
+                    {typeof fetchFinancialSummary === 'function' && (
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            loading={isRetryingSummary}
+                            leftIcon={<ArrowsClockwise size={15} weight="regular" aria-hidden="true" />}
+                            onClick={handleRetrySummary}
+                            className="w-full sm:w-auto shrink-0"
+                        >
+                            Thử tải lại
+                        </Button>
+                    )}
+                </div>
+            )}
+
             {/* Toolbar lọc & xuất Excel (chỉ hiển thị khi có quyền view_revenue) */}
             {canViewRev && (
                 <section className="bg-surface border border-hairline rounded-card p-4 sm:p-5 flex flex-col gap-4">
@@ -735,7 +778,7 @@ export default function DashboardView({
                         <div className="flex items-center gap-2">
                             <ChartLineUp size={20} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
                             <h2 className="font-headline text-[17px] leading-[24px] font-semibold text-on-surface">
-                                Báo cáo doanh thu &amp; chỉ số tài chính 3 năm (2024–2026)
+                                Báo cáo doanh thu &amp; chỉ số tài chính {yearSpanCount} năm ({yearRangeLabel})
                             </h2>
                         </div>
                         <p className="font-body text-body-sm text-on-surface-muted">
@@ -751,10 +794,12 @@ export default function DashboardView({
                                 aria-label="Chọn năm thống kê"
                                 className={`${SELECT_CLASS} font-mono text-mono-xs`}
                             >
-                                <option value="ALL">Năm: ALL (2024–2026)</option>
-                                <option value="2026">Năm: 2026</option>
-                                <option value="2025">Năm: 2025</option>
-                                <option value="2024">Năm: 2024</option>
+                                <option value="ALL">Năm: ALL ({yearRangeLabel})</option>
+                                {[...availableYears].reverse().map((y) => (
+                                    <option key={y} value={String(y)}>
+                                        Năm: {y}
+                                    </option>
+                                ))}
                             </select>
 
                             <select
@@ -790,9 +835,9 @@ export default function DashboardView({
                                 size="md"
                                 leftIcon={<FileXls size={18} weight="regular" aria-hidden="true" />}
                                 onClick={() => handleExportExcel('summary')}
-                                title="Tải xuống bảng tổng hợp doanh thu 3 năm định dạng chuẩn Excel .xlsx"
+                                title={`Tải xuống bảng tổng hợp doanh thu ${yearSpanCount} năm định dạng chuẩn Excel .xlsx`}
                             >
-                                Xuất Excel 3 năm (.xlsx)
+                                Xuất Excel {yearSpanCount} năm (.xlsx)
                             </Button>
 
                             <Button
@@ -901,7 +946,7 @@ export default function DashboardView({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <h3 className="font-headline text-[17px] leading-[24px] font-semibold text-on-surface">
-                                    Xu hướng doanh thu 3 năm (2024–2026)
+                                    Xu hướng doanh thu {yearSpanCount} năm ({yearRangeLabel})
                                 </h3>
                                 <p className="font-body text-[13px] text-on-surface-muted mt-0.5">
                                     So sánh đối soát 12 tháng theo đường chuẩn kiến trúc
@@ -912,7 +957,7 @@ export default function DashboardView({
                             </span>
                         </div>
                         <div className="h-[280px] sm:h-[320px] relative">
-                            <canvas ref={chartTrendRef} aria-label="Biểu đồ xu hướng doanh thu 3 năm" />
+                            <canvas ref={chartTrendRef} aria-label={`Biểu đồ xu hướng doanh thu ${yearSpanCount} năm`} />
                         </div>
                     </div>
 
@@ -957,7 +1002,7 @@ export default function DashboardView({
                                     Bảng ma trận doanh thu 12 tháng &amp; tăng trưởng lũy kế
                                 </h3>
                                 <p className="font-body text-[13px] text-on-surface-muted mt-0.5">
-                                    Đối soát chi tiết từng tháng qua các năm 2024, 2025, 2026 và chỉ số vận hành
+                                    Đối soát chi tiết từng tháng qua các năm {availableYears.join(', ')} và chỉ số vận hành ({focusYear})
                                 </p>
                             </div>
                         </div>
@@ -973,32 +1018,33 @@ export default function DashboardView({
                     </div>
 
                     <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse min-w-[880px]">
+                        <table className="w-full text-left border-collapse min-w-[960px]">
                             <thead>
                                 <tr className="bg-surface-recessed border-b border-hairline">
                                     <th className="sticky left-0 z-10 bg-surface-recessed border-r border-hairline px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
                                         Tháng
                                     </th>
-                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
-                                        Doanh thu 2024
+                                    {availableYears.map((y) => (
+                                        <th
+                                            key={y}
+                                            className={`px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-right whitespace-nowrap ${
+                                                y === focusYear ? 'text-primary' : 'text-on-surface-muted'
+                                            }`}
+                                        >
+                                            Doanh thu {y}
+                                        </th>
+                                    ))}
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
+                                        Tăng trưởng {String(focusYear).slice(-2)} vs {String(prevFocusYear).slice(-2)}
                                     </th>
-                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
-                                        Doanh thu 2025
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
+                                        Đêm phòng ({focusYear})
                                     </th>
-                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-primary text-right">
-                                        Doanh thu 2026
-                                    </th>
-                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
-                                        Tăng trưởng 26 vs 25
-                                    </th>
-                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
-                                        Đêm phòng (2026)
-                                    </th>
-                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
                                         Lấp đầy
                                     </th>
-                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
-                                        Giá TB ADR (2026)
+                                    <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
+                                        Giá TB ADR ({focusYear})
                                     </th>
                                 </tr>
                             </thead>
@@ -1015,21 +1061,18 @@ export default function DashboardView({
                                                     Tháng {row.month < 10 ? '0' + row.month : row.month}
                                                 </span>
                                             </td>
-                                            <td
-                                                className={`px-4 py-3 font-mono text-mono-md text-on-surface-muted tabular-nums text-right whitespace-nowrap ${dimCls}`}
-                                            >
-                                                {formatVND(row.t24)}
-                                            </td>
-                                            <td
-                                                className={`px-4 py-3 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap ${dimCls}`}
-                                            >
-                                                {formatVND(row.t25)}
-                                            </td>
-                                            <td
-                                                className={`px-4 py-3 font-mono text-mono-md font-semibold text-primary tabular-nums text-right whitespace-nowrap ${dimCls}`}
-                                            >
-                                                {formatVND(row.t26)}
-                                            </td>
+                                            {availableYears.map((y) => (
+                                                <td
+                                                    key={y}
+                                                    className={`px-4 py-3 font-mono text-mono-md tabular-nums text-right whitespace-nowrap ${
+                                                        y === focusYear
+                                                            ? 'font-semibold text-primary'
+                                                            : 'text-on-surface-muted'
+                                                    } ${dimCls}`}
+                                                >
+                                                    {formatVND(row.totals[y] || 0)}
+                                                </td>
+                                            ))}
                                             <td className={`px-4 py-3 text-right whitespace-nowrap ${dimCls}`}>
                                                 {renderGrowthBadge(row.growth)}
                                             </td>
@@ -1056,23 +1099,24 @@ export default function DashboardView({
                                     <td className="sticky left-0 z-10 bg-surface-recessed border-r border-hairline px-4 py-3.5 font-mono text-mono-xs uppercase tracking-wider text-on-surface whitespace-nowrap">
                                         Tổng cộng cả năm
                                     </td>
-                                    <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap">
-                                        {formatVND(grand24)}
-                                    </td>
-                                    <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap">
-                                        {formatVND(grand25)}
-                                    </td>
-                                    <td className="px-4 py-3.5 font-mono text-mono-md font-semibold text-primary tabular-nums text-right whitespace-nowrap">
-                                        {formatVND(grand26)}
-                                    </td>
+                                    {availableYears.map((y) => (
+                                        <td
+                                            key={y}
+                                            className={`px-4 py-3.5 font-mono text-mono-md tabular-nums text-right whitespace-nowrap ${
+                                                y === focusYear ? 'font-semibold text-primary' : 'text-on-surface'
+                                            }`}
+                                        >
+                                            {formatVND(grandByYear[y] || 0)}
+                                        </td>
+                                    ))}
                                     <td className="px-4 py-3.5 text-right whitespace-nowrap">
                                         {renderGrowthBadge(grandGrowth)}
                                     </td>
                                     <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap">
-                                        {grandNights26.toLocaleString('vi-VN')} đêm
+                                        {grandNightsFocus.toLocaleString('vi-VN')} đêm
                                     </td>
                                     <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap">
-                                        {grandOcc26}%
+                                        {grandOccFocus}%
                                     </td>
                                     <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap">
                                         {formatVND(grandADR)}
@@ -1248,7 +1292,7 @@ export default function DashboardView({
                                         )}
                                         {canViewRev && (
                                             <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
-                                                Đã cọc
+                                                Đã thu
                                             </th>
                                         )}
                                         <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
@@ -1290,8 +1334,7 @@ export default function DashboardView({
                                                         {formatVND(b.paidAmount ?? 0)}
                                                     </div>
                                                     {(Number(b.depositAmount) || 0) > (Number(b.paidAmount) || 0) &&
-                                                        (b.status === 'Chờ xác nhận thanh toán' ||
-                                                            b.status === 'Chờ check-in') && (
+                                                        b.status === 'Chờ xác nhận thanh toán' && (
                                                             <div className="font-mono text-[11px] text-status-pending-text tabular-nums mt-0.5">
                                                                 Chờ duyệt {formatVND(b.depositAmount)}
                                                             </div>

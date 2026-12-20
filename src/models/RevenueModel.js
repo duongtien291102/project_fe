@@ -9,8 +9,50 @@
 
 import { isConfirmedTransaction } from './TransactionModel.js';
 
-const DEFAULT_BASELINE_YEARS = [2024, 2025, 2026];
+export const SERVICE_TYPE_REGEX = /dịch vụ|minibar|mini-bar|ẩm thực|spa|buffet|giặt ủi|đưa đón/i;
 const HOTEL_TIMEZONE = 'Asia/Ho_Chi_Minh';
+const NON_STAY_BOOKING_STATUSES = new Set(['Đã hủy', 'Hết hạn giữ chỗ', 'Đang giữ chỗ']);
+
+export function getDefaultBaselineYears(referenceDate = new Date()) {
+    const currentYear = referenceDate instanceof Date && !Number.isNaN(referenceDate.getTime())
+        ? referenceDate.getFullYear()
+        : new Date().getFullYear();
+    const startYear = Math.min(2024, currentYear - 2);
+    const endYear = Math.max(2026, currentYear) + 1;
+    const result = [];
+    for (let y = startYear; y <= endYear; y++) {
+        result.push(y);
+    }
+    return result;
+}
+
+export function isServiceTransaction(tx) {
+    if (!tx) return false;
+    const rawCategory = String(tx.category || '').trim().toUpperCase();
+    if (rawCategory === 'SERVICE') return true;
+    if (rawCategory === 'ROOM') return false;
+    return SERVICE_TYPE_REGEX.test(String(tx.type || ''));
+}
+
+function parseDatePartsYmd(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    const isoMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(trimmed);
+    if (isoMatch) {
+        const y = Number(isoMatch[1]);
+        const m = Number(isoMatch[2]);
+        const d = Number(isoMatch[3]);
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) return { year: y, month: m, day: d };
+    }
+    const vnMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(trimmed);
+    if (vnMatch) {
+        const d = Number(vnMatch[1]);
+        const m = Number(vnMatch[2]);
+        const y = Number(vnMatch[3]);
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) return { year: y, month: m, day: d };
+    }
+    return null;
+}
 
 const VN_DATETIME_FORMATTER = new Intl.DateTimeFormat('en-GB', {
     timeZone: HOTEL_TIMEZONE,
@@ -187,7 +229,7 @@ export function computeRevenueMetrics({
 export function normalizeMonthlyRevenueSeries(
     sourceMonthly = [],
     roomCount = 0,
-    baselineYears = DEFAULT_BASELINE_YEARS
+    baselineYears = getDefaultBaselineYears()
 ) {
     const byKey = new Map();
     const yearSet = new Set(
@@ -252,7 +294,7 @@ export function normalizeMonthlyRevenueSeries(
 export function aggregateRevenuePeriod(
     monthlySeries = [],
     {
-        years = [2026],
+        years = [new Date().getFullYear()],
         months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
         roomCount = 0
     } = {}
@@ -337,12 +379,39 @@ export function generateDefaultHistoricalRevenue() {
  */
 export function buildDynamicHistoricalRevenue(transactions = [], bookings = [], rooms = []) {
     const confirmedTxs = (transactions || []).filter(isConfirmedTransaction);
-    if (confirmedTxs.length === 0) {
+    const activeBookings = (bookings || []).filter(
+        (b) => b && !NON_STAY_BOOKING_STATUSES.has(b.status)
+    );
+    if (confirmedTxs.length === 0 && activeBookings.length === 0) {
         return generateDefaultHistoricalRevenue();
     }
 
     const roomCount = rooms && rooms.length > 0 ? rooms.length : 0;
     const monthlyMap = new Map();
+
+    const ensureBucket = (year, month) => {
+        const y = Number(year);
+        const m = Number(month);
+        const key = `${y}-${m}`;
+        if (!monthlyMap.has(key)) {
+            monthlyMap.set(key, {
+                year: y,
+                month: m,
+                roomRevenue: 0,
+                serviceRevenue: 0,
+                depositCollected: 0,
+                total: 0,
+                nights: 0,
+                occ: 0,
+                bookings: 0,
+                adr: 0,
+                revPar: 0,
+                availableRoomNights: 0,
+                txCount: 0
+            });
+        }
+        return monthlyMap.get(key);
+    };
 
     // Duyệt qua tất cả giao dịch thực tế lấy từ MongoDB Atlas
     confirmedTxs.forEach((t) => {
@@ -367,28 +436,9 @@ export function buildDynamicHistoricalRevenue(transactions = [], bookings = [], 
             }
         }
 
-        if (!year || !month || isNaN(year) || isNaN(month)) return;
+        if (!year || !month || isNaN(year) || isNaN(month) || month < 1 || month > 12) return;
 
-        const key = `${year}-${month}`;
-        if (!monthlyMap.has(key)) {
-            monthlyMap.set(key, {
-                year: Number(year),
-                month: Number(month),
-                roomRevenue: 0,
-                serviceRevenue: 0,
-                depositCollected: 0,
-                total: 0,
-                nights: 0,
-                occ: 0,
-                bookings: 0,
-                adr: 0,
-                revPar: 0,
-                availableRoomNights: 0,
-                txCount: 0
-            });
-        }
-
-        const mItem = monthlyMap.get(key);
+        const mItem = ensureBucket(year, month);
         const amount = Number(t.amount) || 0;
         mItem.total += amount;
         mItem.txCount += 1;
@@ -398,12 +448,7 @@ export function buildDynamicHistoricalRevenue(transactions = [], bookings = [], 
             mItem.depositCollected += amount;
         }
 
-        if (
-            tType.includes('dịch vụ') ||
-            tType.includes('minibar') ||
-            tType.includes('ẩm thực') ||
-            tType.includes('spa')
-        ) {
+        if (isServiceTransaction(t)) {
             mItem.serviceRevenue += amount;
         } else {
             mItem.roomRevenue += amount;
@@ -411,35 +456,40 @@ export function buildDynamicHistoricalRevenue(transactions = [], bookings = [], 
     });
 
     // Bổ sung dữ liệu đêm lưu trú & đơn đặt phòng từ Bookings của MongoDB
-    (bookings || []).forEach((b) => {
-        let checkInDate = null;
-        if (b.checkIn) {
-            if (b.checkIn.includes('-')) {
-                checkInDate = new Date(b.checkIn);
-            } else if (b.checkIn.includes('/')) {
-                const parts = b.checkIn.split('/');
-                if (parts.length === 3) {
-                    checkInDate = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
-                }
-            }
-        }
+    activeBookings.forEach((b) => {
+        const checkInParts = parseDatePartsYmd(b.checkIn);
+        if (!checkInParts) return;
 
-        if (checkInDate && !isNaN(checkInDate.getTime())) {
-            const y = checkInDate.getFullYear();
-            const m = checkInDate.getMonth() + 1;
-            const key = `${y}-${m}`;
+        const checkInBucket = ensureBucket(checkInParts.year, checkInParts.month);
+        checkInBucket.bookings += 1;
 
-            if (monthlyMap.has(key)) {
-                const mItem = monthlyMap.get(key);
-                mItem.bookings += 1;
-                mItem.nights += Number(b.nights) || 1;
-            }
+        const checkInUtcMs = Date.UTC(checkInParts.year, checkInParts.month - 1, checkInParts.day);
+        const checkOutParts = parseDatePartsYmd(b.checkOut);
+        const diffDays = checkOutParts
+            ? Math.round(
+                  (Date.UTC(checkOutParts.year, checkOutParts.month - 1, checkOutParts.day) -
+                      checkInUtcMs) /
+                      86400000
+              )
+            : 1;
+        const nights = Number(b.nights) > 0 ? Number(b.nights) : Math.max(1, diffDays);
+        const cappedNights = Math.min(90, Math.max(1, Math.round(nights)));
+
+        for (let i = 0; i < cappedNights; i++) {
+            const stayDate = new Date(checkInUtcMs + i * 86400000);
+            const stayBucket = ensureBucket(stayDate.getUTCFullYear(), stayDate.getUTCMonth() + 1);
+            stayBucket.nights += 1;
         }
     });
 
-    // Đảm bảo đủ các năm có trong DB (ví dụ 2024, 2025, 2026) và đủ 12 tháng
-    const existingYears = Array.from(new Set(Array.from(monthlyMap.values()).map((x) => x.year))).sort();
-    if (existingYears.length === 0) existingYears.push(2026);
+    // Đảm bảo đủ các năm cơ sở (tới năm hiện tại + 1) và mọi năm có dữ liệu trong DB
+    const yearSet = new Set(getDefaultBaselineYears());
+    Array.from(monthlyMap.values()).forEach((x) => {
+        if (Number.isInteger(x.year) && x.year > 1900 && x.year < 2200) {
+            yearSet.add(x.year);
+        }
+    });
+    const existingYears = Array.from(yearSet).sort((a, b) => a - b);
 
     const fullMonthly = [];
     existingYears.forEach((y) => {

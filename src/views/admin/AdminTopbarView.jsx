@@ -133,7 +133,7 @@ export default function AdminTopbarView({
         : null;
 
     return (
-        <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:bg-surface border-b border-hairline px-3.5 sm:px-4 lg:px-8 flex items-center justify-between gap-2.5 sm:gap-3">
+        <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:bg-surface border-b border-hairline px-3.5 sm:px-4 xl:px-8 flex items-center justify-between gap-2.5 sm:gap-3">
             {/* Trái: Nút mở drawer mobile + tiêu đề */}
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                 <button
@@ -141,7 +141,7 @@ export default function AdminTopbarView({
                     onClick={onToggleSidebar}
                     title={isSimulatingRole ? `Mở menu quản trị (Đang mô phỏng: ${displayName})` : 'Mở menu quản trị'}
                     aria-label="Mở menu quản trị"
-                    className="relative lg:hidden w-10 h-10 min-h-[40px] min-w-[40px] rounded-control border border-hairline bg-surface hover:bg-surface-recessed flex items-center justify-center text-on-surface transition-colors duration-150 shrink-0 cursor-pointer"
+                    className="relative xl:hidden w-10 h-10 min-h-[40px] min-w-[40px] rounded-control border border-hairline bg-surface hover:bg-surface-recessed flex items-center justify-center text-on-surface transition-colors duration-150 shrink-0 cursor-pointer"
                 >
                     <List size={20} weight="regular" aria-hidden="true" />
                     {isSimulatingRole && (
@@ -154,7 +154,7 @@ export default function AdminTopbarView({
                 <h1
                     id="adminHeaderTitle"
                     title={title}
-                    className="font-headline text-[15px] sm:text-[18px] lg:text-title-md text-on-surface truncate min-w-0"
+                    className="font-headline text-[15px] sm:text-[17px] xl:text-[18px] 2xl:text-title-md text-on-surface truncate min-w-0"
                 >
                     {title}
                 </h1>
@@ -208,7 +208,7 @@ export default function AdminTopbarView({
                             : 'Bấm để mở trang Danh sách Quản Trị Viên & Nhân Sự'
                     }
                     className={[
-                        'hidden md:inline-flex items-center gap-2 h-10 px-2 pr-3 rounded-control border transition-colors duration-150 cursor-pointer text-left shrink-0',
+                        'hidden lg:inline-flex items-center gap-2 h-10 px-2 pr-3 rounded-control border transition-colors duration-150 cursor-pointer text-left shrink-0',
                         isSimulatingRole
                             ? 'border-status-pending-dot/50 bg-status-pending-bg/50 hover:bg-status-pending-bg'
                             : 'border-hairline bg-surface hover:bg-surface-recessed',
@@ -244,7 +244,7 @@ export default function AdminTopbarView({
                 {/* Dropdown Mô phỏng vai trò — Desktop (md+), mobile nằm gọn trong AdminSidebarView drawer */}
                 {canSwitchRoles && (
                     <div
-                        className="hidden md:inline-flex items-center gap-1.5 shrink-0"
+                        className="hidden xl:inline-flex items-center gap-1.5 shrink-0"
                         title="Chuyển vai trò nhân sự để kiểm tra ma trận phân quyền thực tế"
                     >
                         <ShieldCheck
@@ -262,7 +262,7 @@ export default function AdminTopbarView({
                             value={activeStaffId}
                             onChange={(e) => onSwitchActiveStaff?.(e.target.value)}
                             className={[
-                                'h-10 w-[184px] lg:w-[200px] max-w-[200px] rounded-control border bg-surface px-2.5 pr-7 font-mono text-[11px] leading-none text-on-surface truncate whitespace-nowrap overflow-hidden focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer',
+                                'h-10 w-[200px] 2xl:w-[220px] max-w-[220px] rounded-control border bg-surface px-2.5 pr-7 py-2 font-mono text-[11px] leading-[1.45] text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer',
                                 isSimulatingRole ? 'border-status-pending-dot/60' : 'border-hairline',
                             ].join(' ')}
                         >

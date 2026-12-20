@@ -24,6 +24,7 @@ import {
 } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
 import { formatCompactRoleOption, getAvatarInitials } from '../../utils/avatarUtils.js';
+import { BrandMark } from '../../components/ui/index.js';
 
 const DRAWER_SPRING = { type: 'spring', stiffness: 260, damping: 28 };
 
@@ -31,7 +32,7 @@ const NAV_ITEMS = [
     { id: 'dashboard', label: 'Tổng quan 3 năm', Icon: ChartLineUp, perm: 'view_kpi' },
     { id: 'rooms-management', label: 'Quản lý phòng', Icon: DoorOpen, perm: null },
     { id: 'bookings-management', label: 'Đặt phòng & CCCD', Icon: CalendarCheck, perm: 'manage_bookings' },
-    { id: 'saga-monitor', label: 'Giám sát Saga', Icon: GitBranch, perm: 'manage_bookings' },
+    { id: 'saga-monitor', label: 'Giám sát Saga', Icon: GitBranch, perm: 'config_permissions' },
     { id: 'financial-ledger', label: 'Sổ quỹ & VietQR', Icon: Receipt, perm: 'manage_finances' },
     { id: 'users-management', label: 'Nhân sự nội bộ', Icon: UsersThree, perm: 'view_staff' },
     { id: 'permissions-config', label: 'Phân quyền RBAC', Icon: ShieldCheck, perm: 'config_permissions' },
@@ -92,6 +93,12 @@ export default function AdminSidebarView({
         activeRole?.name || activeStaff?.roleName || activeStaffRoleId || 'Quản Trị Viên';
     const drawerInitials = getAvatarInitials(drawerStaffName, 'QT');
 
+    const SAGA_ALLOWED_ROLES = new Set(['ROLE_SYSADMIN', 'ROLE_ADMIN', 'ROLE_MANAGER']);
+    const hasSagaRole =
+        SAGA_ALLOWED_ROLES.has(activeStaffRoleId) ||
+        activeStaffRoles.some((r) => SAGA_ALLOWED_ROLES.has(r)) ||
+        (!isSimulatingRole && Boolean(isSysAdminUser));
+
     const canAccessTab = (item) => {
         if (!checkPermission) return true;
         switch (item.id) {
@@ -106,7 +113,7 @@ export default function AdminSidebarView({
             case 'bookings-management':
                 return checkPermission('manage_bookings');
             case 'saga-monitor':
-                return checkPermission('manage_bookings') || checkPermission('config_permissions');
+                return hasSagaRole || checkPermission('config_permissions');
             case 'financial-ledger':
                 return checkPermission('manage_finances');
             case 'users-management':
@@ -138,7 +145,7 @@ export default function AdminSidebarView({
             }
         };
 
-        const mql = window.matchMedia?.('(min-width: 1024px)');
+        const mql = window.matchMedia?.('(min-width: 1280px)');
         const handleMediaChange = (event) => {
             if (event.matches) {
                 onCloseSidebar?.();
@@ -165,13 +172,16 @@ export default function AdminSidebarView({
         <>
             <div className="flex flex-col min-h-0">
                 <div className="h-16 px-5 border-b border-hairline flex items-center justify-between gap-3 shrink-0">
-                    <div className="flex flex-col leading-none min-w-0">
-                        <span className="font-headline text-[15px] font-semibold tracking-[0.08em] text-on-surface truncate">
-                            GRAND HOTEL
-                        </span>
-                        <span className="font-mono text-mono-xs text-on-surface-subtle tracking-[0.12em] mt-1 truncate">
-                            OPERATIONS COCKPIT
-                        </span>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <BrandMark size="sm" decorative />
+                        <div className="flex flex-col leading-none min-w-0">
+                            <span className="font-headline text-[15px] font-semibold tracking-[0.08em] text-on-surface truncate">
+                                GRAND HOTEL
+                            </span>
+                            <span className="font-mono text-mono-xs text-on-surface-subtle tracking-[0.12em] mt-1 truncate">
+                                OPERATIONS COCKPIT
+                            </span>
+                        </div>
                     </div>
 
                     {isMobile && (
@@ -181,7 +191,7 @@ export default function AdminSidebarView({
                             onClick={onCloseSidebar}
                             aria-label="Đóng thanh điều hướng"
                             title="Đóng thanh điều hướng"
-                            className="lg:hidden w-11 h-11 min-h-[44px] min-w-[44px] rounded-control border border-hairline bg-surface text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface flex items-center justify-center transition-colors duration-150 shrink-0 cursor-pointer"
+                            className="xl:hidden w-11 h-11 min-h-[44px] min-w-[44px] rounded-control border border-hairline bg-surface text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface flex items-center justify-center transition-colors duration-150 shrink-0 cursor-pointer"
                         >
                             <X size={18} weight="regular" aria-hidden="true" />
                         </button>
@@ -232,7 +242,7 @@ export default function AdminSidebarView({
                                 value={activeStaffId}
                                 onChange={(e) => onSwitchActiveStaff?.(e.target.value)}
                                 className={[
-                                    'h-10 w-full rounded-control border bg-surface px-2.5 pr-7 font-mono text-[11px] leading-none text-on-surface truncate whitespace-nowrap overflow-hidden focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer',
+                                    'h-10 w-full rounded-control border bg-surface px-2.5 pr-7 py-2 font-mono text-[11px] leading-[1.45] text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer',
                                     isSimulatingRole ? 'border-status-pending-dot/60' : 'border-hairline',
                                 ].join(' ')}
                             >
@@ -367,7 +377,7 @@ export default function AdminSidebarView({
                                 onCloseSidebar?.();
                             }
                         }}
-                        className="fixed inset-0 z-50 lg:hidden bg-on-surface/40 backdrop-blur-[4px] flex justify-start overscroll-contain"
+                        className="fixed inset-0 z-50 xl:hidden bg-on-surface/40 backdrop-blur-[4px] flex justify-start overscroll-contain"
                     >
                         <motion.aside
                             id="adminSidebarMobile"
@@ -393,7 +403,7 @@ export default function AdminSidebarView({
             <aside
                 id="adminSidebar"
                 aria-label="Thanh điều hướng quản trị"
-                className="hidden lg:flex lg:sticky lg:top-0 lg:h-[100dvh] w-[260px] shrink-0 bg-surface border-r border-hairline flex-col justify-between overflow-y-auto"
+                className="hidden xl:flex xl:sticky xl:top-0 xl:h-[100dvh] w-[260px] shrink-0 bg-surface border-r border-hairline flex-col justify-between overflow-y-auto"
             >
                 {renderSidebarInner({ isMobile: false })}
             </aside>

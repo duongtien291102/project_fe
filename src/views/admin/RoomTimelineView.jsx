@@ -320,12 +320,12 @@ export default function RoomTimelineView({
     return (
         <div className="flex flex-col gap-4">
             {/* Navigation & Legend Toolbar */}
-            <div className="bg-surface border border-hairline rounded-card p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div className="bg-surface border border-hairline rounded-card p-4 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                     <div
                         role="group"
                         aria-label="Điều hướng khoảng ngày lịch phòng"
-                        className="inline-flex items-center gap-1.5"
+                        className="inline-flex flex-wrap items-center gap-1.5"
                     >
                         <Button
                             variant="secondary"
@@ -410,7 +410,7 @@ export default function RoomTimelineView({
                     <div className="min-w-[864px] md:min-w-[1120px]">
                         {/* Header Row */}
                         <div className="flex items-stretch bg-surface-recessed border-b border-hairline">
-                            <div className="w-[136px] sm:w-[175px] md:w-[210px] shrink-0 sticky left-0 z-20 bg-surface-recessed border-r border-hairline px-2.5 sm:px-3.5 py-2.5 flex items-center justify-between gap-1.5">
+                            <div className="w-[136px] sm:w-[175px] md:w-[210px] shrink-0 sticky left-0 z-20 bg-surface-recessed border-r border-hairline shadow-[6px_0_10px_-6px_rgba(24,24,27,0.1)] px-2.5 sm:px-3.5 py-2.5 flex items-center justify-between gap-1.5">
                                 <span className="font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted truncate">
                                     Phòng ({rooms.length})
                                 </span>
@@ -450,7 +450,7 @@ export default function RoomTimelineView({
                                     {/* Sticky Room Column */}
                                     <div
                                         style={{ minHeight: `${rowHeight}px` }}
-                                        className="w-[136px] sm:w-[175px] md:w-[210px] shrink-0 sticky left-0 z-10 bg-surface border-r border-hairline px-2.5 sm:px-3.5 py-2.5 flex flex-col justify-center gap-1"
+                                        className="w-[136px] sm:w-[175px] md:w-[210px] shrink-0 sticky left-0 z-10 bg-surface border-r border-hairline shadow-[6px_0_10px_-6px_rgba(24,24,27,0.1)] px-2.5 sm:px-3.5 py-2.5 flex flex-col justify-center gap-1"
                                     >
                                         <div className="flex flex-wrap items-center justify-between gap-1">
                                             <span className="font-mono text-mono-md font-semibold text-on-surface tabular-nums">

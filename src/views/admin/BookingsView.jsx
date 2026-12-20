@@ -368,8 +368,8 @@ export default function BookingsView({
 
             {/* Filter & Action Bar */}
             <div className="bg-surface border border-hairline rounded-card p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
-                    <div className="relative w-full sm:w-80">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 flex-1 min-w-0">
+                    <div className="relative w-full sm:w-80 min-w-[180px]">
                         <MagnifyingGlass
                             size={17}
                             weight="regular"
@@ -427,31 +427,31 @@ export default function BookingsView({
                     aria-label="Danh sách đơn đặt phòng"
                     className="hidden md:block overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                    <table className="w-full text-left border-collapse">
+                    <table className="w-full min-w-[960px] text-left border-separate border-spacing-0">
                         <thead>
-                            <tr className="bg-surface-recessed border-b border-hairline">
-                                <th className="px-3.5 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                            <tr className="bg-surface-recessed">
+                                <th className="px-3.5 py-3 border-b border-hairline min-w-[165px] font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
                                     Mã đơn &amp; Phòng
                                 </th>
-                                <th className="px-3.5 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                <th className="px-3.5 py-3 border-b border-hairline min-w-[235px] font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
                                     Khách hàng &amp; CCCD
                                 </th>
                                 {canViewRev && (
-                                    <th className="px-3.5 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
+                                    <th className="px-3.5 py-3 border-b border-hairline min-w-[165px] font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
                                         Tài chính
                                     </th>
                                 )}
-                                <th className="px-3.5 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
+                                <th className="px-3.5 py-3 border-b border-hairline min-w-[172px] font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
                                     Trạng thái
                                 </th>
                                 {showActionColumn && (
-                                    <th className="sticky right-0 z-10 bg-surface-recessed border-l border-hairline px-3.5 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap shadow-[-6px_0_12px_-8px_rgba(24,24,27,0.12)]">
+                                    <th className="min-w-[190px] xl:sticky xl:right-0 xl:z-20 bg-surface-recessed border-b border-hairline xl:border-l xl:border-hairline px-3.5 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap xl:shadow-[-8px_0_12px_-8px_rgba(24,24,27,0.14)]">
                                         Thao tác
                                     </th>
                                 )}
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-hairline">
+                        <tbody className="[&_tr:not(:last-child)_td]:border-b [&_tr:not(:last-child)_td]:border-hairline">
                             {visibleBookings.length === 0 ? (
                                 <tr>
                                     <td colSpan={totalCols} className="p-2">
@@ -521,7 +521,7 @@ export default function BookingsView({
                                                     </div>
                                                     <div className="flex flex-col items-end gap-0.5 mt-0.5 font-mono text-mono-xs tabular-nums">
                                                         <span className="text-primary">
-                                                            Cọc: {formatVND(paidAmt)}
+                                                            {b.status === 'Đã hoàn thành' ? 'Đã thanh toán' : 'Đã thu'}: {formatVND(paidAmt)}
                                                         </span>
                                                         <span
                                                             className={
@@ -547,9 +547,13 @@ export default function BookingsView({
                                                     )}
                                                 </td>
                                             )}
-                                            <td className="px-3.5 py-3.5 align-top whitespace-nowrap">
+                                            <td className="px-3.5 py-3.5 min-w-[172px] align-top whitespace-nowrap">
                                                 <div className="flex flex-col items-start gap-1">
-                                                    <StatusPill status={b.status} size="sm" />
+                                                    <StatusPill
+                                                        status={b.status}
+                                                        size="sm"
+                                                        className="shrink-0 whitespace-nowrap"
+                                                    />
                                                     {b.status === 'Đang giữ chỗ' && b.holdExpiresAt && (
                                                         <span className="inline-flex items-center gap-1 font-mono text-[11px] text-status-info-text tabular-nums">
                                                             <ClockCountdown
@@ -565,7 +569,7 @@ export default function BookingsView({
                                                 </div>
                                             </td>
                                             {showActionColumn && (
-                                                <td className="sticky right-0 z-10 bg-surface group-hover:bg-canvas border-l border-hairline px-3.5 py-3.5 align-top text-right whitespace-nowrap shadow-[-6px_0_12px_-8px_rgba(24,24,27,0.12)] transition-colors duration-150">
+                                                <td className="min-w-[190px] xl:sticky xl:right-0 xl:z-10 bg-surface group-hover:bg-canvas xl:border-l xl:border-hairline px-3.5 py-3.5 align-top text-right whitespace-nowrap xl:shadow-[-8px_0_12px_-8px_rgba(24,24,27,0.14)] transition-colors duration-150">
                                                     {renderBookingActions(b, false)}
                                                 </td>
                                             )}
@@ -653,7 +657,7 @@ export default function BookingsView({
                                                 </div>
                                                 <div className="min-w-0">
                                                     <div className="font-mono text-[10px] uppercase text-on-surface-subtle">
-                                                        Đã cọc
+                                                        {b.status === 'Đã hoàn thành' ? 'Đã thanh toán' : 'Đã thu'}
                                                     </div>
                                                     <div className="font-mono text-mono-xs font-semibold text-primary tabular-nums mt-0.5 truncate">
                                                         {formatVND(paidAmt)}

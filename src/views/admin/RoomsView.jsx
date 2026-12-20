@@ -499,9 +499,9 @@ export default function RoomsView({
             )}
 
             {/* Filter & Action Bar */}
-            <div className="bg-surface border border-hairline rounded-card p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3">
-                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 flex-1 min-w-0">
-                    <div className="relative w-full sm:w-72">
+            <div className="bg-surface border border-hairline rounded-card p-4 flex flex-col gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[minmax(220px,1.4fr)_minmax(185px,1fr)_minmax(175px,1fr)] gap-2.5">
+                    <div className="relative min-w-[180px] md:col-span-2 lg:col-span-1">
                         <MagnifyingGlass
                             size={17}
                             weight="regular"
@@ -522,7 +522,7 @@ export default function RoomsView({
                         aria-label="Lọc theo trạng thái phòng"
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="min-h-[44px] w-full sm:w-auto sm:min-w-[185px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                        className="min-h-[44px] w-full min-w-[180px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
                         <option value="ALL">Tất cả trạng thái ({effectiveRooms.length})</option>
                         <option value="Trống">Trống ({statusCounts.available})</option>
@@ -536,7 +536,7 @@ export default function RoomsView({
                         aria-label="Lọc theo hạng phòng"
                         value={tierFilter}
                         onChange={(e) => setTierFilter(e.target.value)}
-                        className="min-h-[44px] w-full sm:w-auto sm:min-w-[170px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                        className="min-h-[44px] w-full min-w-[170px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
                         <option value="ALL">Tất cả hạng phòng ({effectiveRooms.length})</option>
                         {ROOM_TIER_OPTIONS.map((tier) => (
@@ -547,7 +547,7 @@ export default function RoomsView({
                     </select>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto sm:justify-end">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-hairline/70">
                     <div
                         role="group"
                         aria-label="Chế độ xem phòng"
@@ -591,7 +591,7 @@ export default function RoomsView({
                             size="md"
                             leftIcon={<Plus size={18} weight="bold" aria-hidden="true" />}
                             onClick={onOpenNewRoomModal}
-                            className="w-full sm:w-auto"
+                            className="w-full sm:w-auto shrink-0"
                         >
                             Thêm phòng mới
                         </Button>
