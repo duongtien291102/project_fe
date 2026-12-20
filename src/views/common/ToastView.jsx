@@ -2,12 +2,12 @@
  * ============================================================================
  * VIEW: ToastView
  * ============================================================================
- * Hiển thị danh sách thông báo nổi (Toast alerts) góc trên phải
+ * Hiển thị danh sách thông báo nổi (Toast alerts) góc dưới phải
  */
 
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { CheckCircle, Info, WarningCircle, XCircle } from '@phosphor-icons/react';
+import { CheckCircle, Info, WarningCircle, X, XCircle } from '@phosphor-icons/react';
 
 const SPRING = { type: 'spring', stiffness: 100, damping: 20 };
 
@@ -34,18 +34,75 @@ const TOAST_VARIANTS = {
     },
 };
 
-export default function ToastView({ toasts = [] }) {
+export default function ToastView({ toasts = [], onDismiss }) {
     const shouldReduceMotion = useReducedMotion();
+    const [dismissedIds, setDismissedIds] = useState(() => new Set());
+
+    useEffect(() => {
+        setDismissedIds((prev) => {
+            if (prev.size === 0) return prev;
+            const activeIds = new Set(toasts.map((t) => t.id));
+            let changed = false;
+            const next = new Set();
+            prev.forEach((id) => {
+                if (activeIds.has(id)) {
+                    next.add(id);
+                } else {
+                    changed = true;
+                }
+            });
+            return changed ? next : prev;
+        });
+    }, [toasts]);
+
+    const visibleToasts = useMemo(() => {
+        const deduped = [];
+        const byKey = new Map();
+
+        toasts.forEach((toast) => {
+            if (!toast || dismissedIds.has(toast.id)) return;
+            const normalizedType = toast.type === 'error' ? 'danger' : toast.type || 'success';
+            const dedupeKey = `${normalizedType}::${String(toast.title || '').trim()}::${String(toast.message || '').trim()}`;
+            const existing = byKey.get(dedupeKey);
+            if (existing) {
+                existing.groupIds.push(toast.id);
+                return;
+            }
+            const entry = {
+                ...toast,
+                normalizedType,
+                groupIds: [toast.id],
+            };
+            byKey.set(dedupeKey, entry);
+            deduped.push(entry);
+        });
+
+        return deduped;
+    }, [toasts, dismissedIds]);
+
+    const handleDismiss = (groupIds) => {
+        if (!Array.isArray(groupIds) || groupIds.length === 0) return;
+        setDismissedIds((prev) => {
+            const next = new Set(prev);
+            groupIds.forEach((id) => next.add(id));
+            return next;
+        });
+        if (onDismiss) {
+            groupIds.forEach((id) => onDismiss(id));
+        }
+    };
 
     return (
         <div
             id="toastContainer"
+            role="region"
+            aria-label="Thông báo hệ thống"
             aria-live="polite"
-            className="fixed top-20 right-4 sm:right-6 z-[60] flex flex-col gap-2.5 w-[calc(100vw-2rem)] sm:w-full sm:max-w-[380px] pointer-events-none"
+            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[60] flex flex-col gap-2.5 w-[calc(100vw-2rem)] sm:w-full sm:max-w-[380px] pointer-events-none"
         >
             <AnimatePresence initial={false}>
-                {toasts.map((toast) => {
-                    const normalizedType = toast.type === 'error' ? 'danger' : toast.type || 'success';
+                {visibleToasts.map((toast) => {
+                    const normalizedType = toast.normalizedType;
                     const cfg = TOAST_VARIANTS[normalizedType] || TOAST_VARIANTS.success;
                     const { Icon } = cfg;
 
@@ -78,6 +135,14 @@ export default function ToastView({ toasts = [] }) {
                                     </p>
                                 )}
                             </div>
+                            <button
+                                type="button"
+                                onClick={() => handleDismiss(toast.groupIds)}
+                                aria-label="Đóng thông báo"
+                                className="shrink-0 -mr-1.5 -mt-1 w-7 h-7 rounded-[6px] flex items-center justify-center text-on-surface-subtle hover:text-on-surface hover:bg-surface-recessed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            >
+                                <X size={15} weight="regular" aria-hidden="true" />
+                            </button>
                         </motion.div>
                     );
                 })}

@@ -53,23 +53,34 @@ export default function CheckoutModal({
 }) {
     const [method, setMethod] = useState('VietQR');
     const [cashGiven, setCashGiven] = useState('');
+    const [minibarInput, setMinibarInput] = useState(() => {
+        const initial = Math.max(0, Number(booking?.minibar) || 0);
+        return initial > 0 ? String(Math.round(initial)) : '';
+    });
     const [qrLoadError, setQrLoadError] = useState(false);
-
-    useEffect(() => {
-        setQrLoadError(false);
-    }, [booking?.id, room?.id, method]);
 
     useEffect(() => {
         setMethod('VietQR');
         setCashGiven('');
+        const initial = Math.max(0, Number(booking?.minibar) || 0);
+        setMinibarInput(initial > 0 ? String(Math.round(initial)) : '');
     }, [booking?.id, room?.id]);
 
-    if (!room) return null;
-
     const nights = booking?.nights || 1;
-    const roomTotal = (room.price || 0) * nights;
-    const minibar = Number(booking?.minibar) || 0;
-    const grandTotal = (booking?.totalAmount ? booking.totalAmount : roomTotal) + minibar;
+    const roomTotal = (room?.price || 0) * nights;
+    const initialMinibar = Math.max(0, Number(booking?.minibar) || 0);
+    const rawMinibar = Number(minibarInput);
+    const hasInvalidMinibar =
+        minibarInput !== '' && (!Number.isFinite(rawMinibar) || rawMinibar < 0);
+    const minibar =
+        !hasInvalidMinibar && Number.isFinite(rawMinibar) && rawMinibar > 0
+            ? Math.round(rawMinibar)
+            : 0;
+    const baseTotal =
+        booking?.totalAmount !== undefined && booking?.totalAmount !== null
+            ? Math.max(0, Number(booking.totalAmount) - initialMinibar)
+            : roomTotal;
+    const grandTotal = baseTotal + minibar;
     const depositPaid = booking
         ? booking.paidAmount !== undefined && booking.paidAmount !== null
             ? Number(booking.paidAmount)
@@ -89,6 +100,12 @@ export default function CheckoutModal({
     const remaining = Math.max(0, grandTotal - depositPaid);
     const isFullyPaid = remaining <= 0;
 
+    useEffect(() => {
+        setQrLoadError(false);
+    }, [booking?.id, room?.id, method, remaining]);
+
+    if (!room) return null;
+
     const parsedCashGiven = parseFloat(cashGiven) || 0;
     const change = Math.max(0, parsedCashGiven - remaining);
     const hasCashShortfall =
@@ -99,11 +116,12 @@ export default function CheckoutModal({
     const settlementDate = new Date().toLocaleDateString('vi-VN');
 
     const handleConfirm = () => {
-        if (hasCashShortfall) return;
+        if (hasCashShortfall || hasInvalidMinibar) return;
         onFinalizeCheckout({
             room,
             booking,
             remaining,
+            minibar,
             method: isFullyPaid ? (booking?.depositMethod || 'thanh toán trước') : method,
         });
     };
@@ -133,7 +151,7 @@ export default function CheckoutModal({
                     variant="primary"
                     size="md"
                     leftIcon={<Checks size={17} weight="bold" aria-hidden="true" />}
-                    disabled={hasCashShortfall}
+                    disabled={hasCashShortfall || hasInvalidMinibar}
                     onClick={handleConfirm}
                     className="w-full sm:w-auto"
                 >
@@ -153,9 +171,52 @@ export default function CheckoutModal({
             title="Phiếu quyết toán trả phòng & thu ngân"
             subtitle={`${booking ? booking.id : 'HD-BILL'} · PHÒNG ${room.id}`}
             headerBadge={<StatusPill status={room.status || 'Đang thuê'} size="sm" />}
+            className="bg-surface!"
+            bodyClassName="bg-surface"
             footer={footer}
         >
             <div className="flex flex-col gap-5">
+                {/* Minibar & Surcharge Input (non-printable) */}
+                <section
+                    aria-label="Phí Minibar và phụ thu phát sinh"
+                    className="no-print bg-canvas border border-hairline rounded-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+                >
+                    <div className="flex-1 max-w-md">
+                        <FormField
+                            label="Phí Minibar / Phụ thu phát sinh (VNĐ)"
+                            mono
+                            error={
+                                hasInvalidMinibar
+                                    ? 'Vui lòng nhập số tiền hợp lệ không âm.'
+                                    : undefined
+                            }
+                            helperText={
+                                minibar > 0
+                                    ? `Đang cộng thêm ${formatVND(minibar)} vào hóa đơn quyết toán và mã VietQR.`
+                                    : 'Nhập 0 hoặc để trống nếu khách không sử dụng dịch vụ phát sinh.'
+                            }
+                        >
+                            <FormInput
+                                type="number"
+                                mono
+                                min="0"
+                                step="10000"
+                                placeholder="0"
+                                value={minibarInput}
+                                onChange={(e) => setMinibarInput(e.target.value)}
+                            />
+                        </FormField>
+                    </div>
+                    <div className="flex flex-col sm:items-end gap-0.5 shrink-0">
+                        <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
+                            Tổng sau phụ thu
+                        </span>
+                        <span className="font-mono text-[18px] leading-[24px] font-semibold text-on-surface tabular-nums">
+                            {formatVND(grandTotal)}
+                        </span>
+                    </div>
+                </section>
+
                 {/* Printable Paper Certificate */}
                 <div
                     id="printableInvoice"

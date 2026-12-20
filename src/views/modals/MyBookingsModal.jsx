@@ -1,13 +1,35 @@
-import React, { useState } from 'react';
-import { CalendarBlank, Clock, QrCode, XCircle } from '@phosphor-icons/react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+    CalendarBlank,
+    CaretLeft,
+    CaretRight,
+    Clock,
+    MagnifyingGlass,
+    QrCode,
+    X,
+    XCircle,
+} from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
 import {
     Button,
     ConfirmDialog,
     EmptyState,
+    FormInput,
+    FormSelect,
     ModalShell,
     StatusPill,
 } from '../../components/ui/index.js';
+
+const PAGE_SIZE = 8;
+const STATUS_FILTER_OPTIONS = [
+    'Đang giữ chỗ',
+    'Chờ xác nhận thanh toán',
+    'Chờ check-in',
+    'Đã check-in',
+    'Đã hoàn thành',
+    'Đã hủy',
+    'Hết hạn giữ chỗ',
+];
 
 function formatHoldExpiry(isoStr) {
     if (!isoStr) return '';
@@ -59,21 +81,71 @@ export default function MyBookingsModal({
 }) {
     const [cancelTarget, setCancelTarget] = useState(null);
     const [isCancellingConfirm, setIsCancellingConfirm] = useState(false);
-    const [cancellingHoldId, setCancellingHoldId] = useState(null);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [statusFilter, setStatusFilter] = useState('ALL');
+    const [currentPage, setCurrentPage] = useState(1);
+    const isCancellingRef = useRef(false);
 
-    const myBookings = (bookings || []).filter((b) => {
-        if (!currentUser) return false;
-        if (b.userId && currentUser.id && b.userId === currentUser.id) return true;
-        if (
-            b.username &&
-            currentUser.username &&
-            b.username.toLowerCase() === currentUser.username.toLowerCase()
-        ) {
-            return true;
-        }
-        if (currentUser.cccd && b.cccd && b.cccd === currentUser.cccd) return true;
-        return false;
-    });
+    const myBookings = useMemo(
+        () =>
+            (bookings || []).filter((b) => {
+                if (!currentUser) return false;
+                if (b.userId && currentUser.id && b.userId === currentUser.id) return true;
+                if (
+                    b.username &&
+                    currentUser.username &&
+                    b.username.toLowerCase() === currentUser.username.toLowerCase()
+                ) {
+                    return true;
+                }
+                if (currentUser.cccd && b.cccd && b.cccd === currentUser.cccd) return true;
+                return false;
+            }),
+        [bookings, currentUser]
+    );
+
+    const { statusCounts, availableStatuses } = useMemo(() => {
+        const counts = new Map();
+        myBookings.forEach((b) => {
+            const st = b.status || '';
+            if (!st) return;
+            counts.set(st, (counts.get(st) || 0) + 1);
+        });
+        const extras = Array.from(counts.keys()).filter(
+            (st) => !STATUS_FILTER_OPTIONS.includes(st)
+        );
+        return {
+            statusCounts: counts,
+            availableStatuses: [...STATUS_FILTER_OPTIONS, ...extras],
+        };
+    }, [myBookings]);
+
+    const filteredBookings = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return myBookings.filter((b) => {
+            if (statusFilter !== 'ALL' && b.status !== statusFilter) return false;
+            if (!q) return true;
+            const haystacks = [b.id, String(b.roomId || ''), b.roomName, b.checkIn, b.checkOut];
+            return haystacks.some((val) =>
+                String(val || '')
+                    .toLowerCase()
+                    .includes(q)
+            );
+        });
+    }, [myBookings, statusFilter, searchQuery]);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery, statusFilter]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredBookings.length / PAGE_SIZE));
+    const safePage = Math.min(currentPage, totalPages);
+    const startIdx = filteredBookings.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+    const endIdx = Math.min(filteredBookings.length, safePage * PAGE_SIZE);
+    const paginatedBookings = filteredBookings.slice(
+        (safePage - 1) * PAGE_SIZE,
+        safePage * PAGE_SIZE
+    );
 
     const handleBrowseRooms = () => {
         onClose?.();
@@ -82,26 +154,26 @@ export default function MyBookingsModal({
         }
     };
 
-    const handleCancelHold = async (bookingId) => {
-        if (!bookingId || cancellingHoldId) return;
-        setCancellingHoldId(bookingId);
-        try {
-            await onCancelCustomerBooking?.(bookingId);
-        } finally {
-            setCancellingHoldId(null);
-        }
+    const handleResetFilters = () => {
+        setSearchQuery('');
+        setStatusFilter('ALL');
+        setCurrentPage(1);
     };
 
     const handleConfirmCancelBooking = async () => {
-        if (!cancelTarget?.id || isCancellingConfirm) return;
+        if (!cancelTarget?.id || isCancellingRef.current) return;
+        isCancellingRef.current = true;
         setIsCancellingConfirm(true);
         try {
             await onCancelCustomerBooking?.(cancelTarget.id);
         } finally {
+            isCancellingRef.current = false;
             setIsCancellingConfirm(false);
             setCancelTarget(null);
         }
     };
+
+    const isCancelTargetHold = cancelTarget?.status === 'Đang giữ chỗ';
 
     return (
         <>
@@ -138,289 +210,383 @@ export default function MyBookingsModal({
                     />
                 ) : (
                     <>
-                        {/* Desktop Table */}
-                        <div className="hidden md:block border border-hairline rounded-card overflow-hidden bg-surface">
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left border-collapse">
-                                    <thead>
-                                        <tr className="bg-surface-recessed border-b border-hairline">
-                                            <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted">
-                                                Mã đơn
-                                            </th>
-                                            <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted">
-                                                Phòng
-                                            </th>
-                                            <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted text-right">
-                                                Tổng tiền
-                                            </th>
-                                            <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted text-right">
-                                                Đã cọc
-                                            </th>
-                                            <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted text-right">
-                                                Còn lại
-                                            </th>
-                                            <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted">
-                                                Trạng thái
-                                            </th>
-                                            <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted text-right">
-                                                Thao tác
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-hairline">
-                                        {myBookings.map((b) => {
-                                            const {
-                                                paidAmt,
-                                                depositAmt,
-                                                remaining,
-                                                isHeld,
-                                                isPendingPayment,
-                                                isPendingDeposit,
-                                                isNoDeposit,
-                                                canCancelBooking,
-                                            } = getBookingDisplayState(b);
-                                            const isHoldCancelling = cancellingHoldId === b.id;
-
-                                            return (
-                                                <tr
-                                                    key={b.id}
-                                                    className="hover:bg-canvas/70 transition-colors"
-                                                >
-                                                    <td className="px-4 py-3.5 font-mono text-mono-md font-semibold text-on-surface whitespace-nowrap">
-                                                        {b.id}
-                                                    </td>
-                                                    <td className="px-4 py-3.5">
-                                                        <div className="font-body text-body-sm font-medium text-on-surface">
-                                                            {`Phòng ${b.roomId} · ${b.roomName}`}
-                                                        </div>
-                                                        {(b.checkIn || b.checkOut) && (
-                                                            <div className="font-mono text-mono-xs text-on-surface-subtle mt-0.5 tabular-nums">
-                                                                {`${b.checkIn || '---'} → ${b.checkOut || '---'}`}
-                                                            </div>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3.5 font-mono text-mono-md font-medium text-on-surface text-right tabular-nums whitespace-nowrap">
-                                                        {formatVND(b.totalAmount)}
-                                                    </td>
-                                                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                                                        <div className="font-mono text-mono-md font-medium text-primary tabular-nums">
-                                                            {formatVND(paidAmt)}
-                                                        </div>
-                                                        {isPendingDeposit ? (
-                                                            <div className="font-mono text-[11px] leading-[15px] text-status-pending-text tabular-nums mt-0.5">
-                                                                {`Chờ duyệt: ${formatVND(depositAmt)}`}
-                                                            </div>
-                                                        ) : isNoDeposit ? (
-                                                            <div className="font-mono text-[11px] leading-[15px] text-on-surface-subtle mt-0.5">
-                                                                Không cọc
-                                                            </div>
-                                                        ) : null}
-                                                    </td>
-                                                    <td
-                                                        className={[
-                                                            'px-4 py-3.5 font-mono text-mono-md font-semibold text-right tabular-nums whitespace-nowrap',
-                                                            remaining > 0
-                                                                ? 'text-status-occupied-text'
-                                                                : 'text-on-surface-subtle',
-                                                        ].join(' ')}
-                                                    >
-                                                        {formatVND(b.remainingAmount)}
-                                                    </td>
-                                                    <td className="px-4 py-3.5 whitespace-nowrap">
-                                                        <div className="flex flex-col items-start gap-1">
-                                                            <StatusPill status={b.status} size="sm" />
-                                                            {isHeld && b.holdExpiresAt && (
-                                                                <span className="inline-flex items-center gap-1 font-mono text-mono-xs text-status-info-text tabular-nums">
-                                                                    <Clock size={12} weight="regular" aria-hidden="true" />
-                                                                    <span>{`Hết hạn: ${formatHoldExpiry(b.holdExpiresAt)}`}</span>
-                                                                </span>
-                                                            )}
-                                                            {isPendingPayment && (
-                                                                <span className="inline-flex items-center gap-1 font-body text-[11px] leading-[15px] text-status-pending-text whitespace-normal max-w-[200px]">
-                                                                    <Clock size={12} weight="regular" className="shrink-0" aria-hidden="true" />
-                                                                    <span>Đang chờ lễ tân xác nhận giao dịch VietQR</span>
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                                                        {isHeld ? (
-                                                            <div className="inline-flex items-center justify-end gap-2">
-                                                                <Button
-                                                                    variant="primary"
-                                                                    size="sm"
-                                                                    disabled={isHoldCancelling}
-                                                                    onClick={() => onResumeQrPayment?.(b)}
-                                                                    leftIcon={<QrCode size={15} weight="regular" aria-hidden="true" />}
-                                                                >
-                                                                    Quét QR ngay
-                                                                </Button>
-                                                                <Button
-                                                                    variant="danger"
-                                                                    size="sm"
-                                                                    loading={isHoldCancelling}
-                                                                    onClick={() => handleCancelHold(b.id)}
-                                                                >
-                                                                    Hủy giữ chỗ
-                                                                </Button>
-                                                            </div>
-                                                        ) : canCancelBooking ? (
-                                                            <Button
-                                                                variant="danger"
-                                                                size="sm"
-                                                                onClick={() => setCancelTarget(b)}
-                                                                leftIcon={<XCircle size={15} weight="regular" aria-hidden="true" />}
-                                                            >
-                                                                Hủy đơn
-                                                            </Button>
-                                                        ) : (
-                                                            <span className="font-mono text-mono-xs text-on-surface-subtle">
-                                                                —
-                                                            </span>
-                                                        )}
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
+                        {/* Search & Status Filter Toolbar */}
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 mb-4">
+                            <div className="relative flex-1 min-w-0">
+                                <MagnifyingGlass
+                                    size={16}
+                                    weight="regular"
+                                    aria-hidden="true"
+                                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-subtle pointer-events-none"
+                                />
+                                <FormInput
+                                    type="search"
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    placeholder="Tìm theo mã đơn, số phòng, tên phòng..."
+                                    aria-label="Tìm kiếm đơn đặt phòng"
+                                    className="pl-10 pr-10"
+                                />
+                                {searchQuery && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setSearchQuery('')}
+                                        aria-label="Xóa từ khóa tìm kiếm"
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-[6px] flex items-center justify-center text-on-surface-subtle hover:text-on-surface hover:bg-surface-recessed transition-colors cursor-pointer"
+                                    >
+                                        <X size={14} weight="regular" aria-hidden="true" />
+                                    </button>
+                                )}
+                            </div>
+                            <div className="sm:w-64 shrink-0">
+                                <FormSelect
+                                    value={statusFilter}
+                                    onChange={(e) => setStatusFilter(e.target.value)}
+                                    aria-label="Lọc theo trạng thái đơn"
+                                >
+                                    <option value="ALL">
+                                        {`Tất cả trạng thái (${myBookings.length})`}
+                                    </option>
+                                    {availableStatuses.map((status) => (
+                                        <option key={status} value={status}>
+                                            {`${status} (${statusCounts.get(status) || 0})`}
+                                        </option>
+                                    ))}
+                                </FormSelect>
                             </div>
                         </div>
 
-                        {/* Mobile Card List */}
-                        <div className="flex flex-col gap-3 md:hidden">
-                            {myBookings.map((b) => {
-                                const {
-                                    paidAmt,
-                                    depositAmt,
-                                    remaining,
-                                    isHeld,
-                                    isPendingPayment,
-                                    isPendingDeposit,
-                                    isNoDeposit,
-                                    canCancelBooking,
-                                } = getBookingDisplayState(b);
-                                const isHoldCancelling = cancellingHoldId === b.id;
+                        {filteredBookings.length === 0 ? (
+                            <EmptyState
+                                icon={MagnifyingGlass}
+                                title="Không tìm thấy đơn đặt phòng phù hợp"
+                                description="Thử thay đổi từ khóa tìm kiếm hoặc chọn trạng thái khác."
+                                actionLabel="Xóa bộ lọc"
+                                actionVariant="secondary"
+                                onAction={handleResetFilters}
+                            />
+                        ) : (
+                            <>
+                                {/* Desktop Table */}
+                                <div className="hidden md:block border border-hairline rounded-card overflow-hidden bg-surface">
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-left border-collapse">
+                                            <thead>
+                                                <tr className="bg-surface-recessed border-b border-hairline">
+                                                    <th className="px-3 py-3 font-mono text-mono-xs uppercase text-on-surface-muted whitespace-nowrap">
+                                                        Mã đơn
+                                                    </th>
+                                                    <th className="px-3 py-3 font-mono text-mono-xs uppercase text-on-surface-muted">
+                                                        Phòng &amp; Lưu trú
+                                                    </th>
+                                                    <th className="px-3 py-3 font-mono text-mono-xs uppercase text-on-surface-muted text-right whitespace-nowrap">
+                                                        Tổng tiền
+                                                    </th>
+                                                    <th className="px-3 py-3 font-mono text-mono-xs uppercase text-on-surface-muted text-right whitespace-nowrap">
+                                                        Đã cọc / Còn lại
+                                                    </th>
+                                                    <th className="px-3 py-3 font-mono text-mono-xs uppercase text-on-surface-muted whitespace-nowrap">
+                                                        Trạng thái
+                                                    </th>
+                                                    <th className="px-3 py-3 font-mono text-mono-xs uppercase text-on-surface-muted text-right whitespace-nowrap">
+                                                        Thao tác
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-hairline">
+                                                {paginatedBookings.map((b) => {
+                                                    const {
+                                                        paidAmt,
+                                                        depositAmt,
+                                                        remaining,
+                                                        isHeld,
+                                                        isPendingPayment,
+                                                        isPendingDeposit,
+                                                        isNoDeposit,
+                                                        canCancelBooking,
+                                                    } = getBookingDisplayState(b);
 
-                                return (
-                                    <article
-                                        key={b.id}
-                                        className="bg-canvas border border-hairline rounded-card p-4 flex flex-col gap-3"
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="font-mono text-mono-md font-semibold text-on-surface">
-                                                {b.id}
+                                                    return (
+                                                        <tr
+                                                            key={b.id}
+                                                            className="hover:bg-canvas/70 transition-colors"
+                                                        >
+                                                            <td className="px-3 py-3 font-mono text-[13px] leading-[18px] font-semibold text-on-surface whitespace-nowrap align-top">
+                                                                {b.id}
+                                                            </td>
+                                                            <td className="px-3 py-3 align-top">
+                                                                <div className="font-body text-body-sm font-medium text-on-surface leading-[20px]">
+                                                                    {`Phòng ${b.roomId} · ${b.roomName}`}
+                                                                </div>
+                                                                {(b.checkIn || b.checkOut) && (
+                                                                    <div className="font-mono text-mono-xs text-on-surface-subtle mt-0.5 tabular-nums whitespace-nowrap">
+                                                                        {`${b.checkIn || '---'} → ${b.checkOut || '---'}`}
+                                                                    </div>
+                                                                )}
+                                                            </td>
+                                                            <td className="px-3 py-3 font-mono text-[13px] leading-[18px] font-medium text-on-surface text-right tabular-nums whitespace-nowrap align-top">
+                                                                {formatVND(b.totalAmount)}
+                                                            </td>
+                                                            <td className="px-3 py-3 text-right whitespace-nowrap align-top">
+                                                                <div className="font-mono text-[13px] leading-[18px] font-medium text-primary tabular-nums">
+                                                                    {`Đã cọc: ${formatVND(paidAmt)}`}
+                                                                </div>
+                                                                {isPendingDeposit ? (
+                                                                    <div className="font-mono text-[11px] leading-[15px] text-status-pending-text tabular-nums mt-0.5">
+                                                                        {`Chờ duyệt: ${formatVND(depositAmt)}`}
+                                                                    </div>
+                                                                ) : isNoDeposit ? (
+                                                                    <div className="font-mono text-[11px] leading-[15px] text-on-surface-subtle mt-0.5">
+                                                                        Không cọc
+                                                                    </div>
+                                                                ) : null}
+                                                                <div
+                                                                    className={[
+                                                                        'font-mono text-[12px] leading-[16px] font-semibold tabular-nums mt-1',
+                                                                        remaining > 0
+                                                                            ? 'text-status-occupied-text'
+                                                                            : 'text-on-surface-subtle',
+                                                                    ].join(' ')}
+                                                                >
+                                                                    {`Còn lại: ${formatVND(b.remainingAmount)}`}
+                                                                </div>
+                                                            </td>
+                                                            <td className="px-3 py-3 align-top">
+                                                                <div className="flex flex-col items-start gap-1">
+                                                                    <StatusPill status={b.status} size="sm" />
+                                                                    {isHeld && b.holdExpiresAt && (
+                                                                        <span className="inline-flex items-center gap-1 font-mono text-mono-xs text-status-info-text tabular-nums whitespace-nowrap">
+                                                                            <Clock size={12} weight="regular" aria-hidden="true" />
+                                                                            <span>{`Hết hạn: ${formatHoldExpiry(b.holdExpiresAt)}`}</span>
+                                                                        </span>
+                                                                    )}
+                                                                    {isPendingPayment && (
+                                                                        <span className="inline-flex items-center gap-1 font-body text-[11px] leading-[15px] text-status-pending-text whitespace-normal max-w-[190px]">
+                                                                            <Clock size={12} weight="regular" className="shrink-0" aria-hidden="true" />
+                                                                            <span>Chờ lễ tân xác nhận VietQR</span>
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            </td>
+                                                            <td className="px-3 py-3 text-right whitespace-nowrap align-top">
+                                                                {isHeld ? (
+                                                                    <div className="inline-flex items-center justify-end gap-1.5">
+                                                                        <Button
+                                                                            variant="primary"
+                                                                            size="sm"
+                                                                            onClick={() => onResumeQrPayment?.(b)}
+                                                                            leftIcon={<QrCode size={14} weight="regular" aria-hidden="true" />}
+                                                                            className="px-2.5"
+                                                                        >
+                                                                            Quét QR ngay
+                                                                        </Button>
+                                                                        <Button
+                                                                            variant="danger"
+                                                                            size="sm"
+                                                                            onClick={() => setCancelTarget(b)}
+                                                                            className="px-2.5"
+                                                                        >
+                                                                            Hủy giữ chỗ
+                                                                        </Button>
+                                                                    </div>
+                                                                ) : canCancelBooking ? (
+                                                                    <Button
+                                                                        variant="danger"
+                                                                        size="sm"
+                                                                        onClick={() => setCancelTarget(b)}
+                                                                        leftIcon={<XCircle size={14} weight="regular" aria-hidden="true" />}
+                                                                        className="px-2.5"
+                                                                    >
+                                                                        Hủy đơn
+                                                                    </Button>
+                                                                ) : (
+                                                                    <span className="font-mono text-mono-xs text-on-surface-subtle">
+                                                                        —
+                                                                    </span>
+                                                                )}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                {/* Mobile Card List */}
+                                <div className="flex flex-col gap-3 md:hidden">
+                                    {paginatedBookings.map((b) => {
+                                        const {
+                                            paidAmt,
+                                            depositAmt,
+                                            remaining,
+                                            isHeld,
+                                            isPendingPayment,
+                                            isPendingDeposit,
+                                            isNoDeposit,
+                                            canCancelBooking,
+                                        } = getBookingDisplayState(b);
+
+                                        return (
+                                            <article
+                                                key={b.id}
+                                                className="bg-canvas border border-hairline rounded-card p-4 flex flex-col gap-3"
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="font-mono text-mono-md font-semibold text-on-surface whitespace-nowrap">
+                                                        {b.id}
+                                                    </span>
+                                                    <StatusPill status={b.status} size="sm" />
+                                                </div>
+
+                                                <div>
+                                                    <h3 className="font-body text-body-sm font-medium text-on-surface">
+                                                        {`Phòng ${b.roomId} · ${b.roomName}`}
+                                                    </h3>
+                                                    {(b.checkIn || b.checkOut) && (
+                                                        <p className="font-mono text-mono-xs text-on-surface-subtle mt-0.5 tabular-nums whitespace-nowrap">
+                                                            {`${b.checkIn || '---'} → ${b.checkOut || '---'}`}
+                                                        </p>
+                                                    )}
+                                                    {isHeld && b.holdExpiresAt && (
+                                                        <p className="inline-flex items-center gap-1.5 font-mono text-mono-xs text-status-info-text mt-1 tabular-nums">
+                                                            <Clock size={13} weight="regular" className="shrink-0" aria-hidden="true" />
+                                                            <span>{`Hết hạn giữ chỗ: ${formatHoldExpiry(b.holdExpiresAt)}`}</span>
+                                                        </p>
+                                                    )}
+                                                    {isPendingPayment && (
+                                                        <p className="inline-flex items-center gap-1.5 font-body text-[12px] leading-[16px] text-status-pending-text mt-1">
+                                                            <Clock size={13} weight="regular" className="shrink-0" aria-hidden="true" />
+                                                            <span>Đang chờ lễ tân xác nhận giao dịch VietQR</span>
+                                                        </p>
+                                                    )}
+                                                </div>
+
+                                                <div className="flex flex-col gap-2 pt-3 border-t border-hairline">
+                                                    <div className="flex items-baseline justify-between gap-3">
+                                                        <span className="font-mono text-mono-xs uppercase text-on-surface-subtle shrink-0">
+                                                            Tổng tiền
+                                                        </span>
+                                                        <span className="font-mono text-[13px] leading-[18px] font-medium text-on-surface tabular-nums text-right">
+                                                            {formatVND(b.totalAmount)}
+                                                        </span>
+                                                    </div>
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <div className="flex items-baseline justify-between gap-3">
+                                                            <span className="font-mono text-mono-xs uppercase text-on-surface-subtle shrink-0">
+                                                                Đã cọc
+                                                            </span>
+                                                            <span className="font-mono text-[13px] leading-[18px] font-medium text-primary tabular-nums text-right">
+                                                                {formatVND(paidAmt)}
+                                                            </span>
+                                                        </div>
+                                                        {isPendingDeposit ? (
+                                                            <span className="font-mono text-[11px] leading-[15px] text-status-pending-text tabular-nums text-right">
+                                                                {`Chờ duyệt: ${formatVND(depositAmt)}`}
+                                                            </span>
+                                                        ) : isNoDeposit ? (
+                                                            <span className="font-mono text-[11px] leading-[15px] text-on-surface-subtle text-right">
+                                                                Không cọc
+                                                            </span>
+                                                        ) : null}
+                                                    </div>
+                                                    <div className="flex items-baseline justify-between gap-3">
+                                                        <span className="font-mono text-mono-xs uppercase text-on-surface-subtle shrink-0">
+                                                            Còn lại
+                                                        </span>
+                                                        <span
+                                                            className={[
+                                                                'font-mono text-[13px] leading-[18px] font-semibold tabular-nums text-right',
+                                                                remaining > 0
+                                                                    ? 'text-status-occupied-text'
+                                                                    : 'text-on-surface-subtle',
+                                                            ].join(' ')}
+                                                        >
+                                                            {formatVND(b.remainingAmount)}
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                {isHeld && (
+                                                    <div className="pt-3 border-t border-hairline grid grid-cols-1 gap-2">
+                                                        <Button
+                                                            variant="primary"
+                                                            size="md"
+                                                            fullWidth
+                                                            onClick={() => onResumeQrPayment?.(b)}
+                                                            leftIcon={<QrCode size={16} weight="regular" aria-hidden="true" />}
+                                                            className="min-h-[44px]"
+                                                        >
+                                                            Quét QR ngay
+                                                        </Button>
+                                                        <Button
+                                                            variant="danger"
+                                                            size="md"
+                                                            fullWidth
+                                                            onClick={() => setCancelTarget(b)}
+                                                            className="min-h-[44px]"
+                                                        >
+                                                            Hủy giữ chỗ
+                                                        </Button>
+                                                    </div>
+                                                )}
+
+                                                {canCancelBooking && (
+                                                    <div className="pt-3 border-t border-hairline">
+                                                        <Button
+                                                            variant="danger"
+                                                            size="md"
+                                                            fullWidth
+                                                            onClick={() => setCancelTarget(b)}
+                                                            leftIcon={<XCircle size={16} weight="regular" aria-hidden="true" />}
+                                                            className="min-h-[44px]"
+                                                        >
+                                                            Hủy đơn
+                                                        </Button>
+                                                    </div>
+                                                )}
+                                            </article>
+                                        );
+                                    })}
+                                </div>
+
+                                {/* Pagination Footer */}
+                                <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-body-sm">
+                                    <span className="font-mono text-mono-xs text-on-surface-muted tabular-nums">
+                                        {`Hiển thị ${startIdx}–${endIdx} / ${filteredBookings.length} đơn`}
+                                    </span>
+                                    {totalPages > 1 && (
+                                        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+                                            <Button
+                                                variant="secondary"
+                                                size="sm"
+                                                disabled={safePage <= 1}
+                                                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                                                leftIcon={<CaretLeft size={14} weight="bold" aria-hidden="true" />}
+                                                className="min-h-[44px] sm:min-h-[36px]"
+                                            >
+                                                Trang trước
+                                            </Button>
+                                            <span className="font-mono text-mono-xs text-on-surface tabular-nums whitespace-nowrap px-1">
+                                                {`Trang ${safePage} / ${totalPages}`}
                                             </span>
-                                            <StatusPill status={b.status} size="sm" />
+                                            <Button
+                                                variant="secondary"
+                                                size="sm"
+                                                disabled={safePage >= totalPages}
+                                                onClick={() =>
+                                                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                                                }
+                                                rightIcon={<CaretRight size={14} weight="bold" aria-hidden="true" />}
+                                                className="min-h-[44px] sm:min-h-[36px]"
+                                            >
+                                                Trang sau
+                                            </Button>
                                         </div>
-
-                                        <div>
-                                            <h3 className="font-body text-body-sm font-medium text-on-surface">
-                                                {`Phòng ${b.roomId} · ${b.roomName}`}
-                                            </h3>
-                                            {(b.checkIn || b.checkOut) && (
-                                                <p className="font-mono text-mono-xs text-on-surface-subtle mt-0.5 tabular-nums">
-                                                    {`${b.checkIn || '---'} → ${b.checkOut || '---'}`}
-                                                </p>
-                                            )}
-                                            {isHeld && b.holdExpiresAt && (
-                                                <p className="inline-flex items-center gap-1.5 font-mono text-mono-xs text-status-info-text mt-1 tabular-nums">
-                                                    <Clock size={13} weight="regular" aria-hidden="true" />
-                                                    <span>{`Hết hạn giữ chỗ: ${formatHoldExpiry(b.holdExpiresAt)}`}</span>
-                                                </p>
-                                            )}
-                                            {isPendingPayment && (
-                                                <p className="inline-flex items-center gap-1.5 font-body text-[12px] leading-[16px] text-status-pending-text mt-1">
-                                                    <Clock size={13} weight="regular" className="shrink-0" aria-hidden="true" />
-                                                    <span>Đang chờ lễ tân xác nhận giao dịch VietQR</span>
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        <div className="grid grid-cols-3 gap-2 pt-3 border-t border-hairline">
-                                            <div className="flex flex-col gap-0.5 min-w-0">
-                                                <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                                                    Tổng tiền
-                                                </span>
-                                                <span className="font-mono text-[13px] leading-[18px] font-medium text-on-surface tabular-nums truncate">
-                                                    {formatVND(b.totalAmount)}
-                                                </span>
-                                            </div>
-                                            <div className="flex flex-col gap-0.5 min-w-0">
-                                                <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                                                    Đã cọc
-                                                </span>
-                                                <span className="font-mono text-[13px] leading-[18px] font-medium text-primary tabular-nums truncate">
-                                                    {formatVND(paidAmt)}
-                                                </span>
-                                                {isPendingDeposit ? (
-                                                    <span className="font-mono text-[11px] leading-[14px] text-status-pending-text tabular-nums truncate">
-                                                        {`Chờ duyệt: ${formatVND(depositAmt)}`}
-                                                    </span>
-                                                ) : isNoDeposit ? (
-                                                    <span className="font-mono text-[11px] leading-[14px] text-on-surface-subtle truncate">
-                                                        Không cọc
-                                                    </span>
-                                                ) : null}
-                                            </div>
-                                            <div className="flex flex-col gap-0.5 min-w-0">
-                                                <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                                                    Còn lại
-                                                </span>
-                                                <span
-                                                    className={[
-                                                        'font-mono text-[13px] leading-[18px] font-semibold tabular-nums truncate',
-                                                        remaining > 0
-                                                            ? 'text-status-occupied-text'
-                                                            : 'text-on-surface-subtle',
-                                                    ].join(' ')}
-                                                >
-                                                    {formatVND(b.remainingAmount)}
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        {isHeld && (
-                                            <div className="pt-3 border-t border-hairline grid grid-cols-2 gap-2">
-                                                <Button
-                                                    variant="primary"
-                                                    size="sm"
-                                                    fullWidth
-                                                    disabled={isHoldCancelling}
-                                                    onClick={() => onResumeQrPayment?.(b)}
-                                                    leftIcon={<QrCode size={15} weight="regular" aria-hidden="true" />}
-                                                >
-                                                    Quét QR ngay
-                                                </Button>
-                                                <Button
-                                                    variant="danger"
-                                                    size="sm"
-                                                    fullWidth
-                                                    loading={isHoldCancelling}
-                                                    onClick={() => handleCancelHold(b.id)}
-                                                >
-                                                    Hủy giữ chỗ
-                                                </Button>
-                                            </div>
-                                        )}
-
-                                        {canCancelBooking && (
-                                            <div className="pt-3 border-t border-hairline">
-                                                <Button
-                                                    variant="danger"
-                                                    size="sm"
-                                                    fullWidth
-                                                    onClick={() => setCancelTarget(b)}
-                                                    leftIcon={<XCircle size={15} weight="regular" aria-hidden="true" />}
-                                                >
-                                                    Hủy đơn
-                                                </Button>
-                                            </div>
-                                        )}
-                                    </article>
-                                );
-                            })}
-                        </div>
+                                    )}
+                                </div>
+                            </>
+                        )}
                     </>
                 )}
             </ModalShell>
@@ -432,14 +598,16 @@ export default function MyBookingsModal({
                 onConfirm={handleConfirmCancelBooking}
                 isLoading={isCancellingConfirm}
                 tone="danger"
-                title="Xác nhận hủy đơn đặt phòng"
+                title={isCancelTargetHold ? 'Xác nhận hủy giữ chỗ' : 'Xác nhận hủy đơn đặt phòng'}
                 description={
                     cancelTarget
-                        ? `Quý khách có chắc muốn hủy đơn ${cancelTarget.id} (Phòng ${cancelTarget.roomId} · ${cancelTarget.roomName})? Lịch phòng sẽ được mở lại ngay lập tức.`
+                        ? isCancelTargetHold
+                            ? `Quý khách có chắc muốn hủy giữ chỗ cho đơn ${cancelTarget.id} (Phòng ${cancelTarget.roomId} · ${cancelTarget.roomName})? Phòng sẽ được mở lại ngay lập tức cho khách khác.`
+                            : `Quý khách có chắc muốn hủy đơn ${cancelTarget.id} (Phòng ${cancelTarget.roomId} · ${cancelTarget.roomName})? Lịch phòng sẽ được mở lại ngay lập tức.`
                         : ''
                 }
-                confirmLabel="Xác nhận hủy đơn"
-                cancelLabel="Giữ lại đơn"
+                confirmLabel={isCancelTargetHold ? 'Xác nhận hủy giữ chỗ' : 'Xác nhận hủy đơn'}
+                cancelLabel={isCancelTargetHold ? 'Tiếp tục giữ chỗ' : 'Giữ lại đơn'}
             />
         </>
     );

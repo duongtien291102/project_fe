@@ -17,14 +17,42 @@ import {
 } from '../../components/ui/index.js';
 import { handleImageInputChange } from './imageUploadUtils.js';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const VN_PHONE_REGEX = /^(0|\+84)[0-9]{9}$/;
+const CCCD_REGEX = /^(\d{9}|\d{12})$/;
+
+function cleanTokens(value) {
+    return String(value || '')
+        .trim()
+        .split(/\s+/)
+        .map((token) => token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+        .filter(Boolean);
+}
+
+function getFirstAlnumChar(value) {
+    const tokens = cleanTokens(value);
+    if (tokens.length === 0) return 'U';
+    return tokens[0].charAt(0).toUpperCase();
+}
+
 function getInitials(user, fallbackName) {
-    const raw = String(user?.avatar || fallbackName || 'U').trim();
-    if (!raw) return 'U';
-    const parts = raw.split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) {
-        return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
+    const candidates = [
+        fallbackName,
+        user?.name,
+        user?.fullName,
+        user?.avatar,
+        user?.username,
+    ];
+    for (const candidate of candidates) {
+        const tokens = cleanTokens(candidate);
+        if (tokens.length >= 2) {
+            return `${tokens[0].charAt(0)}${tokens[tokens.length - 1].charAt(0)}`.toUpperCase();
+        }
+        if (tokens.length === 1) {
+            return tokens[0].slice(0, 2).toUpperCase();
+        }
     }
-    return raw.slice(0, 2).toUpperCase();
+    return 'U';
 }
 
 function ProfileCccdUploadBox({
@@ -145,6 +173,7 @@ export default function CustomerProfileModal({
     const backSlotId = useId();
     const frontInputRef = useRef(null);
     const backInputRef = useRef(null);
+    const formRef = useRef(null);
 
     const [name, setName] = useState(currentUser?.name || '');
     const [phone, setPhone] = useState(currentUser?.phone || '');
@@ -160,12 +189,25 @@ export default function CustomerProfileModal({
 
     const [frontError, setFrontError] = useState('');
     const [backError, setBackError] = useState('');
+    const [fieldErrors, setFieldErrors] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const clearFieldError = (key) => {
+        setFieldErrors((prev) => {
+            if (!prev[key]) return prev;
+            const next = { ...prev };
+            delete next[key];
+            return next;
+        });
+    };
 
     if (!currentUser) return null;
 
     const initials = getInitials(currentUser, name);
-    const hasVerifiedCccd = Boolean(cccd && cccd.trim());
+    const isValidCccdNumber = CCCD_REGEX.test(String(cccd || '').trim());
+    const hasBothCccdImages = Boolean(String(frontImg || '').trim() && String(backImg || '').trim());
+    const hasVerifiedCccd = isValidCccdNumber && hasBothCccdImages;
+    const hasPartialCccd = isValidCccdNumber && !hasBothCccdImages;
 
     const handleFrontUpload = async (event) => {
         const result = await handleImageInputChange(event);
@@ -193,22 +235,57 @@ export default function CustomerProfileModal({
         event.preventDefault();
         if (isSubmitting) return;
 
+        const cleanName = name.trim();
+        const cleanPhone = phone.trim();
+        const cleanEmail = String(email || '').trim();
+        const cleanCccd = cccd.trim();
+        const cleanCccdPlace = cccdPlace.trim();
+
+        const nextErrors = {};
+        if (!cleanName) {
+            nextErrors.name = 'Vui lòng nhập họ và tên.';
+        }
+        if (!VN_PHONE_REGEX.test(cleanPhone)) {
+            nextErrors.phone = 'Số điện thoại không hợp lệ (VD: 0901234567 hoặc +84901234567).';
+        }
+        if (cleanEmail && !EMAIL_REGEX.test(cleanEmail)) {
+            nextErrors.email = 'Email không hợp lệ.';
+        }
+        if (!CCCD_REGEX.test(cleanCccd)) {
+            nextErrors.cccd = 'Số CCCD/CMND phải gồm đúng 9 hoặc 12 chữ số.';
+        }
+        if (!cccdDate) {
+            nextErrors.cccdDate = 'Vui lòng chọn ngày cấp CCCD.';
+        }
+        if (!cleanCccdPlace) {
+            nextErrors.cccdPlace = 'Vui lòng nhập nơi cấp CCCD.';
+        }
+
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            window.requestAnimationFrame(() => {
+                const firstInvalid = formRef.current?.querySelector('[aria-invalid="true"]');
+                firstInvalid?.focus();
+            });
+            return;
+        }
+        setFieldErrors({});
+
         setIsSubmitting(true);
         try {
-            const cleanName = name.trim().toUpperCase();
             await onUpdateProfileSuccess?.({
                 ...currentUser,
                 name: cleanName,
-                phone: phone.trim(),
+                phone: cleanPhone,
                 dob,
                 gender,
                 address: address.trim(),
-                cccd: cccd.trim(),
+                cccd: cleanCccd,
                 cccdDate,
-                cccdPlace: cccdPlace.trim(),
+                cccdPlace: cleanCccdPlace,
                 cccdFront: frontImg,
                 cccdBack: backImg,
-                avatar: (cleanName.charAt(0) || 'U').toUpperCase(),
+                avatar: getFirstAlnumChar(cleanName),
             });
         } finally {
             setIsSubmitting(false);
@@ -235,8 +312,20 @@ export default function CustomerProfileModal({
                                 {name || currentUser.username || 'Khách hàng'}
                             </h2>
                             <StatusPill
-                                tone={hasVerifiedCccd ? 'available' : 'pending'}
-                                label={hasVerifiedCccd ? 'Đã xác minh CCCD' : 'Chưa cập nhật CCCD'}
+                                tone={
+                                    hasVerifiedCccd
+                                        ? 'available'
+                                        : hasPartialCccd
+                                          ? 'pending'
+                                          : 'neutral'
+                                }
+                                label={
+                                    hasVerifiedCccd
+                                        ? 'Đã đủ hồ sơ CCCD'
+                                        : hasPartialCccd
+                                          ? 'Đã khai báo số (thiếu ảnh)'
+                                          : 'Chưa cập nhật CCCD'
+                                }
                                 size="sm"
                             />
                         </div>
@@ -263,7 +352,7 @@ export default function CustomerProfileModal({
                 </div>
             }
         >
-            <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-6">
+            <form ref={formRef} id={formId} noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
                 {/* Phần 1: Thông tin liên hệ */}
                 <section className="flex flex-col gap-4">
                     <div className="flex items-center gap-2 pb-2 border-b border-hairline">
@@ -282,21 +371,28 @@ export default function CustomerProfileModal({
                         <FormField
                             label="Họ và tên"
                             required
-                            inputClassName="uppercase"
+                            error={fieldErrors.name}
                             inputProps={{
                                 type: 'text',
                                 value: name,
-                                onChange: (e) => setName(e.target.value),
+                                onChange: (e) => {
+                                    setName(e.target.value);
+                                    clearFieldError('name');
+                                },
                             }}
                         />
                         <FormField
                             label="Số điện thoại"
                             required
                             mono
+                            error={fieldErrors.phone}
                             inputProps={{
                                 type: 'tel',
                                 value: phone,
-                                onChange: (e) => setPhone(e.target.value),
+                                onChange: (e) => {
+                                    setPhone(e.target.value);
+                                    clearFieldError('phone');
+                                },
                             }}
                         />
                     </div>
@@ -304,6 +400,7 @@ export default function CustomerProfileModal({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <FormField
                             label="Email"
+                            error={fieldErrors.email}
                             helperText="Email đăng nhập không thể thay đổi"
                             inputClassName="bg-surface-recessed text-on-surface-subtle cursor-not-allowed"
                             inputProps={{
@@ -360,34 +457,46 @@ export default function CustomerProfileModal({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <FormField
-                            label="Số CCCD / Hộ chiếu"
+                            label="Số CCCD / CMND (9 hoặc 12 số)"
                             required
                             mono
+                            error={fieldErrors.cccd}
                             inputClassName="font-semibold tracking-[0.04em]"
                             inputProps={{
                                 type: 'text',
                                 maxLength: 15,
                                 value: cccd,
-                                onChange: (e) => setCccd(e.target.value),
+                                onChange: (e) => {
+                                    setCccd(e.target.value);
+                                    clearFieldError('cccd');
+                                },
                             }}
                         />
                         <FormField
                             label="Ngày cấp"
                             required
                             mono
+                            error={fieldErrors.cccdDate}
                             inputProps={{
                                 type: 'date',
                                 value: cccdDate,
-                                onChange: (e) => setCccdDate(e.target.value),
+                                onChange: (e) => {
+                                    setCccdDate(e.target.value);
+                                    clearFieldError('cccdDate');
+                                },
                             }}
                         />
                         <FormField
                             label="Nơi cấp"
                             required
+                            error={fieldErrors.cccdPlace}
                             inputProps={{
                                 type: 'text',
                                 value: cccdPlace,
-                                onChange: (e) => setCccdPlace(e.target.value),
+                                onChange: (e) => {
+                                    setCccdPlace(e.target.value);
+                                    clearFieldError('cccdPlace');
+                                },
                             }}
                         />
                     </div>

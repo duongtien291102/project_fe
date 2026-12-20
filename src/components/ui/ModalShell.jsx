@@ -3,14 +3,23 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { X } from '@phosphor-icons/react';
 
-const SPRING = { type: 'spring', stiffness: 100, damping: 20 };
+const MODAL_EASE = [0.22, 1, 0.36, 1];
 
 const SIZE_CLASSES = {
     sm: 'md:max-w-md',
     md: 'md:max-w-lg',
     lg: 'md:max-w-2xl',
-    xl: 'md:max-w-4xl',
+    xl: 'md:max-w-6xl',
 };
+
+function focusWithoutScroll(el) {
+    if (!el || typeof el.focus !== 'function') return;
+    try {
+        el.focus({ preventScroll: true });
+    } catch {
+        el.focus();
+    }
+}
 
 let activeModalLocks = 0;
 let savedBodyOverflow = '';
@@ -114,9 +123,9 @@ export function ModalShell({
             if (!panel) return;
             const autoTarget = panel.querySelector('[data-autofocus], [autofocus]');
             if (autoTarget && typeof autoTarget.focus === 'function') {
-                autoTarget.focus();
+                focusWithoutScroll(autoTarget);
             } else {
-                panel.focus();
+                focusWithoutScroll(panel);
             }
         });
 
@@ -124,7 +133,7 @@ export function ModalShell({
             window.cancelAnimationFrame(rafId);
             const prev = previousFocusRef.current;
             if (prev && typeof prev.focus === 'function' && document.contains(prev)) {
-                prev.focus();
+                focusWithoutScroll(prev);
             }
             previousFocusRef.current = null;
         };
@@ -146,16 +155,16 @@ export function ModalShell({
           }
         : isMobile
           ? {
-                initial: { y: '100%', opacity: 0.9 },
+                initial: { y: 24, opacity: 0 },
                 animate: { y: 0, opacity: 1 },
-                exit: { y: '100%', opacity: 0.9 },
-                transition: SPRING,
+                exit: { y: 24, opacity: 0 },
+                transition: { duration: 0.2, ease: MODAL_EASE },
             }
           : {
-                initial: { opacity: 0, scale: 0.96, y: 12 },
+                initial: { opacity: 0, scale: 0.98, y: 8 },
                 animate: { opacity: 1, scale: 1, y: 0 },
-                exit: { opacity: 0, scale: 0.96, y: 12 },
-                transition: SPRING,
+                exit: { opacity: 0, scale: 0.98, y: 8 },
+                transition: { duration: 0.18, ease: MODAL_EASE },
             };
 
     return createPortal(
@@ -180,7 +189,7 @@ export function ModalShell({
                             onCloseRef.current?.();
                         }
                     }}
-                    className="fixed inset-0 z-50 flex items-end md:items-center md:justify-center md:p-6 bg-on-surface/45 backdrop-blur-[4px] overscroll-contain"
+                    className="fixed inset-0 z-[55] h-[100dvh] overflow-hidden isolate flex items-end md:items-center md:justify-center md:p-6 bg-on-surface/55 backdrop-blur-[4px] overscroll-contain"
                 >
                     <motion.div
                         ref={panelRef}
@@ -193,7 +202,7 @@ export function ModalShell({
                         {...panelMotionProps}
                         onPointerDown={(event) => event.stopPropagation()}
                         className={[
-                            'relative w-full bg-surface border border-hairline shadow-modal flex flex-col overflow-hidden outline-none',
+                            'relative isolate w-full bg-surface border border-hairline shadow-modal flex flex-col overflow-hidden outline-none',
                             'rounded-t-card rounded-b-none max-h-[92dvh]',
                             'md:rounded-card md:max-h-[90dvh]',
                             sizeCls,
@@ -209,7 +218,7 @@ export function ModalShell({
                         />
 
                         {hasHeader && (
-                            <div className="px-5 sm:px-6 py-4 border-b border-hairline flex items-start justify-between gap-4 shrink-0">
+                            <div className="px-5 sm:px-6 py-4 bg-surface border-b border-hairline flex items-start justify-between gap-4 shrink-0">
                                 <div className="min-w-0 flex-1">
                                     {headerContent ? (
                                         headerContent
@@ -253,7 +262,7 @@ export function ModalShell({
 
                         <div
                             className={[
-                                'px-5 sm:px-6 py-5 overflow-y-auto overscroll-contain flex-1 min-h-0',
+                                'px-5 sm:px-6 py-5 bg-surface overflow-y-auto overscroll-contain flex-1 min-h-0',
                                 bodyClassName,
                             ]
                                 .filter(Boolean)

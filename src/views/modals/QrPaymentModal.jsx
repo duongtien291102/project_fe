@@ -12,6 +12,7 @@ import {
 import {
     HOTEL_BANK_CONFIG,
     formatVND,
+    formatVietQRContent,
     generateVietQRUrl,
 } from '../../models/TransactionModel.js';
 import {
@@ -23,6 +24,22 @@ import {
 const DEFAULT_HOLD_TTL_MS = 120 * 1000;
 const WARNING_THRESHOLD_MS = 20 * 1000;
 
+async function copyTextToClipboard(text) {
+    if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+    }
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'absolute';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textarea);
+}
+
 export default function QrPaymentModal({
     isOpen = true,
     paymentData,
@@ -31,11 +48,15 @@ export default function QrPaymentModal({
     onCancelHold,
 }) {
     const [copied, setCopied] = useState(false);
+    const [copiedContent, setCopiedContent] = useState(false);
     const [isConfirming, setIsConfirming] = useState(false);
     const [isCancelling, setIsCancelling] = useState(false);
     const [qrLoadError, setQrLoadError] = useState(false);
     const [nowMs, setNowMs] = useState(() => Date.now());
     const copyTimerRef = useRef(null);
+    const copyContentTimerRef = useRef(null);
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
 
     const amount = paymentData?.amount;
     const bookingId = paymentData?.bookingId;
@@ -72,9 +93,28 @@ export default function QrPaymentModal({
     }, [isOpen, expiresAtMs]);
 
     useEffect(() => {
+        if (!isOpen || typeof window === 'undefined') return undefined;
+        let closed = false;
+        const handleNavigation = () => {
+            if (closed) return;
+            closed = true;
+            onCloseRef.current?.();
+        };
+        window.addEventListener('popstate', handleNavigation);
+        window.addEventListener('hashchange', handleNavigation);
+        return () => {
+            window.removeEventListener('popstate', handleNavigation);
+            window.removeEventListener('hashchange', handleNavigation);
+        };
+    }, [isOpen]);
+
+    useEffect(() => {
         return () => {
             if (copyTimerRef.current) {
                 clearTimeout(copyTimerRef.current);
+            }
+            if (copyContentTimerRef.current) {
+                clearTimeout(copyContentTimerRef.current);
             }
         };
     }, []);
@@ -101,31 +141,34 @@ export default function QrPaymentModal({
             ? Math.min(100, Math.max(0, (remainingMs / totalDurationMs) * 100))
             : 100;
 
-    const transferContent = `DAT COC ${bookingId}`;
+    const transferContent = formatVietQRContent(`DAT COC ${bookingId || ''}`);
     const qrUrl = generateVietQRUrl(amount, transferContent);
 
     const handleCopyAccount = async () => {
-        const accountNo = HOTEL_BANK_CONFIG.accountNo;
         try {
-            if (navigator?.clipboard?.writeText) {
-                await navigator.clipboard.writeText(accountNo);
-            } else {
-                const textarea = document.createElement('textarea');
-                textarea.value = accountNo;
-                textarea.setAttribute('readonly', '');
-                textarea.style.position = 'absolute';
-                textarea.style.left = '-9999px';
-                document.body.appendChild(textarea);
-                textarea.select();
-                document.execCommand('copy');
-                document.body.removeChild(textarea);
-            }
+            await copyTextToClipboard(HOTEL_BANK_CONFIG.accountNo);
             setCopied(true);
             if (copyTimerRef.current) {
                 clearTimeout(copyTimerRef.current);
             }
             copyTimerRef.current = setTimeout(() => {
                 setCopied(false);
+            }, 2000);
+        } catch {
+            // Clipboard access may be denied in restricted contexts
+        }
+    };
+
+    const handleCopyContent = async () => {
+        if (!transferContent) return;
+        try {
+            await copyTextToClipboard(transferContent);
+            setCopiedContent(true);
+            if (copyContentTimerRef.current) {
+                clearTimeout(copyContentTimerRef.current);
+            }
+            copyContentTimerRef.current = setTimeout(() => {
+                setCopiedContent(false);
             }, 2000);
         } catch {
             // Clipboard access may be denied in restricted contexts
@@ -366,9 +409,24 @@ export default function QrPaymentModal({
                         <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
                             Cú pháp chuyển khoản
                         </span>
-                        <span className="font-mono text-mono-xs font-semibold text-on-surface">
-                            {transferContent}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-mono-xs font-semibold text-on-surface break-all">
+                                {transferContent}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={handleCopyContent}
+                                aria-label="Sao chép nội dung chuyển khoản"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-hairline bg-surface hover:bg-surface-recessed text-on-surface-muted hover:text-on-surface font-label text-[11px] leading-[14px] whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            >
+                                {copiedContent ? (
+                                    <Check size={12} weight="bold" className="text-primary" aria-hidden="true" />
+                                ) : (
+                                    <Copy size={12} weight="regular" aria-hidden="true" />
+                                )}
+                                <span>{copiedContent ? 'Đã sao chép' : 'Sao chép'}</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>

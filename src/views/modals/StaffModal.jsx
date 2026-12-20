@@ -147,6 +147,8 @@ export default function StaffModal({
                     ? 'QUẢN TRỊ NHÂN SỰ · CẬP NHẬT HỒ SƠ & VAI TRÒ'
                     : 'QUẢN TRỊ NHÂN SỰ · CẤP TÀI KHOẢN NỘI BỘ'
             }
+            className="bg-surface!"
+            bodyClassName="bg-surface"
             footer={footer}
         >
             <form

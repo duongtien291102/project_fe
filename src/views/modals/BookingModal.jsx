@@ -123,6 +123,7 @@ export default function BookingModal({
     const [checkOut, setCheckOut] = useState(
         () => initialCheckOut || (initialCheckIn ? addDaysIso(initialCheckIn, 1) : tomorrowStr)
     );
+    const [checkInError, setCheckInError] = useState('');
     const [dateError, setDateError] = useState('');
     const [conflictInfo, setConflictInfo] = useState(null);
     const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
@@ -204,12 +205,22 @@ export default function BookingModal({
         }
     }, [conflictInfo]);
 
-    const [breakfast, setBreakfast] = useState(true);
+    const [breakfast, setBreakfast] = useState(false);
     const [pickup, setPickup] = useState(false);
     const [spa, setSpa] = useState(false);
     const [depositPercent, setDepositPercent] = useState('50');
     const [paymentMethod, setPaymentMethod] = useState('VietQR');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const isSubmittingRef = useRef(false);
+
+    useEffect(() => {
+        if (!isOpen) {
+            isSubmittingRef.current = false;
+        }
+        return () => {
+            isSubmittingRef.current = false;
+        };
+    }, [isOpen]);
 
     useEffect(() => {
         if (!isWalkIn && depositPercent !== '0' && paymentMethod !== 'VietQR') {
@@ -219,16 +230,12 @@ export default function BookingModal({
 
     if (!activeRoom) return null;
 
-    let nights = 1;
-    let isDateRangeValid = true;
-    if (checkIn && checkOut) {
-        const diffDays = daysBetweenIso(checkIn, checkOut);
-        if (diffDays === null || diffDays <= 0) {
-            isDateRangeValid = false;
-        } else {
-            nights = diffDays;
-        }
-    }
+    const rawDiffDays = checkIn && checkOut ? daysBetweenIso(checkIn, checkOut) : null;
+    const isCheckInPast = Boolean(checkIn && checkIn < todayStr);
+    const isCheckOutPast = Boolean(checkOut && checkOut < todayStr);
+    const isDateRangeValid =
+        rawDiffDays !== null && rawDiffDays > 0 && !isCheckInPast && !isCheckOutPast;
+    const nights = rawDiffDays !== null && rawDiffDays > 0 ? rawDiffDays : 0;
 
     const roomPriceTotal = (activeRoom.price || 0) * nights;
     let addonTotal = 0;
@@ -262,8 +269,21 @@ export default function BookingModal({
     const handleCheckInChange = (value) => {
         setCheckIn(value);
         setConflictInfo(null);
-        const diff = daysBetweenIso(value, checkOut);
-        if (dateError && value && checkOut && diff !== null && diff > 0) {
+        if (value && value < todayStr) {
+            setCheckInError('Ngày nhận phòng không được ở trong quá khứ.');
+        } else {
+            setCheckInError('');
+        }
+        if (checkOut && checkOut < todayStr) {
+            setDateError('Ngày trả phòng không được ở trong quá khứ.');
+        } else if (value && checkOut) {
+            const diff = daysBetweenIso(value, checkOut);
+            if (diff === null || diff <= 0) {
+                setDateError('Ngày trả phòng phải sau ngày nhận phòng.');
+            } else {
+                setDateError('');
+            }
+        } else {
             setDateError('');
         }
     };
@@ -271,8 +291,16 @@ export default function BookingModal({
     const handleCheckOutChange = (value) => {
         setCheckOut(value);
         setConflictInfo(null);
-        const diff = daysBetweenIso(checkIn, value);
-        if (dateError && checkIn && value && diff !== null && diff > 0) {
+        if (value && value < todayStr) {
+            setDateError('Ngày trả phòng không được ở trong quá khứ.');
+        } else if (checkIn && value) {
+            const diff = daysBetweenIso(checkIn, value);
+            if (diff === null || diff <= 0) {
+                setDateError('Ngày trả phòng phải sau ngày nhận phòng.');
+            } else {
+                setDateError('');
+            }
+        } else {
             setDateError('');
         }
     };
@@ -280,10 +308,11 @@ export default function BookingModal({
     const handleApplyNextAvailableDate = () => {
         if (!conflictInfo?.nextAvailableDate) return;
         const nextCi = conflictInfo.nextAvailableDate;
-        const nextCo = addDaysIso(nextCi, nights);
+        const nextCo = addDaysIso(nextCi, Math.max(1, nights));
         if (!nextCo) return;
         setCheckIn(nextCi);
         setCheckOut(nextCo);
+        setCheckInError('');
         setDateError('');
         setConflictInfo(null);
     };
@@ -294,19 +323,42 @@ export default function BookingModal({
         setOverrideRoom(resolved);
         setSelectedRoomId(resolved.id);
         setConflictInfo(null);
+        setCheckInError('');
         setDateError('');
         onSelectAlternativeRoom?.(resolved);
     };
 
     const handleSubmit = async (event) => {
         event.preventDefault();
-        if (isSubmitting) return;
+        if (isSubmittingRef.current) return;
 
-        if (!isDateRangeValid) {
+        let hasDateValidationError = false;
+        if (!checkIn) {
+            setCheckInError('Vui lòng chọn ngày nhận phòng.');
+            hasDateValidationError = true;
+        } else if (isCheckInPast) {
+            setCheckInError('Ngày nhận phòng không được ở trong quá khứ.');
+            hasDateValidationError = true;
+        } else {
+            setCheckInError('');
+        }
+
+        if (!checkOut) {
+            setDateError('Vui lòng chọn ngày trả phòng.');
+            hasDateValidationError = true;
+        } else if (isCheckOutPast) {
+            setDateError('Ngày trả phòng không được ở trong quá khứ.');
+            hasDateValidationError = true;
+        } else if (rawDiffDays === null || rawDiffDays <= 0) {
             setDateError('Ngày trả phòng phải sau ngày nhận phòng.');
+            hasDateValidationError = true;
+        } else {
+            setDateError('');
+        }
+
+        if (hasDateValidationError || !isDateRangeValid) {
             return;
         }
-        setDateError('');
 
         const selectedAddons = [];
         if (breakfast) selectedAddons.push('Buffet Sáng Michelin');
@@ -316,6 +368,7 @@ export default function BookingModal({
         const parsedGuests = Number(initialGuests);
         const guestCount = Number.isFinite(parsedGuests) && parsedGuests > 0 ? parsedGuests : null;
 
+        isSubmittingRef.current = true;
         setIsSubmitting(true);
         try {
             const res = await onSubmitBooking?.({
@@ -348,6 +401,7 @@ export default function BookingModal({
                 setConflictInfo(null);
             }
         } finally {
+            isSubmittingRef.current = false;
             setIsSubmitting(false);
         }
     };
@@ -359,7 +413,7 @@ export default function BookingModal({
             checked: breakfast,
             onToggle: (checked) => setBreakfast(checked),
             icon: ForkKnife,
-            subtitle: `Phục vụ theo số đêm lưu trú (${nights} đêm)`,
+            subtitle: `Phục vụ theo số đêm lưu trú (${nights > 0 ? `${nights} đêm` : '0 đêm'})`,
             priceLabel: `+${formatVND(ADDON_PRICES['Buffet Sáng Michelin'])} / đêm`,
             lineTotal: breakfast ? ADDON_PRICES['Buffet Sáng Michelin'] * nights : null,
         },
@@ -540,8 +594,10 @@ export default function BookingModal({
                         label="Ngày nhận phòng (Check-in)"
                         required
                         mono
+                        error={checkInError}
                         inputProps={{
                             type: 'date',
+                            min: todayStr,
                             value: checkIn,
                             onChange: (e) => handleCheckInChange(e.target.value),
                         }}
@@ -553,6 +609,7 @@ export default function BookingModal({
                         error={dateError}
                         inputProps={{
                             type: 'date',
+                            min: todayStr,
                             value: checkOut,
                             onChange: (e) => handleCheckOutChange(e.target.value),
                         }}
@@ -574,11 +631,12 @@ export default function BookingModal({
                         roomId={activeRoom.id}
                         checkIn={checkIn}
                         checkOut={checkOut}
-                        minDate={isWalkIn ? undefined : todayStr}
+                        minDate={todayStr}
                         onRangeConflictChange={setCalendarConflictDates}
                         onSelectRange={({ checkIn: ci, checkOut: co }) => {
                             setCheckIn(ci);
                             setCheckOut(co);
+                            setCheckInError('');
                             setDateError('');
                             setConflictInfo(null);
                         }}
@@ -844,7 +902,7 @@ export default function BookingModal({
                         <div className="flex items-center justify-between text-body-sm">
                             <span className="text-on-surface-muted">Thời gian lưu trú</span>
                             <span className="font-mono text-mono-md text-on-surface tabular-nums">
-                                {nights} đêm
+                                {nights > 0 ? `${nights} đêm` : '0 đêm'}
                             </span>
                         </div>
                         <div className="flex items-center justify-between text-body-sm">

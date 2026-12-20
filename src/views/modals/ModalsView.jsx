@@ -37,6 +37,7 @@ export default function ModalsView({
     onFinalizeCheckout,
     onCreateManualTx,
     onCreateRoom,
+    onUpdateRoom,
     onSaveStaff,
     onCreateRole,
     onConfirmChangeRoom,
@@ -76,7 +77,10 @@ export default function ModalsView({
             {activeModal === 'adminCccdView' && (
                 <AdminCccdViewModal
                     isOpen
-                    booking={modalData}
+                    booking={modalData?.booking || modalData}
+                    customerProfile={modalData?.user || modalData?.customerProfile || null}
+                    bookings={bookings}
+                    currentUser={currentUser}
                     onClose={onCloseModal}
                 />
             )}
@@ -152,8 +156,11 @@ export default function ModalsView({
             {activeModal === 'newRoom' && (
                 <NewRoomModal
                     isOpen
+                    roomToEdit={modalData?.room || null}
+                    existingRooms={rooms}
                     onClose={onCloseModal}
                     onCreateRoom={onCreateRoom}
+                    onUpdateRoom={onUpdateRoom}
                 />
             )}
 
@@ -180,6 +187,7 @@ export default function ModalsView({
                     isOpen
                     booking={modalData?.booking}
                     rooms={rooms}
+                    bookings={bookings}
                     onClose={onCloseModal}
                     onConfirmChangeRoom={onConfirmChangeRoom}
                 />

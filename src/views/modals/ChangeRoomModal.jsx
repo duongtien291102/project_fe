@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowsLeftRight, WarningCircle } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
 import {
@@ -9,31 +9,107 @@ import {
     StatusPill,
 } from '../../components/ui/index.js';
 
+const BLOCKING_BOOKING_STATUSES = new Set([
+    'Đang giữ chỗ',
+    'Chờ xác nhận thanh toán',
+    'Chờ check-in',
+    'Đã check-in',
+]);
+
+const ROOM_STATUS_PRIORITY = {
+    'Trống': 0,
+    'Đang dọn': 1,
+    'Đã đặt': 2,
+};
+
+function normalizeYmd(value) {
+    if (!value || typeof value !== 'string') return '';
+    const match = /^(\d{4}-\d{2}-\d{2})/.exec(value.trim());
+    return match ? match[1] : '';
+}
+
+function hasScheduleOverlap(targetBooking, otherBooking) {
+    const targetStart = normalizeYmd(targetBooking?.checkIn);
+    const targetEnd = normalizeYmd(targetBooking?.checkOut);
+    const otherStart = normalizeYmd(otherBooking?.checkIn);
+    const otherEnd = normalizeYmd(otherBooking?.checkOut);
+    if (!targetStart || !targetEnd || !otherStart || !otherEnd) return false;
+    return otherStart < targetEnd && otherEnd > targetStart;
+}
+
 export default function ChangeRoomModal({
     isOpen = true,
     booking,
     rooms = [],
+    bookings = [],
     onClose,
     onConfirmChangeRoom,
 }) {
     const candidateRooms = useMemo(() => {
         if (!booking) return [];
-        return rooms.filter(
-            r =>
-                r.id !== booking.roomId &&
-                r.status !== 'Bảo trì' &&
-                (!booking.guestCount || !r.maxGuests || Number(r.maxGuests) >= Number(booking.guestCount))
-        );
-    }, [rooms, booking]);
+        const conflictingRoomIds = new Set();
+        (Array.isArray(bookings) ? bookings : []).forEach((other) => {
+            if (!other || !other.roomId) return;
+            if (String(other.id) === String(booking.id)) return;
+            if (!BLOCKING_BOOKING_STATUSES.has(other.status)) return;
+            if (hasScheduleOverlap(booking, other)) {
+                conflictingRoomIds.add(String(other.roomId));
+            }
+        });
+
+        return rooms
+            .filter((r) => {
+                if (!r || String(r.id) === String(booking.roomId)) return false;
+                if (r.status === 'Bảo trì' || r.status === 'Đang thuê') return false;
+                if (conflictingRoomIds.has(String(r.id))) return false;
+                if (
+                    booking.guestCount &&
+                    r.maxGuests &&
+                    Number(r.maxGuests) < Number(booking.guestCount)
+                ) {
+                    return false;
+                }
+                return true;
+            })
+            .slice()
+            .sort((a, b) => {
+                const prioA = ROOM_STATUS_PRIORITY[a.status] ?? 3;
+                const prioB = ROOM_STATUS_PRIORITY[b.status] ?? 3;
+                if (prioA !== prioB) return prioA - prioB;
+                return String(a.id).localeCompare(String(b.id), undefined, { numeric: true });
+            });
+    }, [rooms, bookings, booking]);
 
     const [targetRoomId, setTargetRoomId] = useState(() => candidateRooms[0]?.id || '');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
 
+    useEffect(() => {
+        const stillValid = candidateRooms.some((r) => String(r.id) === String(targetRoomId));
+        if (!stillValid) {
+            setTargetRoomId(candidateRooms[0]?.id || '');
+        }
+    }, [booking?.id, candidateRooms, targetRoomId]);
+
+    useEffect(() => {
+        setErrorMsg('');
+        setTargetRoomId(candidateRooms[0]?.id || '');
+    }, [booking?.id]);
+
     if (!booking) return null;
 
-    const currentRoom = rooms.find(r => r.id === booking.roomId);
-    const selectedRoom = candidateRooms.find(r => r.id === targetRoomId) || candidateRooms[0] || null;
+    const currentRoom = rooms.find(r => String(r.id) === String(booking.roomId));
+    const selectedRoom =
+        candidateRooms.find(r => String(r.id) === String(targetRoomId)) || candidateRooms[0] || null;
+    const availableCount = candidateRooms.filter(r => r.status === 'Trống').length;
+    const fieldHelperText =
+        availableCount > 0
+            ? `Có ${availableCount} phòng Trống khả dụng và không trùng lịch (${booking.checkIn || '---'} → ${booking.checkOut || '---'}).${
+                  selectedRoom && selectedRoom.status !== 'Trống'
+                      ? ` Lưu ý: Phòng ${selectedRoom.id} hiện ở trạng thái "${selectedRoom.status}".`
+                      : ''
+              }`
+            : `Hiện không có phòng "Trống" sẵn sàng ngay. Đang hiển thị ${candidateRooms.length} phòng không trùng lịch và không có khách đang ở.`;
 
     const nights = Number(booking.nights) > 0 ? Number(booking.nights) : 1;
     const oldRoomPrice = Number(currentRoom?.price) || 0;
@@ -71,6 +147,8 @@ export default function ChangeRoomModal({
             size="md"
             title="Đổi phòng cho khách"
             subtitle={`Đơn ${booking.id} · ${booking.customerName}`}
+            className="bg-surface!"
+            bodyClassName="bg-surface"
             footer={
                 <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3">
                     <Button variant="secondary" onClick={onClose}>
@@ -109,12 +187,16 @@ export default function ChangeRoomModal({
                 {candidateRooms.length === 0 ? (
                     <div
                         role="alert"
-                        className="bg-status-occupied-bg/55 border border-status-occupied-dot/35 rounded-control p-3 text-[13px] text-status-occupied-text"
+                        className="bg-status-occupied-bg border border-status-occupied-dot/35 rounded-control p-3 text-[13px] text-status-occupied-text"
                     >
-                        Không còn phòng nào khả dụng phù hợp để chuyển sang.
+                        Không còn phòng nào trống hoặc không trùng lịch phù hợp để chuyển sang.
                     </div>
                 ) : (
-                    <FormField label="Chọn phòng mới muốn chuyển sang" required>
+                    <FormField
+                        label="Chọn phòng mới muốn chuyển sang"
+                        required
+                        helperText={fieldHelperText}
+                    >
                         <FormSelect
                             value={selectedRoom?.id || ''}
                             onChange={e => {
@@ -124,7 +206,7 @@ export default function ChangeRoomModal({
                         >
                             {candidateRooms.map(r => (
                                 <option key={r.id} value={r.id}>
-                                    Phòng {r.id} · {r.name} ({r.type}) — {formatVND(r.price)}/đêm
+                                    Phòng {r.id} · {r.name} ({r.type}) [{r.status || 'Trống'}] — {formatVND(r.price)}/đêm
                                 </option>
                             ))}
                         </FormSelect>
@@ -132,7 +214,7 @@ export default function ChangeRoomModal({
                 )}
 
                 {selectedRoom && (
-                    <div className="bg-primary-soft/60 border border-primary-border rounded-card p-4 flex flex-col gap-2">
+                    <div className="bg-primary-soft border border-primary-border rounded-card p-4 flex flex-col gap-2">
                         <div className="flex items-center justify-between text-body-sm">
                             <span className="text-on-surface-muted">Tổng đơn hiện tại</span>
                             <span className="font-mono text-mono-md text-on-surface tabular-nums">
@@ -165,7 +247,7 @@ export default function ChangeRoomModal({
                 {errorMsg && (
                     <div
                         role="alert"
-                        className="bg-status-occupied-bg/55 border border-status-occupied-dot/35 rounded-control p-3 flex items-start gap-2 text-[13px] text-status-occupied-text"
+                        className="bg-status-occupied-bg border border-status-occupied-dot/35 rounded-control p-3 flex items-start gap-2 text-[13px] text-status-occupied-text"
                     >
                         <WarningCircle size={18} weight="fill" className="shrink-0 mt-0.5 text-status-occupied-dot" aria-hidden="true" />
                         <span>{errorMsg}</span>

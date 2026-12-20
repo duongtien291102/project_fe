@@ -1,5 +1,5 @@
-import React, { useId, useState } from 'react';
-import { Image as ImageIcon, Plus } from '@phosphor-icons/react';
+import React, { useEffect, useId, useState } from 'react';
+import { FloppyDisk, Image as ImageIcon, Plus, WarningCircle } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
 import {
     Button,
@@ -7,6 +7,7 @@ import {
     FormInput,
     FormSelect,
     ModalShell,
+    StatusPill,
 } from '../../components/ui/index.js';
 
 const ROOM_TIERS = [
@@ -16,22 +17,68 @@ const ROOM_TIERS = [
     { value: 'Villa', label: 'Presidential Villa' },
 ];
 
-export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
+export default function NewRoomModal({
+    isOpen = true,
+    roomToEdit = null,
+    existingRooms = [],
+    onClose,
+    onCreateRoom,
+    onUpdateRoom,
+}) {
     const formId = useId();
-    const [num, setNum] = useState('');
-    const [type, setType] = useState('Standard');
-    const [name, setName] = useState('');
-    const [price, setPrice] = useState('');
-    const [img, setImg] = useState('');
+    const isEdit = Boolean(roomToEdit);
+
+    const [num, setNum] = useState(roomToEdit?.id || '');
+    const [type, setType] = useState(roomToEdit?.type || 'Standard');
+    const [name, setName] = useState(roomToEdit?.name || '');
+    const [price, setPrice] = useState(
+        roomToEdit?.price != null ? String(roomToEdit.price) : ''
+    );
+    const [maxGuests, setMaxGuests] = useState(
+        roomToEdit?.maxGuests != null ? String(roomToEdit.maxGuests) : '2'
+    );
+    const [beds, setBeds] = useState(roomToEdit?.beds || '');
+    const [view, setView] = useState(roomToEdit?.view || '');
+    const [size, setSize] = useState(roomToEdit?.size || '');
+    const [img, setImg] = useState(roomToEdit?.image || '');
     const [errors, setErrors] = useState({});
+    const [submitError, setSubmitError] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [imgLoadError, setImgLoadError] = useState(false);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        setNum(roomToEdit?.id || '');
+        setType(roomToEdit?.type || 'Standard');
+        setName(roomToEdit?.name || '');
+        setPrice(roomToEdit?.price != null ? String(roomToEdit.price) : '');
+        setMaxGuests(roomToEdit?.maxGuests != null ? String(roomToEdit.maxGuests) : '2');
+        setBeds(roomToEdit?.beds || '');
+        setView(roomToEdit?.view || '');
+        setSize(roomToEdit?.size || '');
+        setImg(roomToEdit?.image || '');
+        setErrors({});
+        setSubmitError('');
+        setIsSubmitting(false);
+        setImgLoadError(false);
+    }, [isOpen, roomToEdit?.id]);
 
     const parsedPrice = parseInt(price, 10);
     const trimmedImg = img.trim();
     const showPreview =
         /^https?:\/\//i.test(trimmedImg) && !imgLoadError;
 
+    const isDuplicateRoomId = (rawNum) => {
+        if (isEdit) return false;
+        const normalized = String(rawNum || '').trim().toLowerCase();
+        if (!normalized) return false;
+        return existingRooms.some(
+            (r) => String(r?.id || '').trim().toLowerCase() === normalized
+        );
+    };
+
     const clearError = (field) => {
+        if (submitError) setSubmitError('');
         if (!errors[field]) return;
         setErrors((prev) => {
             const next = { ...prev };
@@ -40,18 +87,41 @@ export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
         });
     };
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        const nextErrors = {};
-
-        if (!num.trim()) {
-            nextErrors.num = 'Vui lòng nhập số phòng.';
+    const handleRoomNumBlur = () => {
+        const trimmedNum = num.trim();
+        if (!isEdit && trimmedNum && isDuplicateRoomId(trimmedNum)) {
+            setErrors((prev) => ({
+                ...prev,
+                num: `Phòng số ${trimmedNum} đã tồn tại trong hệ thống. Vui lòng nhập số phòng khác.`,
+            }));
         }
-        if (!name.trim()) {
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (isSubmitting) return;
+        const nextErrors = {};
+        const trimmedNum = num.trim();
+        const trimmedName = name.trim();
+        const parsedMaxGuests = Number(maxGuests);
+
+        if (!trimmedNum) {
+            nextErrors.num = 'Vui lòng nhập số phòng.';
+        } else if (isDuplicateRoomId(trimmedNum)) {
+            nextErrors.num = `Phòng số ${trimmedNum} đã tồn tại trong hệ thống. Vui lòng nhập số phòng khác.`;
+        }
+        if (!trimmedName) {
             nextErrors.name = 'Vui lòng nhập tên phòng hiển thị.';
         }
         if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
             nextErrors.price = 'Vui lòng nhập giá phòng hợp lệ lớn hơn 0.';
+        }
+        if (
+            maxGuests === '' ||
+            !Number.isInteger(parsedMaxGuests) ||
+            parsedMaxGuests < 1
+        ) {
+            nextErrors.maxGuests = 'Số khách tối đa phải là số nguyên từ 1 trở lên.';
         }
         if (trimmedImg) {
             try {
@@ -69,13 +139,43 @@ export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
             return;
         }
 
-        onCreateRoom({
-            id: num.trim(),
-            name: name.trim(),
+        setSubmitError('');
+        setIsSubmitting(true);
+        const payload = {
+            id: trimmedNum,
+            name: trimmedName,
             type,
             price: parsedPrice,
+            maxGuests: parsedMaxGuests,
+            beds: beds.trim(),
+            view: view.trim(),
+            size: size.trim(),
             image: trimmedImg,
-        });
+            ...(isEdit
+                ? {
+                      status: roomToEdit.status,
+                      currentGuest: roomToEdit.currentGuest ?? null,
+                  }
+                : {}),
+        };
+
+        try {
+            const handler = isEdit ? onUpdateRoom : onCreateRoom;
+            const res = await handler?.(payload);
+            if (res && res.ok === false) {
+                const msg = res.message || (isEdit ? 'Không thể cập nhật thông tin phòng.' : 'Không thể tạo phòng mới.');
+                if (/tồn tại|trùng/i.test(msg)) {
+                    setErrors((prev) => ({
+                        ...prev,
+                        num: msg,
+                    }));
+                } else {
+                    setSubmitError(msg);
+                }
+            }
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     const footer = (
@@ -84,6 +184,7 @@ export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
                 variant="secondary"
                 size="md"
                 onClick={onClose}
+                disabled={isSubmitting}
                 className="w-full sm:w-auto"
             >
                 Hủy
@@ -93,10 +194,17 @@ export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
                 form={formId}
                 variant="primary"
                 size="md"
-                leftIcon={<Plus size={16} weight="bold" aria-hidden="true" />}
+                loading={isSubmitting}
+                leftIcon={
+                    isEdit ? (
+                        <FloppyDisk size={16} weight="bold" aria-hidden="true" />
+                    ) : (
+                        <Plus size={16} weight="bold" aria-hidden="true" />
+                    )
+                }
                 className="w-full sm:w-auto"
             >
-                Thêm phòng vào hệ thống
+                {isEdit ? 'Lưu thay đổi' : 'Thêm phòng vào hệ thống'}
             </Button>
         </div>
     );
@@ -106,8 +214,19 @@ export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
             isOpen={isOpen}
             onClose={onClose}
             size="md"
-            title="Thêm phòng khách sạn mới"
-            subtitle="DANH MỤC PHÒNG · KHỞI TẠO PHÒNG MỚI"
+            title={isEdit ? `Chỉnh sửa phòng ${roomToEdit.id}` : 'Thêm phòng khách sạn mới'}
+            subtitle={
+                isEdit
+                    ? 'DANH MỤC PHÒNG · CẬP NHẬT THÔNG TIN PHÒNG'
+                    : 'DANH MỤC PHÒNG · KHỞI TẠO PHÒNG MỚI'
+            }
+            headerBadge={
+                isEdit && roomToEdit?.status ? (
+                    <StatusPill status={roomToEdit.status} size="sm" />
+                ) : null
+            }
+            className="bg-surface!"
+            bodyClassName="bg-surface"
             footer={footer}
         >
             <form
@@ -116,19 +235,39 @@ export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
                 noValidate
                 className="flex flex-col gap-4"
             >
+                {submitError && (
+                    <div
+                        role="alert"
+                        className="bg-status-occupied-bg border border-status-occupied-dot/35 rounded-control p-3 flex items-start gap-2 text-[13px] text-status-occupied-text"
+                    >
+                        <WarningCircle
+                            size={18}
+                            weight="fill"
+                            className="shrink-0 mt-0.5 text-status-occupied-dot"
+                            aria-hidden="true"
+                        />
+                        <span>{submitError}</span>
+                    </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
                         label="Số phòng"
                         required
                         mono
                         error={errors.num}
+                        helperText={
+                            isEdit ? 'Mã số phòng không thể thay đổi khi chỉnh sửa.' : undefined
+                        }
                     >
                         <FormInput
                             type="text"
                             mono
-                            data-autofocus="true"
+                            disabled={isEdit}
+                            data-autofocus={!isEdit ? 'true' : undefined}
                             placeholder="VD: 501"
                             value={num}
+                            onBlur={handleRoomNumBlur}
                             onChange={(e) => {
                                 setNum(e.target.value);
                                 clearError('num');
@@ -158,6 +297,7 @@ export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
                     >
                         <FormInput
                             type="text"
+                            data-autofocus={isEdit ? 'true' : undefined}
                             placeholder="VD: Horizon Sunset Suite"
                             value={name}
                             onChange={(e) => {
@@ -189,6 +329,57 @@ export default function NewRoomModal({ isOpen = true, onClose, onCreateRoom }) {
                                 setPrice(e.target.value);
                                 clearError('price');
                             }}
+                        />
+                    </FormField>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField
+                        label="Số khách tối đa"
+                        required
+                        mono
+                        error={errors.maxGuests}
+                    >
+                        <FormInput
+                            type="number"
+                            mono
+                            min="1"
+                            step="1"
+                            placeholder="VD: 2"
+                            value={maxGuests}
+                            onChange={(e) => {
+                                setMaxGuests(e.target.value);
+                                clearError('maxGuests');
+                            }}
+                        />
+                    </FormField>
+
+                    <FormField label="Diện tích phòng">
+                        <FormInput
+                            type="text"
+                            placeholder="VD: 45 m²"
+                            value={size}
+                            onChange={(e) => setSize(e.target.value)}
+                        />
+                    </FormField>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField label="Loại giường">
+                        <FormInput
+                            type="text"
+                            placeholder="VD: 1 Giường King / 2 Giường Đơn"
+                            value={beds}
+                            onChange={(e) => setBeds(e.target.value)}
+                        />
+                    </FormField>
+
+                    <FormField label="Hướng nhìn (View)">
+                        <FormInput
+                            type="text"
+                            placeholder="VD: Hướng biển / Hướng thành phố"
+                            value={view}
+                            onChange={(e) => setView(e.target.value)}
                         />
                     </FormField>
                 </div>

@@ -16,8 +16,11 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
     const [method, setMethod] = useState('VietQR');
     const [reason, setReason] = useState('');
     const [errors, setErrors] = useState({});
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const parsedAmount = parseInt(amount, 10);
+    const trimmedAmount = String(amount || '').trim();
+    const parsedAmount = trimmedAmount ? Number(trimmedAmount) : Number.NaN;
+    const isValidAmount = Number.isFinite(parsedAmount) && parsedAmount > 0 && Number.isInteger(parsedAmount);
 
     const clearError = (field) => {
         if (!errors[field]) return;
@@ -28,15 +31,16 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
         });
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
+        if (isSubmitting) return;
         const nextErrors = {};
 
         if (!customer.trim()) {
             nextErrors.customer = 'Vui lòng nhập tên khách hàng.';
         }
-        if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-            nextErrors.amount = 'Vui lòng nhập số tiền thu hợp lệ lớn hơn 0.';
+        if (!isValidAmount) {
+            nextErrors.amount = 'Vui lòng nhập số tiền thu nguyên dương hợp lệ lớn hơn 0.';
         }
         if (!reason.trim()) {
             nextErrors.reason = 'Vui lòng nhập lý do hoặc nội dung thu tiền.';
@@ -47,12 +51,17 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
             return;
         }
 
-        onCreateManualTx({
-            customerName: customer.trim().toUpperCase(),
-            amount: parsedAmount,
-            method,
-            reason: reason.trim(),
-        });
+        setIsSubmitting(true);
+        try {
+            await onCreateManualTx?.({
+                customerName: customer.trim().toUpperCase(),
+                amount: parsedAmount,
+                method,
+                reason: reason.trim(),
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     const footer = (
@@ -61,6 +70,7 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
                 variant="secondary"
                 size="md"
                 onClick={onClose}
+                disabled={isSubmitting}
                 className="w-full sm:w-auto"
             >
                 Hủy
@@ -70,6 +80,7 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
                 form={formId}
                 variant="primary"
                 size="md"
+                loading={isSubmitting}
                 leftIcon={<Receipt size={17} weight="regular" aria-hidden="true" />}
                 className="w-full sm:w-auto"
             >
@@ -117,9 +128,14 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
                         mono
                         error={errors.amount}
                         helperText={
-                            Number.isFinite(parsedAmount) && parsedAmount > 0
-                                ? `Hiển thị: ${formatVND(parsedAmount)}`
-                                : undefined
+                            isValidAmount ? (
+                                <span>
+                                    Hiển thị:{' '}
+                                    <span className="whitespace-nowrap font-mono tabular-nums">
+                                        {formatVND(parsedAmount)}
+                                    </span>
+                                </span>
+                            ) : undefined
                         }
                     >
                         <FormInput
@@ -143,7 +159,7 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
                         >
                             <option value="VietQR">Chuyển khoản VietQR</option>
                             <option value="Tiền mặt">Tiền mặt tại quầy</option>
-                            <option value="Thẻ tín dụng">Thẻ tín dụng / POS</option>
+                            <option value="Thẻ tín dụng">Thẻ POS / Tín dụng</option>
                         </FormSelect>
                     </FormField>
                 </div>
