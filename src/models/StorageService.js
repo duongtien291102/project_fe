@@ -18,6 +18,10 @@ export const STORAGE_KEYS = {
     READ_NOTIFICATIONS: 'grand_hotel_read_notifications_v1'
 };
 
+export const SESSION_STORAGE_KEYS = {
+    ROOM_DETAIL_SELECTION: 'grand_hotel_room_detail_selection_v1'
+};
+
 export const StorageService = {
     get(key, defaultValue) {
         try {

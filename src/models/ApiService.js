@@ -19,11 +19,28 @@ const getApiBaseUrl = () => {
 
 export const API_BASE_URL = getApiBaseUrl();
 
-function apiFetch(url, options = {}) {
-    return fetch(url, {
+const unauthorizedListeners = new Set();
+
+function notifyUnauthorized(detail) {
+    unauthorizedListeners.forEach((listener) => {
+        try {
+            listener(detail);
+        } catch (err) {
+            console.warn('[ApiService] Lỗi trong onUnauthorized listener:', err);
+        }
+    });
+}
+
+async function apiFetch(url, options = {}, config = {}) {
+    const { skipUnauthorized = false } = config || {};
+    const res = await fetch(url, {
         credentials: 'include',
         ...options
     });
+    if (res.status === 401 && !skipUnauthorized) {
+        notifyUnauthorized({ status: 401, url });
+    }
+    return res;
 }
 
 function getAuthHeaders(extraHeaders = {}) {
@@ -31,13 +48,21 @@ function getAuthHeaders(extraHeaders = {}) {
 }
 
 export const ApiService = {
+    onUnauthorized(listener) {
+        if (typeof listener !== 'function') return () => {};
+        unauthorizedListeners.add(listener);
+        return () => {
+            unauthorizedListeners.delete(listener);
+        };
+    },
+
     async login(usernameOrEmail, password) {
         try {
             const res = await apiFetch(`${API_BASE_URL}/auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ usernameOrEmail, password })
-            });
+            }, { skipUnauthorized: true });
             const json = await res.json().catch(() => ({}));
             return {
                 ok: res.ok && json.success !== false,
@@ -59,7 +84,7 @@ export const ApiService = {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
-            });
+            }, { skipUnauthorized: true });
             const json = await res.json().catch(() => ({}));
             return {
                 ok: res.ok && json.success !== false,
@@ -77,17 +102,21 @@ export const ApiService = {
 
     async logout() {
         try {
-            await apiFetch(`${API_BASE_URL}/auth/logout`, { method: 'POST' });
+            await apiFetch(`${API_BASE_URL}/auth/logout`, { method: 'POST' }, { skipUnauthorized: true });
             return true;
         } catch (err) {
             return false;
         }
     },
 
-    async getMe(token) {
+    async getMe(token, options = {}) {
         try {
             const headers = token ? { Authorization: `Bearer ${token}` } : {};
-            const res = await apiFetch(`${API_BASE_URL}/auth/me`, { headers });
+            const res = await apiFetch(
+                `${API_BASE_URL}/auth/me`,
+                { headers },
+                { skipUnauthorized: Boolean(options?.skipUnauthorized) }
+            );
             const json = await res.json().catch(() => ({}));
             return {
                 ok: res.ok && json.success !== false,
@@ -116,12 +145,14 @@ export const ApiService = {
             const json = await res.json().catch(() => ({}));
             return {
                 ok: res.ok && json.success !== false,
+                status: res.status,
                 data: json.data || null,
                 message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
             };
         } catch (err) {
             return {
                 ok: false,
+                status: 0,
                 data: null,
                 message: 'Không thể kết nối tới máy chủ Backend.'
             };

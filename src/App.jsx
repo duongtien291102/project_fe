@@ -40,6 +40,16 @@ export default function App() {
     const ctrl = useHotelController();
     const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
 
+    const isAdminView =
+        ctrl.viewMode === 'admin' &&
+        Boolean(ctrl.currentUser?.hasAdminAccess || ctrl.currentUser?.role === 'staff');
+
+    React.useEffect(() => {
+        if (!isAdminView) {
+            setIsSidebarOpen(false);
+        }
+    }, [isAdminView]);
+
     const pendingBookingsCount = ctrl.bookings.filter(
         b => b.status === 'Chờ check-in' || b.status === 'Đang giữ chỗ'
     ).length;
@@ -80,7 +90,7 @@ export default function App() {
         <div className="grand-hotel-react-app min-h-[100dvh] bg-canvas text-on-surface">
             <ToastView toasts={ctrl.toasts} />
 
-            {ctrl.viewMode === 'landing' ? (
+            {!isAdminView ? (
                 <div id="landing-view" className="min-h-[100dvh] flex flex-col bg-canvas text-on-surface">
                     <NavbarView
                         currentUser={ctrl.currentUser}
@@ -195,6 +205,8 @@ export default function App() {
                                     bookings={ctrl.bookings}
                                     transactions={ctrl.transactions}
                                     financialSummary={ctrl.financialSummary}
+                                    financialSummaryError={ctrl.financialSummaryError}
+                                    fetchFinancialSummary={ctrl.fetchFinancialSummary}
                                     historicalRevenue={ctrl.historicalRevenue}
                                     checkPermission={ctrl.checkPermission}
                                     onNavigateTab={ctrl.handleTabChange}
@@ -249,6 +261,7 @@ export default function App() {
                                     transactions={ctrl.transactions}
                                     bookings={ctrl.bookings}
                                     financialSummary={ctrl.financialSummary}
+                                    financialSummaryError={ctrl.financialSummaryError}
                                     transactionsPage={ctrl.transactionsPage}
                                     isLoadingTransactionsPage={ctrl.isLoadingTransactionsPage}
                                     fetchTransactionsPaged={ctrl.fetchTransactionsPaged}
@@ -304,6 +317,7 @@ export default function App() {
                 currentUser={ctrl.currentUser}
                 onLoginSuccess={ctrl.handleLoginSuccess}
                 onRegisterSuccess={ctrl.handleRegisterSuccess}
+                onRefreshProfile={ctrl.refreshCurrentUserProfile}
                 onUpdateProfileSuccess={ctrl.handleUpdateProfileSuccess}
                 onSubmitBooking={ctrl.handleSubmitBooking}
                 onRegisterWaitlist={ctrl.handleRegisterWaitlist}
@@ -319,6 +333,7 @@ export default function App() {
                 onSaveStaff={ctrl.handleSaveStaff}
                 onCreateRole={ctrl.handleCreateRole}
                 bookings={ctrl.bookings}
+                transactions={ctrl.transactions}
                 rooms={ctrl.rooms}
                 availabilityRooms={ctrl.availabilityRooms}
                 searchParams={ctrl.searchParams}

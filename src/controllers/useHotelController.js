@@ -7,7 +7,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
-import { StorageService, STORAGE_KEYS } from '../models/StorageService.js';
+import { StorageService, STORAGE_KEYS, SESSION_STORAGE_KEYS } from '../models/StorageService.js';
 import { createRoomInstance } from '../models/RoomModel.js';
 import { hasPermission, normalizeRoleId, dedupeRoles } from '../models/UserModel.js';
 import { formatVND } from '../models/TransactionModel.js';
@@ -16,6 +16,8 @@ import { ApiService } from '../models/ApiService.js';
 import { getAvatarInitials } from '../utils/avatarUtils.js';
 
 const SESSION_HINT_KEY = 'grand_hotel_session_hint_v1';
+const AUTH_SYNC_CHANNEL = 'grand_hotel_auth_sync';
+const AUTH_SYNC_STORAGE_KEY = 'grand_hotel_auth_sync_event_v1';
 const DEFAULT_TRANSACTIONS_PAGE = {
     items: [],
     totalElements: 0,
@@ -134,6 +136,9 @@ function normalizeAuthUser(authData) {
         cccdPlace: authData.cccdPlace || '',
         cccdFront: authData.cccdFront || '',
         cccdBack: authData.cccdBack || '',
+        profileVersion: typeof authData.profileVersion === 'number'
+            ? authData.profileVersion
+            : (Number(authData.profileVersion ?? 0) || 0),
         avatar: authData.avatar || getAvatarInitials(displayName, 'U'),
         role: isStaffOrAdmin ? 'staff' : 'customer',
         roleId: resolvedRoleId,
@@ -155,6 +160,37 @@ export const ADMIN_TAB_TITLES = {
     'audit-logs': 'Nhật Ký Hoạt Động Hệ Thống (SysAdmin)'
 };
 
+const ADMIN_TAB_ORDER = Object.keys(ADMIN_TAB_TITLES);
+const VALID_ADMIN_TABS = new Set(ADMIN_TAB_ORDER);
+
+function hasUserAdminAccess(user) {
+    return Boolean(user && (user.hasAdminAccess || user.role === 'staff'));
+}
+
+function parseAdminTabFromHash(hash) {
+    const raw =
+        typeof hash === 'string'
+            ? hash
+            : typeof window !== 'undefined'
+              ? window.location.hash || ''
+              : '';
+    const match = /^#admin(?:\/([^/?#]*))?$/.exec(raw);
+    if (!match) return null;
+    const candidate = match[1] ? decodeURIComponent(match[1]) : 'dashboard';
+    return VALID_ADMIN_TABS.has(candidate) ? candidate : 'dashboard';
+}
+
+function buildAdminHash(tabId) {
+    const safeTab = VALID_ADMIN_TABS.has(tabId) ? tabId : 'dashboard';
+    return `#admin/${encodeURIComponent(safeTab)}`;
+}
+
+function getCleanLandingUrl() {
+    return typeof window !== 'undefined'
+        ? `${window.location.pathname}${window.location.search}`
+        : '/';
+}
+
 export function useHotelController() {
     // -------------------------------------------------------------
     // Global Models State (100% Real Data from Backend & MongoDB Atlas)
@@ -170,9 +206,10 @@ export function useHotelController() {
     const [isLoadingAuditLogs, setIsLoadingAuditLogs] = useState(false);
     const [staffUsers, setStaffUsers] = useState([]);
     const [rolesConfig, setRolesConfig] = useState([]);
-    const [activeStaffId, setActiveStaffId] = useState(() => StorageService.get(STORAGE_KEYS.ACTIVE_STAFF_ID, ''));
+    const [activeStaffId, setActiveStaffId] = useState(() => StorageService.get(STORAGE_KEYS.ACTIVE_STAFF_ID, '') || '');
     const [transactions, setTransactions] = useState([]);
     const [financialSummary, setFinancialSummary] = useState(null);
+    const [financialSummaryError, setFinancialSummaryError] = useState(false);
     const [transactionsPage, setTransactionsPage] = useState(DEFAULT_TRANSACTIONS_PAGE);
     const [isLoadingTransactionsPage, setIsLoadingTransactionsPage] = useState(false);
     const [isSavingPermissions, setIsSavingPermissions] = useState(false);
@@ -192,14 +229,23 @@ export function useHotelController() {
     const pendingSyncAfterFlightRef = useRef(false);
     const currentUserRef = useRef(currentUser);
     const authTokenRef = useRef(authToken);
+    const tabIdRef = useRef(generateUniqueId('TAB'));
+    const authSyncChannelRef = useRef(null);
+    const processedSyncEventsRef = useRef(new Set());
+    const lastUnauthorizedAtRef = useRef(0);
     const savedRolesSnapshotRef = useRef(new Map());
     const availabilityAbortRef = useRef(null);
     const availabilityDebounceRef = useRef(null);
     const lastAvailabilityKeyRef = useRef({ key: '', inFlight: false, fetchedAt: 0 });
     const txPageAbortRef = useRef(null);
     const [notifications, setNotifications] = useState([]);
-    const [readNotificationIds, setReadNotificationIds] = useState(() => StorageService.get(STORAGE_KEYS.READ_NOTIFICATIONS, []));
+    const [readNotificationIds, setReadNotificationIds] = useState(() => {
+        const stored = StorageService.get(STORAGE_KEYS.READ_NOTIFICATIONS, []);
+        return Array.isArray(stored) ? stored : [];
+    });
     const readNotificationIdsRef = useRef(readNotificationIds);
+    const authResolvedRef = useRef(false);
+    const viewModeRef = useRef('landing');
     const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
     const isRealtimeConnectedRef = useRef(false);
     const [bellShakeTick, setBellShakeTick] = useState(0);
@@ -213,8 +259,89 @@ export function useHotelController() {
     useEffect(() => { isRealtimeConnectedRef.current = isRealtimeConnected; }, [isRealtimeConnected]);
     useEffect(() => {
         readNotificationIdsRef.current = readNotificationIds;
-        StorageService.set(STORAGE_KEYS.READ_NOTIFICATIONS, readNotificationIds.slice(-200));
+        if (!Array.isArray(readNotificationIds) || readNotificationIds.length === 0) {
+            StorageService.set(STORAGE_KEYS.READ_NOTIFICATIONS, null);
+        } else {
+            StorageService.set(STORAGE_KEYS.READ_NOTIFICATIONS, readNotificationIds.slice(-200));
+        }
     }, [readNotificationIds]);
+
+    const clearLocalAuthState = () => {
+        currentUserRef.current = null;
+        authTokenRef.current = null;
+        setAuthToken(null);
+        StorageService.set(SESSION_HINT_KEY, null);
+        StorageService.set(STORAGE_KEYS.ACTIVE_STAFF_ID, null);
+        StorageService.set(STORAGE_KEYS.READ_NOTIFICATIONS, null);
+        try {
+            if (typeof window !== 'undefined' && window.sessionStorage) {
+                window.sessionStorage.removeItem(SESSION_STORAGE_KEYS.ROOM_DETAIL_SELECTION);
+            }
+        } catch {
+            // Ignore sessionStorage access errors
+        }
+        readNotificationIdsRef.current = [];
+        setReadNotificationIds([]);
+        setCurrentUser(null);
+        setActiveStaffId('');
+        setBookings([]);
+        setSagas([]);
+        setTransactions([]);
+        setFinancialSummary(null);
+        setFinancialSummaryError(false);
+        setTransactionsPage(DEFAULT_TRANSACTIONS_PAGE);
+        setStaffUsers([]);
+        setRolesConfig([]);
+        savedRolesSnapshotRef.current = new Map();
+        setPendingBookingPayment(null);
+        knownBookingIdsRef.current = new Set();
+        hasLoadedBookingsRef.current = false;
+        knownTxIdsRef.current = new Set();
+        hasLoadedTxsRef.current = false;
+        hasSeededInitialNotifsRef.current = false;
+        setNotifications([]);
+        setIsRealtimeConnected(false);
+        setLastSyncedAt(null);
+        setSelectedRoomId(null);
+        setSelectedPolicySlug(null);
+        setViewMode('landing');
+        if (typeof window !== 'undefined' && parseAdminTabFromHash()) {
+            window.history.replaceState(null, '', getCleanLandingUrl());
+        }
+    };
+
+    const broadcastAuthEvent = (type, extra = {}) => {
+        const payload = {
+            eventId: generateUniqueId('EVT'),
+            type,
+            senderId: tabIdRef.current,
+            ts: Date.now(),
+            ...extra
+        };
+        try {
+            authSyncChannelRef.current?.postMessage(payload);
+        } catch {
+            // Ignore BroadcastChannel post errors
+        }
+        try {
+            if (typeof window !== 'undefined' && window.localStorage) {
+                window.localStorage.setItem(AUTH_SYNC_STORAGE_KEY, JSON.stringify(payload));
+            }
+        } catch {
+            // Ignore storage quota/access errors
+        }
+    };
+
+    const refreshBookingsList = async () => {
+        const freshBookings = await ApiService.getBookings();
+        if (Array.isArray(freshBookings)) {
+            knownBookingIdsRef.current = new Set(freshBookings.map(b => b.id).filter(Boolean));
+            hasLoadedBookingsRef.current = true;
+            setBookings(freshBookings);
+            return freshBookings;
+        }
+        return null;
+    };
 
     const pushNotification = notif => {
         if (!notif || !notif.id) return;
@@ -252,6 +379,10 @@ export function useHotelController() {
                     StorageService.get(STORAGE_KEYS.ACTIVE_STAFF_ID, '')
                 );
                 if (!token && !hasSessionHint) {
+                    authResolvedRef.current = true;
+                    if (typeof window !== 'undefined' && parseAdminTabFromHash()) {
+                        window.history.replaceState(null, '', getCleanLandingUrl());
+                    }
                     const dbRooms = await dbRoomsPromise;
                     if (Array.isArray(dbRooms)) {
                         setRooms(dbRooms);
@@ -260,30 +391,38 @@ export function useHotelController() {
                     }
                     return;
                 }
-                const meRes = await ApiService.getMe(token);
+                const meRes = await ApiService.getMe(token, { skipUnauthorized: !currentUserRef.current });
                 if (meRes) {
                     if (meRes.ok && meRes.data) {
+                        authResolvedRef.current = true;
                         StorageService.set(SESSION_HINT_KEY, true);
                         effectiveUser = normalizeAuthUser(meRes.data);
                         setCurrentUser(effectiveUser);
                         if (effectiveUser?.hasAdminAccess && effectiveUser.id) {
                             setActiveStaffId(prev => (checkIsSysAdmin(effectiveUser) && prev) ? prev : effectiveUser.id);
-                            setViewMode(prev => (prev === 'landing' ? 'admin' : prev));
+                            const adminHashTab = parseAdminTabFromHash();
+                            const hasLandingSubpageHash = Boolean(parseRoomIdFromHash() || parsePolicySlugFromHash());
+                            if (adminHashTab) {
+                                setAdminTab(adminHashTab);
+                                setSelectedRoomId(null);
+                                setSelectedPolicySlug(null);
+                                setViewMode('admin');
+                            } else if (!hasLandingSubpageHash) {
+                                setViewMode(prev => (prev === 'landing' ? 'admin' : prev));
+                                if (typeof window !== 'undefined') {
+                                    const targetHash = buildAdminHash(adminTabRef.current);
+                                    if (window.location.hash !== targetHash) {
+                                        window.history.replaceState(null, '', targetHash);
+                                    }
+                                }
+                            }
+                        } else if (typeof window !== 'undefined' && parseAdminTabFromHash()) {
+                            setViewMode('landing');
+                            window.history.replaceState(null, '', getCleanLandingUrl());
                         }
                     } else if (meRes.status === 401 || meRes.status === 403) {
-                        StorageService.set(SESSION_HINT_KEY, null);
-                        StorageService.set(STORAGE_KEYS.ACTIVE_STAFF_ID, '');
-                        setAuthToken(null);
-                        setCurrentUser(null);
-                        setBookings([]);
-                        setSagas([]);
-                        setTransactions([]);
-                        setFinancialSummary(null);
-                        setTransactionsPage(DEFAULT_TRANSACTIONS_PAGE);
-                        setStaffUsers([]);
-                        setRolesConfig([]);
-                        savedRolesSnapshotRef.current = new Map();
-                        setViewMode('landing');
+                        authResolvedRef.current = true;
+                        clearLocalAuthState();
                         const dbRooms = await dbRoomsPromise;
                         if (Array.isArray(dbRooms)) {
                             setRooms(dbRooms);
@@ -296,6 +435,10 @@ export function useHotelController() {
             }
 
             if (!effectiveUser) {
+                authResolvedRef.current = true;
+                if (typeof window !== 'undefined' && parseAdminTabFromHash()) {
+                    window.history.replaceState(null, '', getCleanLandingUrl());
+                }
                 const dbRooms = await dbRoomsPromise;
                 if (Array.isArray(dbRooms)) {
                     setRooms(dbRooms);
@@ -369,8 +512,13 @@ export function useHotelController() {
                 setRolesConfig(dedupedRoles);
                 savedRolesSnapshotRef.current = buildRolesSnapshot(dedupedRoles);
             }
-            if (dbFinancialSummary) {
-                setFinancialSummary(dbFinancialSummary);
+            if (canFetchFinance) {
+                if (dbFinancialSummary) {
+                    setFinancialSummary(dbFinancialSummary);
+                    setFinancialSummaryError(false);
+                } else {
+                    setFinancialSummaryError(true);
+                }
             }
             if (Array.isArray(dbTransactions)) {
                 if (notifyNewBookings && hasLoadedTxsRef.current && hasStaffAccess) {
@@ -475,6 +623,169 @@ export function useHotelController() {
         syncAtlasData();
     }, []);
 
+    // Đồng bộ trạng thái đăng xuất / đăng nhập / cập nhật hồ sơ giữa các tab trình duyệt
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+
+        const handleAuthSyncPayload = async payload => {
+            if (!payload || typeof payload !== 'object') return;
+            if (!payload.type || payload.senderId === tabIdRef.current) return;
+            if (payload.eventId) {
+                if (processedSyncEventsRef.current.has(payload.eventId)) return;
+                processedSyncEventsRef.current.add(payload.eventId);
+                if (processedSyncEventsRef.current.size > 100) {
+                    const first = processedSyncEventsRef.current.values().next().value;
+                    processedSyncEventsRef.current.delete(first);
+                }
+            }
+
+            if (payload.type === 'LOGOUT') {
+                const wasLoggedIn = Boolean(currentUserRef.current);
+                clearLocalAuthState();
+                closeModal();
+                if (wasLoggedIn) {
+                    addToast('Đã đăng xuất', 'Tài khoản đã được đăng xuất ở tab khác.', 'info');
+                }
+                return;
+            }
+
+            if (payload.type === 'LOGIN') {
+                // Xóa authToken cũ trong RAM để dùng chung HttpOnly cookie mới từ trình duyệt
+                authTokenRef.current = null;
+                setAuthToken(null);
+                const meRes = await ApiService.getMe(null, { skipUnauthorized: true });
+                if (meRes?.ok && meRes.data) {
+                    const prevUser = currentUserRef.current;
+                    const nextUser = normalizeAuthUser(meRes.data);
+                    StorageService.set(SESSION_HINT_KEY, true);
+                    currentUserRef.current = nextUser;
+                    setCurrentUser(nextUser);
+
+                    if (prevUser && prevUser.id !== nextUser.id) {
+                        setBookings([]);
+                        setSagas([]);
+                        setTransactions([]);
+                        setFinancialSummary(null);
+                        setFinancialSummaryError(false);
+                        setTransactionsPage(DEFAULT_TRANSACTIONS_PAGE);
+                        setStaffUsers([]);
+                        setRolesConfig([]);
+                        savedRolesSnapshotRef.current = new Map();
+                        setPendingBookingPayment(null);
+                        knownBookingIdsRef.current = new Set();
+                        hasLoadedBookingsRef.current = false;
+                        knownTxIdsRef.current = new Set();
+                        hasLoadedTxsRef.current = false;
+                        hasSeededInitialNotifsRef.current = false;
+                        setNotifications([]);
+                        closeModal();
+                        setActiveStaffId(nextUser.hasAdminAccess ? nextUser.id : '');
+                        setViewMode(nextUser.hasAdminAccess ? 'admin' : 'landing');
+                        if (nextUser.hasAdminAccess) {
+                            const targetHash = buildAdminHash(adminTabRef.current);
+                            if (!parseAdminTabFromHash()) {
+                                window.history.replaceState(null, '', targetHash);
+                            }
+                        } else if (parseAdminTabFromHash()) {
+                            window.history.replaceState(null, '', getCleanLandingUrl());
+                        }
+                        addToast('Tài khoản đã thay đổi', 'Đã đồng bộ phiên đăng nhập mới từ tab khác.', 'info');
+                    } else if (!prevUser) {
+                        if (activeModalRef.current === 'auth') {
+                            closeModal();
+                        }
+                        if (nextUser.hasAdminAccess && nextUser.id) {
+                            setActiveStaffId(nextUser.id);
+                            setViewMode('admin');
+                            if (!parseAdminTabFromHash()) {
+                                window.history.replaceState(null, '', buildAdminHash(adminTabRef.current));
+                            }
+                        } else {
+                            setActiveStaffId('');
+                            setViewMode('landing');
+                            if (parseAdminTabFromHash()) {
+                                window.history.replaceState(null, '', getCleanLandingUrl());
+                            }
+                        }
+                        addToast('Đã đồng bộ đăng nhập', `Chào mừng ${nextUser.name}.`, 'info');
+                    }
+
+                    await syncAtlasData(nextUser, null, { notifyNewBookings: false, lightSync: false });
+                } else if (meRes?.status === 401) {
+                    clearLocalAuthState();
+                }
+                return;
+            }
+
+            if (payload.type === 'PROFILE_UPDATED') {
+                const meRes = await ApiService.getMe(null, { skipUnauthorized: true });
+                if (meRes?.ok && meRes.data) {
+                    const freshUser = normalizeAuthUser(meRes.data);
+                    setCurrentUser(freshUser);
+                }
+            }
+        };
+
+        let channel = null;
+        if (typeof window.BroadcastChannel === 'function') {
+            try {
+                channel = new window.BroadcastChannel(AUTH_SYNC_CHANNEL);
+                authSyncChannelRef.current = channel;
+                channel.onmessage = event => {
+                    handleAuthSyncPayload(event?.data);
+                };
+            } catch {
+                channel = null;
+                authSyncChannelRef.current = null;
+            }
+        }
+
+        const onStorage = event => {
+            if (event.key !== AUTH_SYNC_STORAGE_KEY || !event.newValue) return;
+            try {
+                const parsed = JSON.parse(event.newValue);
+                handleAuthSyncPayload(parsed);
+            } catch {
+                // Ignore malformed storage payload
+            }
+        };
+        window.addEventListener('storage', onStorage);
+
+        return () => {
+            window.removeEventListener('storage', onStorage);
+            if (channel) {
+                try {
+                    channel.close();
+                } catch {
+                    // Ignore close errors
+                }
+                if (authSyncChannelRef.current === channel) {
+                    authSyncChannelRef.current = null;
+                }
+            }
+        };
+    }, []);
+
+    // Xử lý HTTP 401 toàn cục: xóa phiên cục bộ, quay về Landing, thông báo hết phiên và mở AuthModal
+    useEffect(() => {
+        const unsubscribe = ApiService.onUnauthorized(() => {
+            if (!currentUserRef.current) return;
+            const now = Date.now();
+            if (now - lastUnauthorizedAtRef.current < 1500) return;
+            lastUnauthorizedAtRef.current = now;
+
+            clearLocalAuthState();
+            openModal('auth');
+            addToast(
+                'Phiên đăng nhập đã hết hạn',
+                'Vui lòng đăng nhập lại để tiếp tục sử dụng.',
+                'warning'
+            );
+            broadcastAuthEvent('LOGOUT', { reason: 'unauthorized' });
+        });
+        return unsubscribe;
+    }, []);
+
     // Tự động tính toán lại dữ liệu doanh thu từ các giao dịch thực tế
     useEffect(() => {
         if (transactions && transactions.length > 0) {
@@ -503,13 +814,35 @@ export function useHotelController() {
     const [viewMode, setViewMode] = useState('landing');
     const [selectedRoomId, setSelectedRoomId] = useState(() => parseRoomIdFromHash());
     const [selectedPolicySlug, setSelectedPolicySlug] = useState(() => parsePolicySlugFromHash());
-    const [adminTab, setAdminTab] = useState('dashboard');
+    const [adminTab, setAdminTab] = useState(() => parseAdminTabFromHash() || 'dashboard');
     const [currentFilter, setCurrentFilter] = useState('ALL');
     const [toasts, setToasts] = useState([]);
 
     useEffect(() => {
+        viewModeRef.current = viewMode;
+    }, [viewMode]);
+
+    useEffect(() => {
         if (typeof window === 'undefined') return undefined;
         const syncHash = () => {
+            const adminHashTab = parseAdminTabFromHash();
+            if (adminHashTab) {
+                if (hasUserAdminAccess(currentUserRef.current)) {
+                    setSelectedRoomId(null);
+                    setSelectedPolicySlug(null);
+                    setAdminTab(adminHashTab);
+                    setViewMode('admin');
+                } else {
+                    setViewMode('landing');
+                    setSelectedRoomId(null);
+                    setSelectedPolicySlug(null);
+                    if (authResolvedRef.current && window.location.hash) {
+                        window.history.replaceState(null, '', getCleanLandingUrl());
+                    }
+                }
+                return;
+            }
+            setViewMode('landing');
             setSelectedRoomId(parseRoomIdFromHash());
             setSelectedPolicySlug(parsePolicySlugFromHash());
         };
@@ -624,7 +957,7 @@ export function useHotelController() {
                         notifyNewBookings: false,
                         lightSync: false
                     });
-                    if (adminTabRef.current === 'saga-monitor') {
+                    if (adminTabRef.current === 'saga-monitor' && canAccessSagaMonitor()) {
                         fetchSagas();
                     }
                 },
@@ -794,7 +1127,7 @@ export function useHotelController() {
                         type === 'SAGA_COMPENSATED'
                     ) {
                         fetchAvailability(searchParamsRef.current);
-                        if (type === 'SAGA_COMPENSATED' || adminTabRef.current === 'saga-monitor') {
+                        if ((type === 'SAGA_COMPENSATED' || adminTabRef.current === 'saga-monitor') && canAccessSagaMonitor()) {
                             fetchSagas();
                         }
                     }
@@ -868,7 +1201,9 @@ export function useHotelController() {
     // -------------------------------------------------------------
     // Sync auth session & active role with LocalStorage via StorageService
     // -------------------------------------------------------------
-    useEffect(() => { StorageService.set(STORAGE_KEYS.ACTIVE_STAFF_ID, activeStaffId); }, [activeStaffId]);
+    useEffect(() => {
+        StorageService.set(STORAGE_KEYS.ACTIVE_STAFF_ID, activeStaffId ? activeStaffId : null);
+    }, [activeStaffId]);
     useEffect(() => {
         StorageService.set(STORAGE_KEYS.LEGACY_USER, null);
         StorageService.set(STORAGE_KEYS.LEGACY_AUTH_TOKEN, null);
@@ -999,8 +1334,10 @@ export function useHotelController() {
         const data = await ApiService.fetchFinancialSummary();
         if (data) {
             setFinancialSummary(data);
+            setFinancialSummaryError(false);
             return data;
         }
+        setFinancialSummaryError(true);
         return null;
     };
 
@@ -1014,7 +1351,7 @@ export function useHotelController() {
         try {
             const data = await ApiService.fetchTransactionsPaged(params, { signal: controller.signal });
             if (controller.signal.aborted || data?.__aborted) {
-                return null;
+                return { __aborted: true };
             }
             if (data) {
                 setTransactionsPage(data);
@@ -1029,7 +1366,26 @@ export function useHotelController() {
         }
     };
 
+    const canAccessSagaMonitor = () => {
+        const effectiveStaff =
+            (isSysAdminUser && staffUsers.find(s => s.id === activeStaffId)) || currentUser;
+        if (!effectiveStaff) return false;
+        const allowedRoles = ['ROLE_SYSADMIN', 'ROLE_ADMIN', 'ROLE_MANAGER'];
+        const staffRoleId = normalizeRoleId(
+            effectiveStaff.roleId || (Array.isArray(effectiveStaff.roles) && effectiveStaff.roles[0]) || ''
+        );
+        const staffRoles = Array.isArray(effectiveStaff.roles)
+            ? effectiveStaff.roles.map(normalizeRoleId).filter(Boolean)
+            : [];
+        const hasSagaRole =
+            allowedRoles.includes(staffRoleId) ||
+            staffRoles.some(r => allowedRoles.includes(r)) ||
+            (isSysAdminUser && (!effectiveStaff.id || effectiveStaff.id === currentUser?.id));
+        return hasSagaRole || checkPermission('config_permissions');
+    };
+
     const fetchSagas = async () => {
+        if (!canAccessSagaMonitor()) return null;
         setIsLoadingSagas(true);
         try {
             const data = await ApiService.getSagas();
@@ -1096,7 +1452,7 @@ export function useHotelController() {
     }, [rooms]);
 
     useEffect(() => {
-        if (viewMode === 'admin' && adminTab === 'saga-monitor' && currentUser?.hasAdminAccess) {
+        if (viewMode === 'admin' && adminTab === 'saga-monitor' && currentUser?.hasAdminAccess && canAccessSagaMonitor()) {
             fetchSagas();
         }
         if (viewMode === 'admin' && adminTab === 'audit-logs' && currentUser?.hasAdminAccess && isSysAdminUser) {
@@ -1170,20 +1526,35 @@ export function useHotelController() {
         }
 
         const userObj = normalizeAuthUser(res.data);
+        authResolvedRef.current = true;
         StorageService.set(SESSION_HINT_KEY, true);
         setAuthToken(res.data.token);
         setCurrentUser(userObj);
         closeModal();
 
         if (userObj.hasAdminAccess) {
+            const targetTab = VALID_ADMIN_TABS.has(adminTabRef.current) ? adminTabRef.current : 'dashboard';
             setActiveStaffId(userObj.id);
+            setSelectedRoomId(null);
+            setSelectedPolicySlug(null);
+            setAdminTab(targetTab);
             setViewMode('admin');
+            if (typeof window !== 'undefined') {
+                const targetHash = buildAdminHash(targetTab);
+                if (window.location.hash !== targetHash) {
+                    window.history.pushState(null, '', targetHash);
+                }
+            }
             addToast('Đăng nhập Quản Trị thành công', `Chào mừng ${userObj.roleName || 'Quản lý'} ${userObj.name} vào hệ thống quản trị.`);
         } else {
             setActiveStaffId('');
             setViewMode('landing');
+            if (typeof window !== 'undefined' && parseAdminTabFromHash()) {
+                window.history.replaceState(null, '', getCleanLandingUrl());
+            }
             addToast('Đăng nhập thành công', `Chào mừng quý khách ${userObj.name} đến với Grand Hotel.`);
         }
+        broadcastAuthEvent('LOGIN', { userId: userObj.id, username: userObj.username });
         await syncAtlasData(userObj, res.data.token);
     };
 
@@ -1219,12 +1590,28 @@ export function useHotelController() {
         setActiveStaffId('');
         closeModal();
         setViewMode('landing');
+        broadcastAuthEvent('LOGIN', { userId: userObj.id, username: userObj.username });
         addToast('Đăng ký & Định danh CCCD hoàn tất!', `Hồ sơ căn cước của ${userObj.name} đã được kích hoạt trên hệ thống.`, 'success');
         await syncAtlasData(userObj, res.data.token);
     };
 
+    const refreshCurrentUserProfile = async () => {
+        const meRes = await ApiService.getMe(authTokenRef.current);
+        if (meRes?.ok && meRes.data) {
+            const freshUser = normalizeAuthUser(meRes.data);
+            setCurrentUser(freshUser);
+            return { ok: true, status: meRes.status || 200, data: freshUser };
+        }
+        return {
+            ok: false,
+            status: meRes?.status || 0,
+            data: null,
+            message: meRes?.message || 'Không thể tải thông tin hồ sơ mới nhất.'
+        };
+    };
+
     const handleUpdateProfileSuccess = async updatedUser => {
-        const res = await ApiService.updateProfile(authToken, {
+        const res = await ApiService.updateProfile(authTokenRef.current, {
             fullName: updatedUser.name,
             name: updatedUser.name,
             phone: updatedUser.phone,
@@ -1237,45 +1624,35 @@ export function useHotelController() {
             cccdPlace: updatedUser.cccdPlace,
             cccdFront: updatedUser.cccdFront,
             cccdBack: updatedUser.cccdBack,
-            avatar: updatedUser.avatar
+            avatar: updatedUser.avatar,
+            profileVersion: updatedUser.profileVersion
         });
 
         if (!res.ok || !res.data) {
-            addToast('Cập nhật thất bại', res.message || 'Không thể lưu thay đổi hồ sơ lên cơ sở dữ liệu.', 'danger');
-            return;
+            if (res.status === 409) {
+                const conflictMsg = res.message || 'Hồ sơ đã được cập nhật ở tab/thiết bị khác. Vui lòng tải lại trước khi lưu.';
+                addToast('Xung đột cập nhật hồ sơ', conflictMsg, 'warning');
+                return { ok: false, status: 409, message: conflictMsg };
+            }
+            if (res.status !== 401) {
+                addToast('Cập nhật thất bại', res.message || 'Không thể lưu thay đổi hồ sơ lên cơ sở dữ liệu.', 'danger');
+            }
+            return { ok: false, status: res.status || 0, message: res.message };
         }
 
         const userObj = normalizeAuthUser(res.data);
         setCurrentUser(userObj);
+        broadcastAuthEvent('PROFILE_UPDATED', { userId: userObj.id, profileVersion: userObj.profileVersion });
         closeModal();
         addToast('Cập nhật hồ sơ thành công', 'Thông tin cá nhân và ảnh CCCD đã được lưu trữ lên cơ sở dữ liệu.', 'success');
+        return { ok: true, status: 200, data: userObj };
     };
 
     const handleLogout = () => {
+        clearLocalAuthState();
+        closeModal();
         ApiService.logout();
-        setAuthToken(null);
-        StorageService.set(SESSION_HINT_KEY, null);
-        StorageService.set(STORAGE_KEYS.ACTIVE_STAFF_ID, '');
-        setCurrentUser(null);
-        setActiveStaffId('');
-        setBookings([]);
-        setSagas([]);
-        setTransactions([]);
-        setFinancialSummary(null);
-        setTransactionsPage(DEFAULT_TRANSACTIONS_PAGE);
-        setStaffUsers([]);
-        setRolesConfig([]);
-        savedRolesSnapshotRef.current = new Map();
-        setPendingBookingPayment(null);
-        knownBookingIdsRef.current = new Set();
-        hasLoadedBookingsRef.current = false;
-        knownTxIdsRef.current = new Set();
-        hasLoadedTxsRef.current = false;
-        hasSeededInitialNotifsRef.current = false;
-        setNotifications([]);
-        setIsRealtimeConnected(false);
-        setLastSyncedAt(null);
-        setViewMode('landing');
+        broadcastAuthEvent('LOGOUT');
         addToast('Đã đăng xuất', 'Quý khách đã đăng xuất an toàn khỏi hệ thống.', 'info');
     };
 
@@ -1526,11 +1903,17 @@ export function useHotelController() {
                 bookingId: created.id,
                 customerName: created.customerName || customerName,
                 holdExpiresAt: created.holdExpiresAt || null,
-                sagaId: created.sagaId || null
+                sagaId: created.sagaId || null,
+                holdMessage: res.message || ''
             };
             setPendingBookingPayment(paymentInfo);
             closeModal();
             openModal('qrPayment', paymentInfo);
+            addToast(
+                'Đã giữ chỗ tạm thời',
+                res.message || 'Vui lòng hoàn tất thanh toán VietQR trước khi hết thời gian giữ chỗ.',
+                'info'
+            );
             fetchAvailability();
             return { ok: true, booking: created };
         }
@@ -1669,7 +2052,25 @@ export function useHotelController() {
 
         const res = await ApiService.updateBookingStatus(targetId, 'Đã hủy');
         if (!res.ok) {
-            addToast('Không thể hủy giữ chỗ', res.message || 'Vui lòng thử lại sau.', 'danger');
+            if (res.status === 409) {
+                addToast(
+                    'Trạng thái đơn đã thay đổi',
+                    res.message || 'Đơn giữ chỗ đã hết hạn hoặc được hủy trước đó. Đang cập nhật lại danh sách.',
+                    'warning'
+                );
+                if (currentPending && (currentPending.bookingId === targetId || currentPending.booking?.id === targetId)) {
+                    setPendingBookingPayment(null);
+                }
+                if (activeModalRef.current === 'qrPayment') {
+                    closeModal();
+                }
+            } else if (res.status !== 401) {
+                addToast('Không thể hủy giữ chỗ', res.message || 'Vui lòng thử lại sau.', 'danger');
+            }
+            if (res.status && res.status !== 401) {
+                await refreshBookingsList();
+                fetchAvailability();
+            }
             return res;
         }
 
@@ -1710,7 +2111,19 @@ export function useHotelController() {
         if (!bookingId) return { ok: false };
         const res = await ApiService.updateBookingStatus(bookingId, 'Đã hủy');
         if (!res.ok) {
-            addToast('Không thể hủy đơn', res.message || 'Không thể hủy đơn đặt phòng này.', 'danger');
+            if (res.status === 409) {
+                addToast(
+                    'Trạng thái đơn đã thay đổi',
+                    res.message || 'Đơn đặt phòng đã bị hủy hoặc thay đổi trạng thái trước đó. Đang cập nhật lại danh sách.',
+                    'warning'
+                );
+            } else if (res.status !== 401) {
+                addToast('Không thể hủy đơn', res.message || 'Không thể hủy đơn đặt phòng này.', 'danger');
+            }
+            if (res.status && res.status !== 401) {
+                await refreshBookingsList();
+                fetchAvailability();
+            }
             return res;
         }
 
@@ -2074,11 +2487,17 @@ export function useHotelController() {
     // Business Logic: Financial Ledger & Manual Transactions
     // -------------------------------------------------------------
     const handleCreateManualTx = async txPayload => {
+        const resolvedBookingId =
+            txPayload.bookingId && String(txPayload.bookingId).trim()
+                ? String(txPayload.bookingId).trim()
+                : 'THU-LE';
+        const resolvedCategory = txPayload.category === 'SERVICE' ? 'SERVICE' : 'ROOM';
         const newTx = {
             id: generateUniqueId('TX'),
-            bookingId: 'THU-LE',
+            bookingId: resolvedBookingId,
             customerName: txPayload.customerName,
             type: txPayload.reason,
+            category: resolvedCategory,
             method: txPayload.method,
             amount: txPayload.amount,
             date: new Date().toLocaleString('vi-VN'),
@@ -2087,15 +2506,30 @@ export function useHotelController() {
             month: new Date().getMonth() + 1,
             status: 'Đã hoàn tất'
         };
-        setTransactions(prev => [newTx, ...prev]);
-        closeModal();
-        addToast('Thu tiền thành công', `Đã ghi nhận +${formatVND(txPayload.amount)} từ ${txPayload.customerName} vào sổ quỹ.`, 'success');
 
-        try {
-            await ApiService.createTransaction(newTx);
-        } catch (err) {
-            console.warn('[useHotelController] Lỗi ghi manual tx lên Atlas:', err);
+        const saved = await ApiService.createTransaction(newTx);
+        if (!saved) {
+            addToast(
+                'Ghi nhận giao dịch thất bại',
+                'Không thể lưu giao dịch thủ công lên máy chủ. Vui lòng thử lại.',
+                'danger'
+            );
+            return { ok: false };
         }
+
+        setTransactions(prev => [saved, ...prev.filter(t => t.id !== saved.id)]);
+        closeModal();
+        addToast(
+            'Thu tiền thành công',
+            `Đã ghi nhận +${formatVND(txPayload.amount)} từ ${txPayload.customerName} (${resolvedCategory === 'SERVICE' ? 'Dịch vụ / Minibar' : 'Tiền phòng / Phụ thu'}) vào sổ quỹ.`,
+            'success'
+        );
+        fetchFinancialSummary().catch(() => null);
+        syncAtlasData(currentUserRef.current, authTokenRef.current, {
+            notifyNewBookings: false,
+            lightSync: true
+        });
+        return { ok: true, data: saved };
     };
 
     const handleConfirmTransaction = async txId => {
@@ -2216,14 +2650,7 @@ export function useHotelController() {
             );
             if (currentUser && (currentUser.staffId === staffPayload.editId || currentUser.id === staffPayload.editId || currentUser.email === staffPayload.email)) {
                 if (staffPayload.status === 'locked') {
-                    StorageService.set(SESSION_HINT_KEY, null);
-                    StorageService.set(STORAGE_KEYS.ACTIVE_STAFF_ID, '');
-                    setAuthToken(null);
-                    setCurrentUser(null);
-                    setFinancialSummary(null);
-                    setTransactionsPage(DEFAULT_TRANSACTIONS_PAGE);
-                    savedRolesSnapshotRef.current = new Map();
-                    setViewMode('landing');
+                    clearLocalAuthState();
                     addToast('Tài khoản bị khóa', 'Tài khoản của bạn đã bị Sysadmin tạm khóa.', 'danger');
                 } else {
                     setCurrentUser(prev => ({
@@ -2323,26 +2750,31 @@ export function useHotelController() {
 
     const handleSetViewMode = mode => {
         if (mode === 'admin') {
-            const hasAccess = Boolean(
-                currentUser && (
-                    currentUser.hasAdminAccess ||
-                    currentUser.role === 'staff'
-                )
-            );
-            if (!hasAccess) {
+            if (!hasUserAdminAccess(currentUser)) {
                 addToast('Từ chối truy cập', 'Bạn không được Sysadmin cấp quyền vào trang quản trị.', 'danger');
                 return;
             }
             setSelectedRoomId(null);
             setSelectedPolicySlug(null);
-            if (
-                typeof window !== 'undefined' &&
-                (window.location.hash.startsWith('#room/') || window.location.hash.startsWith('#policy/'))
-            ) {
-                window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+            const targetTab = canAccessAdminTab(adminTabRef.current)
+                ? adminTabRef.current
+                : ADMIN_TAB_ORDER.find(t => canAccessAdminTab(t)) || 'dashboard';
+            setAdminTab(targetTab);
+            setViewMode('admin');
+            if (typeof window !== 'undefined') {
+                const targetHash = buildAdminHash(targetTab);
+                if (window.location.hash !== targetHash) {
+                    window.history.pushState(null, '', targetHash);
+                }
+            }
+        } else {
+            setSelectedRoomId(null);
+            setSelectedPolicySlug(null);
+            setViewMode('landing');
+            if (typeof window !== 'undefined' && parseAdminTabFromHash()) {
+                window.history.pushState(null, '', getCleanLandingUrl());
             }
         }
-        setViewMode(mode);
         syncAtlasData(currentUserRef.current, authTokenRef.current, {
             notifyNewBookings: false,
             lightSync: true
@@ -2567,7 +2999,7 @@ export function useHotelController() {
             case 'bookings-management':
                 return checkPermission('manage_bookings');
             case 'saga-monitor':
-                return isSysAdminUser || checkPermission('manage_bookings') || checkPermission('config_permissions');
+                return canAccessSagaMonitor();
             case 'financial-ledger':
                 return checkPermission('manage_finances');
             case 'users-management':
@@ -2582,27 +3014,30 @@ export function useHotelController() {
     };
 
     useEffect(() => {
+        if (!hasUserAdminAccess(currentUser)) return;
         if (!canAccessAdminTab(adminTab)) {
-            const tabOrder = [
-                'dashboard',
-                'rooms-management',
-                'bookings-management',
-                'saga-monitor',
-                'financial-ledger',
-                'users-management',
-                'permissions-config',
-                'audit-logs'
-            ];
-            const firstAllowed = tabOrder.find(t => canAccessAdminTab(t));
+            const firstAllowed = ADMIN_TAB_ORDER.find(t => canAccessAdminTab(t));
             if (firstAllowed) {
                 setAdminTab(firstAllowed);
+                if (viewMode === 'admin' && typeof window !== 'undefined') {
+                    const targetHash = buildAdminHash(firstAllowed);
+                    if (window.location.hash !== targetHash) {
+                        window.history.replaceState(null, '', targetHash);
+                    }
+                }
             }
         }
-    }, [activeStaffId, rolesConfig, adminTab, currentUser]);
+    }, [activeStaffId, rolesConfig, adminTab, currentUser, viewMode]);
 
     const handleTabChange = tabId => {
         if (!canAccessAdminTab(tabId)) return;
         setAdminTab(tabId);
+        if (typeof window !== 'undefined') {
+            const targetHash = buildAdminHash(tabId);
+            if (window.location.hash !== targetHash) {
+                window.history.pushState(null, '', targetHash);
+            }
+        }
         if (tabId === 'saga-monitor') {
             fetchSagas();
         }
@@ -2631,6 +3066,7 @@ export function useHotelController() {
         activeStaffId,
         transactions,
         financialSummary,
+        financialSummaryError,
         transactionsPage,
         isLoadingTransactionsPage,
         isSavingPermissions,
@@ -2678,6 +3114,7 @@ export function useHotelController() {
         handleApplySuggestedDates,
         handleLoginSuccess,
         handleRegisterSuccess,
+        refreshCurrentUserProfile,
         handleUpdateProfileSuccess,
         handleLogout,
         handleBookRoomClick,
