@@ -24,6 +24,9 @@ export function validateImageFile(file) {
             error: 'Định dạng ảnh không hợp lệ. Vui lòng chọn ảnh JPG, PNG hoặc WEBP.',
         };
     }
+    if (file.size === 0) {
+        return { ok: false, error: 'Tệp ảnh trống hoặc bị lỗi. Vui lòng chọn ảnh khác.' };
+    }
     if (file.size > MAX_CCCD_FILE_BYTES) {
         return {
             ok: false,
@@ -31,6 +34,26 @@ export function validateImageFile(file) {
         };
     }
     return { ok: true, error: null };
+}
+
+/**
+ * Kiểm tra "magic bytes" của tệp để chắc chắn đó thật sự là ảnh JPG/PNG/WEBP,
+ * không chỉ tin vào đuôi tệp hoặc file.type (có thể bị đổi tên giả mạo).
+ * @param {File} file
+ * @returns {Promise<boolean>}
+ */
+export async function hasValidImageSignature(file) {
+    try {
+        const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+        const startsWith = (bytes, offset = 0) => bytes.every((b, i) => head[offset + i] === b);
+        const isJpeg = startsWith([0xff, 0xd8, 0xff]);
+        const isPng = startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+        const isWebp = startsWith([0x52, 0x49, 0x46, 0x46]) && startsWith([0x57, 0x45, 0x42, 0x50], 8);
+        return isJpeg || isPng || isWebp;
+    } catch {
+        // Trình duyệt không hỗ trợ đọc byte: bỏ qua bước này, vẫn còn kiểm tra type + dung lượng.
+        return true;
+    }
 }
 
 /**
@@ -48,6 +71,19 @@ export function readValidatedImageFile(file) {
         });
     }
 
+    return hasValidImageSignature(file).then((signatureOk) => {
+        if (!signatureOk) {
+            return {
+                ok: false,
+                dataUrl: null,
+                error: 'Tệp không phải ảnh hợp lệ (nội dung không khớp định dạng JPG, PNG hoặc WEBP).',
+            };
+        }
+        return readAsDataUrl(file);
+    });
+}
+
+function readAsDataUrl(file) {
     return new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = (ev) => {

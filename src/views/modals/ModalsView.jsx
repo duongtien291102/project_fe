@@ -45,6 +45,7 @@ export default function ModalsView({
     availabilityRooms,
     searchParams,
     rolesConfig,
+    staffUsers,
     initialCheckIn,
     initialCheckOut,
     initialGuests,
@@ -152,6 +153,7 @@ export default function ModalsView({
             {activeModal === 'newRoom' && (
                 <NewRoomModal
                     isOpen
+                    rooms={rooms}
                     onClose={onCloseModal}
                     onCreateRoom={onCreateRoom}
                 />
@@ -162,6 +164,7 @@ export default function ModalsView({
                     isOpen
                     staffToEdit={modalData?.staff}
                     rolesConfig={rolesConfig}
+                    staffUsers={staffUsers}
                     onClose={onCloseModal}
                     onSaveStaff={onSaveStaff}
                 />
@@ -170,6 +173,7 @@ export default function ModalsView({
             {activeModal === 'newRole' && (
                 <NewRoleModal
                     isOpen
+                    rolesConfig={rolesConfig}
                     onClose={onCloseModal}
                     onCreateRole={onCreateRole}
                 />

@@ -20,6 +20,15 @@ import {
     ModalShell,
 } from '../../components/ui/index.js';
 import { handleImageInputChange } from './imageUploadUtils.js';
+import {
+    LIMITS,
+    normalizePhone,
+    sanitizeText,
+    todayIso,
+    validateLoginForm,
+    validateRegisterForm,
+} from '../../utils/validators.js';
+import { focusFirstInvalid, useFormErrors } from '../../utils/useFormErrors.js';
 
 function CccdUploadSlot({
     id,
@@ -168,8 +177,40 @@ export default function AuthModal({
 
     const [frontError, setFrontError] = useState('');
     const [backError, setBackError] = useState('');
-    const [passwordError, setPasswordError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Lỗi validate theo từng trường (đăng nhập / đăng ký tách riêng)
+    const loginForm = useFormErrors();
+    const regForm = useFormErrors();
+    const loginErrors = loginForm.errors;
+    const regErrors = regForm.errors;
+
+    const regValues = {
+        fullName: regFullName,
+        phone: regPhone,
+        email: regEmail,
+        dob: regDob,
+        gender: regGender,
+        nationality: regNationality,
+        address: regAddress,
+        cccd: regCccdNumber,
+        cccdDate: regCccdDate,
+        cccdPlace: regCccdPlace,
+        frontImg: regFrontImg,
+        backImg: regBackImg,
+        password: regPassword,
+    };
+
+    /** Validate một trường khi rời khỏi ô nhập (blur) để báo lỗi sớm. */
+    const blurRegField = (field) => {
+        regForm.setFieldError(field, validateRegisterForm(regValues)[field]);
+    };
+
+    /** Đổi giá trị: xóa lỗi cũ của trường đó, lỗi mới (nếu có) sẽ hiện khi blur/submit. */
+    const changeReg = (field, setter) => (event) => {
+        setter(event.target.value);
+        regForm.clearError(field);
+    };
 
     const handleFrontUpload = async (event) => {
         const result = await handleImageInputChange(event);
@@ -177,6 +218,7 @@ export default function AuthModal({
         if (result.ok) {
             setRegFrontImg(result.dataUrl);
             setFrontError('');
+            regForm.clearError('frontImg');
         } else {
             setFrontError(result.error || 'Tải ảnh thất bại.');
         }
@@ -188,6 +230,7 @@ export default function AuthModal({
         if (result.ok) {
             setRegBackImg(result.dataUrl);
             setBackError('');
+            regForm.clearError('backImg');
         } else {
             setBackError(result.error || 'Tải ảnh thất bại.');
         }
@@ -196,6 +239,18 @@ export default function AuthModal({
     const handleLoginSubmit = async (event) => {
         event.preventDefault();
         if (isSubmitting) return;
+
+        const formEl = event.currentTarget;
+        const nextErrors = validateLoginForm({
+            username: loginUsername,
+            password: loginPassword,
+        });
+        loginForm.setErrors(nextErrors);
+        if (Object.keys(nextErrors).length > 0) {
+            focusFirstInvalid(formEl);
+            return;
+        }
+
         setIsSubmitting(true);
         try {
             await onLoginSuccess?.({
@@ -211,30 +266,32 @@ export default function AuthModal({
         event.preventDefault();
         if (isSubmitting) return;
 
-        if (regPassword.length < 8) {
-            setPasswordError('Mật khẩu phải có tối thiểu 8 ký tự.');
+        const formEl = event.currentTarget;
+        const nextErrors = validateRegisterForm(regValues);
+        regForm.setErrors(nextErrors);
+        if (Object.keys(nextErrors).length > 0 || frontError || backError) {
+            focusFirstInvalid(formEl);
             return;
         }
-        setPasswordError('');
 
         setIsSubmitting(true);
         try {
-            const cleanName = regFullName.trim().toUpperCase();
-            const cleanEmail = regEmail.trim();
+            const cleanName = sanitizeText(regFullName).toUpperCase();
+            const cleanEmail = regEmail.trim().toLowerCase();
             await onRegisterSuccess?.({
                 username: cleanEmail,
                 name: cleanName,
                 fullName: cleanName,
-                phone: regPhone.trim(),
+                phone: normalizePhone(regPhone),
                 email: cleanEmail,
                 password: regPassword,
                 dob: regDob,
                 gender: regGender,
-                nationality: regNationality.trim(),
-                address: regAddress.trim(),
-                cccd: regCccdNumber.trim(),
+                nationality: sanitizeText(regNationality),
+                address: sanitizeText(regAddress),
+                cccd: regCccdNumber.replace(/\s/g, ''),
                 cccdDate: regCccdDate,
-                cccdPlace: regCccdPlace.trim(),
+                cccdPlace: sanitizeText(regCccdPlace),
                 cccdFront: regFrontImg,
                 cccdBack: regBackImg,
                 role: 'customer',
@@ -307,21 +364,26 @@ export default function AuthModal({
             </div>
 
             {authTab === 'login' ? (
-                <form onSubmit={handleLoginSubmit} className="flex flex-col gap-4">
+                <form onSubmit={handleLoginSubmit} noValidate className="flex flex-col gap-4">
                     <FormField
                         label="Tên đăng nhập, Email hoặc Số CCCD"
                         required
+                        error={loginErrors.username}
                         inputProps={{
                             type: 'text',
                             placeholder: 'Nhập tên đăng nhập, email hoặc số CCCD',
                             autoComplete: 'username',
+                            maxLength: LIMITS.EMAIL_MAX,
                             value: loginUsername,
-                            onChange: (e) => setLoginUsername(e.target.value),
+                            onChange: (e) => {
+                                setLoginUsername(e.target.value);
+                                loginForm.clearError('username');
+                            },
                             'data-autofocus': true,
                         }}
                     />
 
-                    <FormField id={loginPassId} label="Mật khẩu" required>
+                    <FormField id={loginPassId} label="Mật khẩu" required error={loginErrors.password}>
                         <div className="relative">
                             <FormInput
                                 id={loginPassId}
@@ -329,8 +391,14 @@ export default function AuthModal({
                                 required
                                 autoComplete="current-password"
                                 placeholder="Nhập mật khẩu"
+                                maxLength={128}
+                                error={Boolean(loginErrors.password)}
+                                aria-describedby={loginErrors.password ? `${loginPassId}-error` : undefined}
                                 value={loginPassword}
-                                onChange={(e) => setLoginPassword(e.target.value)}
+                                onChange={(e) => {
+                                    setLoginPassword(e.target.value);
+                                    loginForm.clearError('password');
+                                }}
                                 className="pr-11"
                             />
                             <button
@@ -362,7 +430,7 @@ export default function AuthModal({
                     </div>
                 </form>
             ) : (
-                <form onSubmit={handleRegisterSubmit} className="flex flex-col gap-6">
+                <form onSubmit={handleRegisterSubmit} noValidate className="flex flex-col gap-6">
                     {/* Phần 1: Thông tin cá nhân */}
                     <section className="flex flex-col gap-4">
                         <div className="flex items-center gap-2 pb-2 border-b border-hairline">
@@ -381,13 +449,16 @@ export default function AuthModal({
                             <FormField
                                 label="Họ và tên (In hoa như trên CCCD)"
                                 required
+                                error={regErrors.fullName}
                                 inputClassName="uppercase"
                                 inputProps={{
                                     type: 'text',
                                     placeholder: 'NGUYỄN VĂN AN',
                                     autoComplete: 'name',
+                                    maxLength: LIMITS.NAME_MAX,
                                     value: regFullName,
-                                    onChange: (e) => setRegFullName(e.target.value),
+                                    onChange: changeReg('fullName', setRegFullName),
+                                    onBlur: () => blurRegField('fullName'),
                                     'data-autofocus': true,
                                 }}
                             />
@@ -395,12 +466,15 @@ export default function AuthModal({
                                 label="Số điện thoại"
                                 required
                                 mono
+                                error={regErrors.phone}
                                 inputProps={{
                                     type: 'tel',
                                     placeholder: '0901234567',
                                     autoComplete: 'tel',
+                                    maxLength: 20,
                                     value: regPhone,
-                                    onChange: (e) => setRegPhone(e.target.value),
+                                    onChange: changeReg('phone', setRegPhone),
+                                    onBlur: () => blurRegField('phone'),
                                 }}
                             />
                         </div>
@@ -409,28 +483,35 @@ export default function AuthModal({
                             <FormField
                                 label="Email liên hệ"
                                 required
+                                error={regErrors.email}
                                 inputProps={{
                                     type: 'email',
                                     placeholder: 'an.nguyen@email.com',
                                     autoComplete: 'email',
+                                    maxLength: LIMITS.EMAIL_MAX,
                                     value: regEmail,
-                                    onChange: (e) => setRegEmail(e.target.value),
+                                    onChange: changeReg('email', setRegEmail),
+                                    onBlur: () => blurRegField('email'),
                                 }}
                             />
                             <FormField
                                 label="Ngày sinh"
                                 required
                                 mono
+                                error={regErrors.dob}
                                 inputProps={{
                                     type: 'date',
+                                    min: '1900-01-01',
+                                    max: todayIso(),
                                     value: regDob,
-                                    onChange: (e) => setRegDob(e.target.value),
+                                    onChange: changeReg('dob', setRegDob),
+                                    onBlur: () => blurRegField('dob'),
                                 }}
                             />
-                            <FormField label="Giới tính" required>
+                            <FormField label="Giới tính" required error={regErrors.gender}>
                                 <FormSelect
                                     value={regGender}
-                                    onChange={(e) => setRegGender(e.target.value)}
+                                    onChange={changeReg('gender', setRegGender)}
                                 >
                                     <option value="Nam">Nam</option>
                                     <option value="Nữ">Nữ</option>
@@ -443,21 +524,27 @@ export default function AuthModal({
                             <FormField
                                 label="Quốc tịch"
                                 required
+                                error={regErrors.nationality}
                                 inputProps={{
                                     type: 'text',
+                                    maxLength: LIMITS.NATIONALITY_MAX,
                                     value: regNationality,
-                                    onChange: (e) => setRegNationality(e.target.value),
+                                    onChange: changeReg('nationality', setRegNationality),
+                                    onBlur: () => blurRegField('nationality'),
                                 }}
                             />
                             <FormField
                                 label="Địa chỉ thường trú (Tỉnh / TP)"
                                 required
+                                error={regErrors.address}
                                 inputProps={{
                                     type: 'text',
                                     placeholder: 'Quận 1, TP. Hồ Chí Minh',
                                     autoComplete: 'street-address',
+                                    maxLength: LIMITS.ADDRESS_MAX,
                                     value: regAddress,
-                                    onChange: (e) => setRegAddress(e.target.value),
+                                    onChange: changeReg('address', setRegAddress),
+                                    onBlur: () => blurRegField('address'),
                                 }}
                             />
                         </div>
@@ -482,33 +569,43 @@ export default function AuthModal({
                                 label="Số CCCD / CMND (12 số)"
                                 required
                                 mono
+                                error={regErrors.cccd}
                                 inputClassName="font-semibold tracking-[0.04em]"
                                 inputProps={{
                                     type: 'text',
+                                    inputMode: 'numeric',
                                     placeholder: '079095001234',
                                     maxLength: 15,
                                     value: regCccdNumber,
-                                    onChange: (e) => setRegCccdNumber(e.target.value),
+                                    onChange: changeReg('cccd', setRegCccdNumber),
+                                    onBlur: () => blurRegField('cccd'),
                                 }}
                             />
                             <FormField
                                 label="Ngày cấp"
                                 required
                                 mono
+                                error={regErrors.cccdDate}
                                 inputProps={{
                                     type: 'date',
+                                    min: '1900-01-01',
+                                    max: todayIso(),
                                     value: regCccdDate,
-                                    onChange: (e) => setRegCccdDate(e.target.value),
+                                    onChange: changeReg('cccdDate', setRegCccdDate),
+                                    onBlur: () => blurRegField('cccdDate'),
                                 }}
                             />
                             <FormField
                                 label="Nơi cấp"
                                 required
+                                error={regErrors.cccdPlace}
                                 inputProps={{
                                     type: 'text',
                                     placeholder: 'Cục CS QLHC về TTXH',
+                                    maxLength: LIMITS.PLACE_MAX,
                                     value: regCccdPlace,
-                                    onChange: (e) => setRegCccdPlace(e.target.value),
+                                    onChange: changeReg('cccdPlace', setRegCccdPlace),
+                                    onBlur: () => blurRegField('cccdPlace'),
                                 }}
                             />
                         </div>
@@ -522,7 +619,7 @@ export default function AuthModal({
                                     id={frontSlotId}
                                     label="Ảnh CCCD Mặt trước"
                                     previewSrc={regFrontImg}
-                                    error={frontError}
+                                    error={frontError || regErrors.frontImg}
                                     icon={IdentificationCard}
                                     inputRef={frontInputRef}
                                     onFileChange={handleFrontUpload}
@@ -535,7 +632,7 @@ export default function AuthModal({
                                     id={backSlotId}
                                     label="Ảnh CCCD Mặt sau"
                                     previewSrc={regBackImg}
-                                    error={backError}
+                                    error={backError || regErrors.backImg}
                                     icon={QrCode}
                                     inputRef={backInputRef}
                                     onFileChange={handleBackUpload}
@@ -566,26 +663,22 @@ export default function AuthModal({
                             id={regPassId}
                             label="Mật khẩu khởi tạo"
                             required
-                            helperText="Tối thiểu 8 ký tự"
-                            error={passwordError}
+                            helperText="Từ 8 đến 64 ký tự, gồm cả chữ cái và chữ số"
+                            error={regErrors.password}
                         >
                             <div className="relative">
                                 <FormInput
                                     id={regPassId}
                                     type={showRegPassword ? 'text' : 'password'}
                                     required
-                                    minLength={8}
+                                    maxLength={LIMITS.PASSWORD_MAX}
                                     autoComplete="new-password"
                                     placeholder="Nhập mật khẩu an toàn (tối thiểu 8 ký tự)"
-                                    error={Boolean(passwordError)}
+                                    error={Boolean(regErrors.password)}
+                                    aria-describedby={regErrors.password ? `${regPassId}-error` : undefined}
                                     value={regPassword}
-                                    onChange={(e) => {
-                                        const val = e.target.value;
-                                        setRegPassword(val);
-                                        if (passwordError && val.length >= 8) {
-                                            setPasswordError('');
-                                        }
-                                    }}
+                                    onChange={changeReg('password', setRegPassword)}
+                                    onBlur={() => blurRegField('password')}
                                     className="pr-11"
                                 />
                                 <button

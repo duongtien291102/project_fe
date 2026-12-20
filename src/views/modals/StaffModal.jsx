@@ -2,6 +2,13 @@ import React, { useId, useState } from 'react';
 import { Eye, EyeSlash, UserCheck, UserPlus } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
 import {
+    LIMITS,
+    normalizePhone,
+    sanitizeText,
+    validateStaffForm,
+} from '../../utils/validators.js';
+import { focusFirstInvalid } from '../../utils/useFormErrors.js';
+import {
     Button,
     FormField,
     FormInput,
@@ -13,6 +20,7 @@ export default function StaffModal({
     isOpen = true,
     staffToEdit = null,
     rolesConfig = [],
+    staffUsers = [],
     onClose,
     onSaveStaff,
 }) {
@@ -64,40 +72,36 @@ export default function StaffModal({
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        const nextErrors = {};
-        const trimmedName = name.trim();
+        const formEl = e.currentTarget;
+        const trimmedName = sanitizeText(name);
         const trimmedUsername = username.trim();
         const trimmedEmail = email.trim();
-        const trimmedPhone = phone.trim();
+        const trimmedPhone = normalizePhone(phone);
 
-        if (!trimmedName) {
-            nextErrors.name = 'Vui lòng nhập họ và tên nhân viên.';
-        }
-        if (!trimmedUsername) {
-            nextErrors.username = 'Vui lòng nhập tên đăng nhập.';
-        }
-        if (!isEdit) {
-            if (!password || password.length < 8) {
-                nextErrors.password = 'Mật khẩu khởi tạo phải có tối thiểu 8 ký tự.';
-            }
-        } else if (password && password.length < 8) {
-            nextErrors.password = 'Mật khẩu mới phải có tối thiểu 8 ký tự.';
-        }
-        if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-            nextErrors.email = 'Vui lòng nhập địa chỉ email nội bộ hợp lệ.';
-        }
-        if (!trimmedPhone) {
-            nextErrors.phone = 'Vui lòng nhập số điện thoại liên hệ.';
-        }
+        // Danh sách để kiểm tra trùng (loại chính nhân sự đang sửa)
+        const others = staffUsers.filter((st) => !staffToEdit || st.id !== staffToEdit.id);
+        const nextErrors = validateStaffForm({
+            name: trimmedName,
+            username: trimmedUsername,
+            password,
+            email: trimmedEmail,
+            phone,
+            roleId,
+            status,
+            isEdit,
+            existingUsernames: others.map((st) => st.username),
+            existingEmails: others.map((st) => st.email),
+        });
 
         if (Object.keys(nextErrors).length > 0) {
             setErrors(nextErrors);
+            focusFirstInvalid(formEl);
             return;
         }
 
         onSaveStaff({
             editId: staffToEdit?.id,
-            username: trimmedUsername || trimmedEmail,
+            username: trimmedUsername,
             password,
             name: trimmedName,
             email: trimmedEmail,
@@ -164,6 +168,7 @@ export default function StaffModal({
                         type="text"
                         data-autofocus="true"
                         placeholder="VD: Vũ Hoàng Long"
+                        maxLength={LIMITS.NAME_MAX}
                         value={name}
                         onChange={(e) => {
                             setName(e.target.value);
@@ -184,6 +189,7 @@ export default function StaffModal({
                             mono
                             placeholder="VD: long.vu"
                             autoComplete="username"
+                            maxLength={LIMITS.USERNAME_MAX}
                             value={username}
                             onChange={(e) => {
                                 setUsername(e.target.value);
@@ -200,7 +206,7 @@ export default function StaffModal({
                         helperText={
                             isEdit
                                 ? 'Để trống nếu giữ nguyên mật khẩu hiện tại.'
-                                : 'Tối thiểu 8 ký tự.'
+                                : 'Từ 8 đến 64 ký tự, gồm cả chữ cái và chữ số.'
                         }
                     >
                         <div className="relative">
@@ -209,6 +215,7 @@ export default function StaffModal({
                                 type={showPassword ? 'text' : 'password'}
                                 error={Boolean(errors.password)}
                                 autoComplete="new-password"
+                                maxLength={LIMITS.PASSWORD_MAX}
                                 placeholder={
                                     isEdit ? 'Nhập nếu muốn thay đổi' : 'Tối thiểu 8 ký tự'
                                 }
@@ -244,6 +251,7 @@ export default function StaffModal({
                         <FormInput
                             type="email"
                             placeholder="long.vu@grandhotel.vn"
+                            maxLength={LIMITS.EMAIL_MAX}
                             value={email}
                             onChange={(e) => {
                                 setEmail(e.target.value);
@@ -262,6 +270,7 @@ export default function StaffModal({
                             type="tel"
                             mono
                             placeholder="0912 345 678"
+                            maxLength={20}
                             value={phone}
                             onChange={(e) => {
                                 setPhone(e.target.value);

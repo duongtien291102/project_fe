@@ -13,6 +13,19 @@ import { hasPermission, normalizeRoleId, dedupeRoles } from '../models/UserModel
 import { formatVND } from '../models/TransactionModel.js';
 import { generateDefaultHistoricalRevenue, buildDynamicHistoricalRevenue } from '../models/RevenueModel.js';
 import { ApiService } from '../models/ApiService.js';
+import {
+    firstError,
+    validateBookingForm,
+    validateGuestCount,
+    validateLoginForm,
+    validateManualTxForm,
+    validateProfileForm,
+    validateRegisterForm,
+    validateRoleForm,
+    validateRoomForm,
+    validateStaffForm,
+    validateStayDates,
+} from '../utils/validators.js';
 
 function formatLocalDate(date = new Date()) {
     const year = date.getFullYear();
@@ -893,13 +906,17 @@ export function useHotelController() {
     // Business Logic: Search
     // -------------------------------------------------------------
     const handleSearch = async () => {
-        const todayStr = formatLocalDate(new Date());
-        if (!searchParams.checkIn || !searchParams.checkOut || searchParams.checkIn >= searchParams.checkOut) {
-            addToast('Ngày không hợp lệ', 'Ngày trả phòng phải sau ngày nhận phòng.', 'danger');
+        const dateErrors = validateStayDates({
+            checkIn: searchParams.checkIn,
+            checkOut: searchParams.checkOut,
+            today: formatLocalDate(new Date())
+        });
+        if (Object.keys(dateErrors).length > 0) {
+            addToast('Ngày không hợp lệ', firstError(dateErrors), 'danger');
             return;
         }
-        if (searchParams.checkIn < todayStr) {
-            addToast('Ngày không hợp lệ', 'Ngày nhận phòng không được ở trong quá khứ.', 'danger');
+        if (searchParams.guests && validateGuestCount(searchParams.guests, { max: 20 })) {
+            addToast('Số khách không hợp lệ', validateGuestCount(searchParams.guests, { max: 20 }), 'danger');
             return;
         }
 
@@ -941,8 +958,9 @@ export function useHotelController() {
     // Business Logic: Authentication & Profile (100% Backend JWT Auth)
     // -------------------------------------------------------------
     const handleLoginSuccess = async ({ username, password }) => {
-        if (!username || !username.trim() || !password) {
-            addToast('Lỗi đăng nhập', 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.', 'danger');
+        const loginErrors = validateLoginForm({ username, password });
+        if (Object.keys(loginErrors).length > 0) {
+            addToast('Lỗi đăng nhập', firstError(loginErrors), 'danger');
             return;
         }
 
@@ -970,6 +988,26 @@ export function useHotelController() {
     };
 
     const handleRegisterSuccess = async newUser => {
+        const registerErrors = validateRegisterForm({
+            fullName: newUser.fullName || newUser.name,
+            phone: newUser.phone,
+            email: newUser.email,
+            dob: newUser.dob,
+            gender: newUser.gender,
+            nationality: newUser.nationality,
+            address: newUser.address,
+            cccd: newUser.cccd,
+            cccdDate: newUser.cccdDate,
+            cccdPlace: newUser.cccdPlace,
+            frontImg: newUser.cccdFront,
+            backImg: newUser.cccdBack,
+            password: newUser.password
+        });
+        if (Object.keys(registerErrors).length > 0) {
+            addToast('Thông tin đăng ký chưa hợp lệ', firstError(registerErrors), 'danger');
+            return;
+        }
+
         const payload = {
             username: newUser.username || newUser.email,
             password: newUser.password,
@@ -1005,6 +1043,21 @@ export function useHotelController() {
     };
 
     const handleUpdateProfileSuccess = async updatedUser => {
+        const profileErrors = validateProfileForm({
+            name: updatedUser.name,
+            phone: updatedUser.phone,
+            dob: updatedUser.dob,
+            gender: updatedUser.gender,
+            address: updatedUser.address,
+            cccd: updatedUser.cccd,
+            cccdDate: updatedUser.cccdDate,
+            cccdPlace: updatedUser.cccdPlace
+        });
+        if (Object.keys(profileErrors).length > 0) {
+            addToast('Hồ sơ chưa hợp lệ', firstError(profileErrors), 'danger');
+            return;
+        }
+
         const res = await ApiService.updateProfile(authToken, {
             fullName: updatedUser.name,
             name: updatedUser.name,
@@ -1166,6 +1219,25 @@ export function useHotelController() {
             grandTotal, depositNeeded, paymentMethod, paymentPlan, isWalkIn,
             idempotencyKey: providedIdempotencyKey
         } = bookingPayload;
+
+        const bookingErrors = validateBookingForm({
+            customerName, phone, cccd, dob, checkIn, checkOut, isWalkIn
+        });
+        if (Object.keys(bookingErrors).length > 0) {
+            const message = firstError(bookingErrors);
+            addToast('Thông tin đặt phòng chưa hợp lệ', message, 'danger');
+            return { ok: false, message };
+        }
+        if (!room || !room.id) {
+            addToast('Thông tin đặt phòng chưa hợp lệ', 'Vui lòng chọn phòng cần đặt.', 'danger');
+            return { ok: false, message: 'Vui lòng chọn phòng cần đặt.' };
+        }
+        if (!Number.isFinite(Number(grandTotal)) || Number(grandTotal) <= 0 ||
+            !Number.isFinite(Number(depositNeeded)) || Number(depositNeeded) < 0 ||
+            Number(depositNeeded) > Number(grandTotal)) {
+            addToast('Thông tin đặt phòng chưa hợp lệ', 'Tổng tiền hoặc tiền cọc không hợp lệ.', 'danger');
+            return { ok: false, message: 'Tổng tiền hoặc tiền cọc không hợp lệ.' };
+        }
 
         const bookingId = generateUniqueId('BK');
         const idempotencyKey = providedIdempotencyKey || generateUniqueId('IDEMP');
@@ -1800,6 +1872,17 @@ export function useHotelController() {
     // Business Logic: Financial Ledger & Manual Transactions
     // -------------------------------------------------------------
     const handleCreateManualTx = async txPayload => {
+        const txErrors = validateManualTxForm({
+            customer: txPayload.customerName,
+            amount: txPayload.amount,
+            method: txPayload.method,
+            reason: txPayload.reason
+        });
+        if (Object.keys(txErrors).length > 0) {
+            addToast('Phiếu thu chưa hợp lệ', firstError(txErrors), 'danger');
+            return;
+        }
+
         const newTx = {
             id: generateUniqueId('TX'),
             bookingId: 'THU-LE',
@@ -1843,8 +1926,16 @@ export function useHotelController() {
     // Business Logic: Room Creation
     // -------------------------------------------------------------
     const handleCreateRoom = async roomPayload => {
-        if (rooms.some(r => r.id === roomPayload.id)) {
-            addToast('Lỗi số phòng', `Phòng số ${roomPayload.id} đã tồn tại trong hệ thống.`, 'danger');
+        const roomErrors = validateRoomForm({
+            num: roomPayload.id,
+            name: roomPayload.name,
+            price: roomPayload.price,
+            type: roomPayload.type,
+            img: roomPayload.image,
+            existingIds: rooms.map(r => r.id)
+        });
+        if (Object.keys(roomErrors).length > 0) {
+            addToast('Thông tin phòng chưa hợp lệ', firstError(roomErrors), 'danger');
             return { ok: false };
         }
 
@@ -1873,6 +1964,24 @@ export function useHotelController() {
         const canonicalRoleId = normalizeRoleId(staffPayload.roleId);
         const matchedRole = rolesConfig.find(role => normalizeRoleId(role.id) === canonicalRoleId);
         const resolvedRoleName = matchedRole ? matchedRole.name : canonicalRoleId;
+
+        const otherStaff = staffUsers.filter(st => st.id !== staffPayload.editId);
+        const staffErrors = validateStaffForm({
+            name: staffPayload.name,
+            username: staffPayload.username,
+            password: staffPayload.password,
+            email: staffPayload.email,
+            phone: staffPayload.phone,
+            roleId: canonicalRoleId,
+            status: staffPayload.status,
+            isEdit: Boolean(staffPayload.editId),
+            existingUsernames: otherStaff.map(st => st.username),
+            existingEmails: otherStaff.map(st => st.email)
+        });
+        if (Object.keys(staffErrors).length > 0) {
+            addToast('Thông tin nhân sự chưa hợp lệ', firstError(staffErrors), 'danger');
+            return;
+        }
 
         if (staffPayload.editId) {
             setStaffUsers(prev =>
@@ -2025,12 +2134,16 @@ export function useHotelController() {
     // -------------------------------------------------------------
     const handleCreateRole = rolePayload => {
         const normalizedId = normalizeRoleId(rolePayload.id);
-        if (!normalizedId) {
-            addToast('Lỗi mã vai trò', 'Mã vai trò không hợp lệ. Vui lòng nhập chữ cái hoặc số không dấu.', 'danger');
-            return;
-        }
-        if (rolesConfig.some(r => normalizeRoleId(r.id) === normalizedId)) {
-            addToast('Lỗi mã vai trò', `Mã vai trò '${normalizedId}' đã tồn tại trong hệ thống.`, 'danger');
+        const roleErrors = validateRoleForm({
+            name: rolePayload.name,
+            id: rolePayload.id,
+            desc: rolePayload.description,
+            color: rolePayload.badgeColor,
+            normalize: normalizeRoleId,
+            existingIds: rolesConfig.map(r => r.id)
+        });
+        if (Object.keys(roleErrors).length > 0) {
+            addToast('Thông tin vai trò chưa hợp lệ', firstError(roleErrors), 'danger');
             return;
         }
 
