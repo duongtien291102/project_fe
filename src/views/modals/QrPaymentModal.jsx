@@ -254,7 +254,7 @@ export default function QrPaymentModal({
                                 Tôi đã chuyển khoản xong
                             </Button>
                         </div>
-                        <div className="mt-2.5">
+                        <div className="mt-2.5 [@media(max-height:500px)]:mt-1.5">
                             <Button
                                 variant="danger"
                                 size="sm"
@@ -335,7 +335,7 @@ export default function QrPaymentModal({
                 {/* Khung QR Studio Trắng */}
                 <div
                     className={[
-                        'w-full bg-surface border border-hairline rounded-card p-5 shadow-card flex flex-col items-center gap-3 transition-opacity duration-200',
+                        'w-full bg-surface border border-hairline rounded-card p-5 [@media(max-height:500px)]:p-3 shadow-card flex flex-col items-center gap-3 transition-opacity duration-200',
                         isExpired ? 'opacity-40 grayscale pointer-events-none' : '',
                     ]
                         .filter(Boolean)
@@ -351,7 +351,7 @@ export default function QrPaymentModal({
                         <span>Cổng thanh toán chuẩn NAPAS 24/7</span>
                     </div>
 
-                    <div className="w-56 h-56 sm:w-60 sm:h-60 rounded-control bg-surface border border-hairline p-2.5 flex items-center justify-center overflow-hidden">
+                    <div className="w-56 h-56 sm:w-60 sm:h-60 [@media(max-height:500px)]:w-40 [@media(max-height:500px)]:h-40 rounded-control bg-surface border border-hairline p-2.5 flex items-center justify-center overflow-hidden">
                         {qrLoadError ? (
                             <div className="flex flex-col items-center justify-center gap-2 text-on-surface-muted p-3">
                                 <QrCode size={48} weight="regular" aria-hidden="true" />

@@ -6,7 +6,7 @@
  * tiện nghi, lịch trống trực tiếp theo phòng và chính sách đặt cọc VietQR.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ArrowRight,
     Bathtub,
@@ -272,6 +272,7 @@ export default function RoomDetailModal({
     });
     const [hasCustomRange, setHasCustomRange] = useState(false);
     const [imgError, setImgError] = useState(false);
+    const enterTriggeredBtnRef = useRef(null);
 
     useEffect(() => {
         setSelectedRange({
@@ -318,6 +319,31 @@ export default function RoomDetailModal({
         });
     };
 
+    const makeBookingEnterHandlers = () => ({
+        onKeyDown: (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!e.repeat) {
+                    enterTriggeredBtnRef.current = e.currentTarget;
+                }
+            }
+        },
+        onKeyUp: (e) => {
+            if (e.key === 'Enter' && enterTriggeredBtnRef.current === e.currentTarget) {
+                enterTriggeredBtnRef.current = null;
+                e.preventDefault();
+                e.stopPropagation();
+                handleTriggerBooking();
+            }
+        },
+        onBlur: (e) => {
+            if (enterTriggeredBtnRef.current === e.currentTarget) {
+                enterTriggeredBtnRef.current = null;
+            }
+        },
+    });
+
     const handlePickSuggestedDate = () => {
         if (!liveRoom.nextAvailableDate) return;
         const nextCheckOut = addDaysIso(liveRoom.nextAvailableDate, nights);
@@ -361,6 +387,7 @@ export default function RoomDetailModal({
                     <Button
                         variant="primary"
                         size="md"
+                        {...makeBookingEnterHandlers()}
                         onClick={handleTriggerBooking}
                         rightIcon={<ArrowRight size={16} weight="bold" aria-hidden="true" />}
                     >
@@ -371,7 +398,12 @@ export default function RoomDetailModal({
                         <Button variant="primary" size="md" onClick={handlePickSuggestedDate}>
                             {`Đổi sang ${liveRoom.nextAvailableDate}`}
                         </Button>
-                        <Button variant="secondary" size="md" onClick={handleTriggerBooking}>
+                        <Button
+                            variant="secondary"
+                            size="md"
+                            {...makeBookingEnterHandlers()}
+                            onClick={handleTriggerBooking}
+                        >
                             Đặt ngày khác
                         </Button>
                     </>
@@ -379,6 +411,7 @@ export default function RoomDetailModal({
                     <Button
                         variant="primary"
                         size="md"
+                        {...makeBookingEnterHandlers()}
                         onClick={handleTriggerBooking}
                         leftIcon={<CalendarBlank size={16} weight="regular" aria-hidden="true" />}
                     >

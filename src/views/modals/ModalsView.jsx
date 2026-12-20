@@ -27,6 +27,7 @@ export default function ModalsView({
     currentUser,
     onLoginSuccess,
     onRegisterSuccess,
+    onRefreshProfile,
     onUpdateProfileSuccess,
     onSubmitBooking,
     onRegisterWaitlist,
@@ -42,6 +43,7 @@ export default function ModalsView({
     onCreateRole,
     onConfirmChangeRoom,
     bookings,
+    transactions = [],
     rooms,
     availabilityRooms,
     searchParams,
@@ -70,6 +72,7 @@ export default function ModalsView({
                     isOpen
                     currentUser={currentUser}
                     onClose={onCloseModal}
+                    onRefreshProfile={onRefreshProfile}
                     onUpdateProfileSuccess={onUpdateProfileSuccess}
                 />
             )}
@@ -129,6 +132,7 @@ export default function ModalsView({
                     isOpen
                     room={modalData?.room}
                     booking={modalData?.booking}
+                    transactions={transactions}
                     onClose={onCloseModal}
                     onFinalizeCheckout={onFinalizeCheckout}
                 />
@@ -137,6 +141,7 @@ export default function ModalsView({
             {activeModal === 'manualTx' && (
                 <ManualTxModal
                     isOpen
+                    bookings={bookings}
                     onClose={onCloseModal}
                     onCreateManualTx={onCreateManualTx}
                 />

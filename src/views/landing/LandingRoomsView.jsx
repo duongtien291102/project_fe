@@ -5,7 +5,7 @@
  * Bộ lọc danh mục phòng nghỉ và danh sách thẻ phòng bố cục bất đối xứng
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
     ArrowRight,
@@ -185,6 +185,7 @@ export default function LandingRoomsView({
     isLoading = false,
 }) {
     const shouldReduceMotion = useReducedMotion();
+    const enterTriggeredBtnRef = useRef(null);
     const handleOpenDetail = onViewRoomDetail || onBookRoom;
 
     const normalizedFilter = currentFilter === 'Tất cả' ? 'ALL' : currentFilter;
@@ -374,6 +375,7 @@ export default function LandingRoomsView({
                     <Button
                         variant="secondary"
                         size="md"
+                        aria-label={`Xem chi tiết ${room.name}`}
                         onClick={() => handleOpenDetail?.(room)}
                         className="px-4 shrink-0"
                     >
@@ -382,7 +384,30 @@ export default function LandingRoomsView({
                     <Button
                         variant="primary"
                         size="md"
+                        aria-label={`Đặt phòng ${room.name}`}
                         rightIcon={<ArrowRight size={16} weight="bold" aria-hidden="true" />}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (!e.repeat) {
+                                    enterTriggeredBtnRef.current = e.currentTarget;
+                                }
+                            }
+                        }}
+                        onKeyUp={(e) => {
+                            if (e.key === 'Enter' && enterTriggeredBtnRef.current === e.currentTarget) {
+                                enterTriggeredBtnRef.current = null;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                (onBookRoom || handleOpenDetail)?.(room);
+                            }
+                        }}
+                        onBlur={(e) => {
+                            if (enterTriggeredBtnRef.current === e.currentTarget) {
+                                enterTriggeredBtnRef.current = null;
+                            }
+                        }}
                         onClick={(e) => {
                             e.stopPropagation();
                             (onBookRoom || handleOpenDetail)?.(room);
@@ -416,6 +441,7 @@ export default function LandingRoomsView({
                     <Button
                         variant="secondary"
                         size="sm"
+                        aria-label={`Xem chi tiết ${room.name}`}
                         rightIcon={<ArrowRight size={15} weight="regular" aria-hidden="true" />}
                         onClick={() => handleOpenDetail?.(room)}
                         className="shrink-0"
@@ -447,6 +473,7 @@ export default function LandingRoomsView({
                     <Button
                         variant="secondary"
                         size="sm"
+                        aria-label={`Xem chi tiết ${room.name}`}
                         rightIcon={<ArrowRight size={15} weight="regular" aria-hidden="true" />}
                         onClick={() => handleOpenDetail?.(room)}
                     >
@@ -593,8 +620,9 @@ export default function LandingRoomsView({
                             >
                                 <button
                                     type="button"
+                                    tabIndex={-1}
+                                    aria-hidden="true"
                                     onClick={() => handleOpenDetail?.(leadRoom)}
-                                    aria-label={`Xem chi tiết ${leadRoom.name}`}
                                     className="lg:col-span-7 bg-surface-recessed overflow-hidden text-left cursor-pointer"
                                 >
                                     <RoomPhoto
@@ -613,15 +641,24 @@ export default function LandingRoomsView({
                                             {renderAvailabilityBadge(leadRoom)}
                                         </div>
 
-                                        <button
-                                            type="button"
-                                            onClick={() => handleOpenDetail?.(leadRoom)}
-                                            className="text-left cursor-pointer"
-                                        >
-                                            <h3 className="font-headline text-headline-lg-mobile text-on-surface text-balance group-hover:text-primary transition-colors">
+                                        {resolveAvailabilityState(leadRoom) === 'MAINTENANCE' ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenDetail?.(leadRoom)}
+                                                className="text-left cursor-pointer"
+                                            >
+                                                <h3 className="font-headline text-headline-lg-mobile text-on-surface text-balance group-hover:text-primary transition-colors">
+                                                    {leadRoom.name}
+                                                </h3>
+                                            </button>
+                                        ) : (
+                                            <h3
+                                                onClick={() => handleOpenDetail?.(leadRoom)}
+                                                className="font-headline text-headline-lg-mobile text-on-surface text-balance group-hover:text-primary transition-colors cursor-pointer"
+                                            >
                                                 {leadRoom.name}
                                             </h3>
-                                        </button>
+                                        )}
 
                                         <p className="font-body text-body-sm text-on-surface-muted text-pretty">
                                             {getLeadDescription(leadRoom)}
@@ -654,8 +691,9 @@ export default function LandingRoomsView({
                                         <div>
                                             <button
                                                 type="button"
+                                                tabIndex={-1}
+                                                aria-hidden="true"
                                                 onClick={() => handleOpenDetail?.(room)}
-                                                aria-label={`Xem chi tiết ${room.name}`}
                                                 className="w-full block bg-surface-recessed overflow-hidden text-left cursor-pointer"
                                             >
                                                 <RoomPhoto
@@ -673,15 +711,24 @@ export default function LandingRoomsView({
                                                     {renderAvailabilityBadge(room)}
                                                 </div>
 
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleOpenDetail?.(room)}
-                                                    className="text-left cursor-pointer"
-                                                >
-                                                    <h3 className="font-headline text-title-md text-on-surface text-balance group-hover:text-primary transition-colors">
+                                                {resolveAvailabilityState(room) === 'MAINTENANCE' ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleOpenDetail?.(room)}
+                                                        className="text-left cursor-pointer"
+                                                    >
+                                                        <h3 className="font-headline text-title-md text-on-surface text-balance group-hover:text-primary transition-colors">
+                                                            {room.name}
+                                                        </h3>
+                                                    </button>
+                                                ) : (
+                                                    <h3
+                                                        onClick={() => handleOpenDetail?.(room)}
+                                                        className="font-headline text-title-md text-on-surface text-balance group-hover:text-primary transition-colors cursor-pointer"
+                                                    >
                                                         {room.name}
                                                     </h3>
-                                                </button>
+                                                )}
 
                                                 <RoomSpecs room={room} iconSize={16} />
 

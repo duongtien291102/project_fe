@@ -16,6 +16,7 @@ import {
     generateVietQRUrl,
 } from '../../models/TransactionModel.js';
 import {
+    BrandMark,
     Button,
     FormField,
     FormInput,
@@ -48,6 +49,7 @@ export default function CheckoutModal({
     isOpen = true,
     room,
     booking,
+    transactions = [],
     onClose,
     onFinalizeCheckout,
 }) {
@@ -86,17 +88,23 @@ export default function CheckoutModal({
             ? Number(booking.paidAmount)
             : booking.depositAmount || 0
         : 0;
-    const depositAmount = Number(booking?.depositAmount || 0);
-    const isNoDeposit = depositPaid === 0 && depositAmount === 0;
+    const pendingVietQrAmount = booking?.id
+        ? (Array.isArray(transactions) ? transactions : [])
+              .filter(
+                  (tx) =>
+                      tx &&
+                      String(tx.bookingId || '').trim() === String(booking.id).trim() &&
+                      tx.status === 'Chờ xác nhận' &&
+                      String(tx.method || '').trim().toLowerCase() === 'vietqr'
+              )
+              .reduce((sum, tx) => sum + Math.max(0, Number(tx.amount) || 0), 0)
+        : 0;
+    const isNoDeposit = depositPaid === 0 && pendingVietQrAmount === 0;
     const depositLabel = isNoDeposit
         ? 'Đã đặt cọc trước đó (Không đặt cọc)'
         : depositPaid > 0
-            ? `Đã đặt cọc trước đó (${booking?.depositMethod || 'Đã cọc'})`
-            : `Đã đặt cọc trước đó (${booking?.depositMethod || 'Chờ xác nhận'})`;
-    const pendingDeposit =
-        booking && depositAmount > depositPaid
-            ? depositAmount - depositPaid
-            : 0;
+            ? `Đã đặt cọc trước đó (${booking?.depositMethod || 'Đã thu'})`
+            : `Đã đặt cọc trước đó (${booking?.depositMethod || 'VietQR'} · Chờ xác nhận)`;
     const remaining = Math.max(0, grandTotal - depositPaid);
     const isFullyPaid = remaining <= 0;
 
@@ -224,13 +232,16 @@ export default function CheckoutModal({
                 >
                     {/* Invoice Header */}
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 pb-4 border-b border-hairline">
-                        <div>
-                            <h3 className="font-headline text-[18px] sm:text-[20px] font-semibold tracking-wider text-on-surface uppercase">
-                                GRAND HOTEL &amp; RESORTS
-                            </h3>
-                            <p className="font-body text-[13px] text-on-surface-muted mt-0.5">
-                                Phiếu thanh toán kiêm bàn giao chìa khóa &amp; quyết toán tiền cọc
-                            </p>
+                        <div className="flex items-center gap-3 min-w-0">
+                            <BrandMark size="lg" decorative />
+                            <div className="min-w-0">
+                                <h3 className="font-headline text-[18px] sm:text-[20px] font-semibold tracking-wider text-on-surface uppercase">
+                                    GRAND HOTEL &amp; RESORTS
+                                </h3>
+                                <p className="font-body text-[13px] text-on-surface-muted mt-0.5">
+                                    Phiếu thanh toán kiêm bàn giao chìa khóa &amp; quyết toán tiền cọc
+                                </p>
+                            </div>
                         </div>
                         <div className="sm:text-right">
                             <div className="font-mono text-mono-xs uppercase text-on-surface-subtle">
@@ -375,7 +386,7 @@ export default function CheckoutModal({
                             </span>
                         </div>
 
-                        {pendingDeposit > 0 && (
+                        {pendingVietQrAmount > 0 && (
                             <div className="bg-status-pending-bg/70 px-4 py-2.5 flex items-start gap-2 text-status-pending-text font-body text-[13px]">
                                 <WarningCircle
                                     size={17}
@@ -386,7 +397,7 @@ export default function CheckoutModal({
                                 <span>
                                     Cảnh báo: Có{' '}
                                     <strong className="font-mono tabular-nums">
-                                        {formatVND(pendingDeposit)}
+                                        {formatVND(pendingVietQrAmount)}
                                     </strong>{' '}
                                     tiền cọc chưa xác nhận thu trong sổ quỹ.
                                 </span>

@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
     ArrowsClockwise,
     Camera,
@@ -166,6 +166,7 @@ export default function CustomerProfileModal({
     isOpen = true,
     currentUser,
     onClose,
+    onRefreshProfile,
     onUpdateProfileSuccess,
 }) {
     const formId = useId();
@@ -174,10 +175,12 @@ export default function CustomerProfileModal({
     const frontInputRef = useRef(null);
     const backInputRef = useRef(null);
     const formRef = useRef(null);
+    const conflictAlertRef = useRef(null);
+    const isMountedRef = useRef(true);
 
     const [name, setName] = useState(currentUser?.name || '');
     const [phone, setPhone] = useState(currentUser?.phone || '');
-    const [email] = useState(currentUser?.email || currentUser?.username || '');
+    const [email, setEmail] = useState(currentUser?.email || currentUser?.username || '');
     const [dob, setDob] = useState(currentUser?.dob || '');
     const [gender, setGender] = useState(currentUser?.gender || 'Nam');
     const [address, setAddress] = useState(currentUser?.address || '');
@@ -186,11 +189,83 @@ export default function CustomerProfileModal({
     const [cccdPlace, setCccdPlace] = useState(currentUser?.cccdPlace || '');
     const [frontImg, setFrontImg] = useState(currentUser?.cccdFront || '');
     const [backImg, setBackImg] = useState(currentUser?.cccdBack || '');
+    const [formProfileVersion, setFormProfileVersion] = useState(currentUser?.profileVersion ?? 0);
 
     const [frontError, setFrontError] = useState('');
     const [backError, setBackError] = useState('');
     const [fieldErrors, setFieldErrors] = useState({});
+    const [isRefreshingProfile, setIsRefreshingProfile] = useState(Boolean(onRefreshProfile));
+    const [conflictMessage, setConflictMessage] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+        };
+    }, []);
+
+    const applyUserToForm = (user) => {
+        if (!user) return;
+        setName(user.name || user.fullName || '');
+        setPhone(user.phone || '');
+        setEmail(user.email || user.username || '');
+        setDob(user.dob || '');
+        setGender(user.gender || 'Nam');
+        setAddress(user.address || '');
+        setCccd(user.cccd || '');
+        setCccdDate(user.cccdDate || '');
+        setCccdPlace(user.cccdPlace || '');
+        setFrontImg(user.cccdFront || '');
+        setBackImg(user.cccdBack || '');
+        setFormProfileVersion(user.profileVersion ?? 0);
+    };
+
+    const handleReloadLatestProfile = async () => {
+        if (!onRefreshProfile) return;
+        setIsRefreshingProfile(true);
+        try {
+            const res = await onRefreshProfile();
+            if (!isMountedRef.current) return;
+            if (res?.ok && res.data) {
+                applyUserToForm(res.data);
+                setConflictMessage('');
+                setFieldErrors({});
+                setFrontError('');
+                setBackError('');
+            }
+        } finally {
+            if (isMountedRef.current) {
+                setIsRefreshingProfile(false);
+            }
+        }
+    };
+
+    useEffect(() => {
+        if (!isOpen || !onRefreshProfile) return undefined;
+        let cancelled = false;
+        setIsRefreshingProfile(true);
+        (async () => {
+            try {
+                const res = await onRefreshProfile();
+                if (cancelled || !isMountedRef.current) return;
+                if (res?.ok && res.data) {
+                    applyUserToForm(res.data);
+                    setConflictMessage('');
+                    setFieldErrors({});
+                    setFrontError('');
+                    setBackError('');
+                }
+            } finally {
+                if (!cancelled && isMountedRef.current) {
+                    setIsRefreshingProfile(false);
+                }
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [isOpen]);
 
     const clearFieldError = (key) => {
         setFieldErrors((prev) => {
@@ -233,7 +308,7 @@ export default function CustomerProfileModal({
 
     const handleSubmit = async (event) => {
         event.preventDefault();
-        if (isSubmitting) return;
+        if (isSubmitting || isRefreshingProfile) return;
 
         const cleanName = name.trim();
         const cleanPhone = phone.trim();
@@ -273,7 +348,7 @@ export default function CustomerProfileModal({
 
         setIsSubmitting(true);
         try {
-            await onUpdateProfileSuccess?.({
+            const res = await onUpdateProfileSuccess?.({
                 ...currentUser,
                 name: cleanName,
                 phone: cleanPhone,
@@ -286,9 +361,24 @@ export default function CustomerProfileModal({
                 cccdFront: frontImg,
                 cccdBack: backImg,
                 avatar: getFirstAlnumChar(cleanName),
+                profileVersion: formProfileVersion,
             });
+            if (res && !res.ok && res.status === 409) {
+                setConflictMessage(
+                    res.message ||
+                        'Hồ sơ đã được cập nhật ở tab/thiết bị khác. Vui lòng tải lại trước khi lưu.'
+                );
+                window.requestAnimationFrame(() => {
+                    conflictAlertRef.current?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'nearest',
+                    });
+                });
+            }
         } finally {
-            setIsSubmitting(false);
+            if (isMountedRef.current) {
+                setIsSubmitting(false);
+            }
         }
     };
 
@@ -345,6 +435,7 @@ export default function CustomerProfileModal({
                         form={formId}
                         variant="primary"
                         loading={isSubmitting}
+                        disabled={isRefreshingProfile}
                         leftIcon={<FloppyDisk size={17} weight="regular" aria-hidden="true" />}
                     >
                         Lưu thay đổi hồ sơ &amp; CCCD
@@ -353,6 +444,57 @@ export default function CustomerProfileModal({
             }
         >
             <form ref={formRef} id={formId} noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
+                {isRefreshingProfile && (
+                    <div
+                        role="status"
+                        aria-live="polite"
+                        className="flex items-center gap-2 rounded-control border border-primary-border bg-primary-soft/60 px-3.5 py-2.5 text-[13px] font-body text-primary"
+                    >
+                        <ArrowsClockwise size={16} className="animate-spin shrink-0" aria-hidden="true" />
+                        <span>Đang đồng bộ dữ liệu hồ sơ mới nhất...</span>
+                    </div>
+                )}
+
+                {conflictMessage && (
+                    <div
+                        ref={conflictAlertRef}
+                        role="alert"
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-control border border-status-pending-dot/40 bg-status-pending-bg px-4 py-3 text-status-pending-text"
+                    >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                            <WarningCircle
+                                size={18}
+                                weight="fill"
+                                className="shrink-0 mt-0.5"
+                                aria-hidden="true"
+                            />
+                            <div className="min-w-0">
+                                <p className="font-label text-label-md font-semibold">
+                                    Hồ sơ đã thay đổi ở tab/thiết bị khác
+                                </p>
+                                <p className="font-body text-[13px] leading-[18px] mt-0.5">
+                                    {conflictMessage}
+                                </p>
+                            </div>
+                        </div>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            loading={isRefreshingProfile}
+                            onClick={handleReloadLatestProfile}
+                            leftIcon={<ArrowsClockwise size={14} weight="regular" aria-hidden="true" />}
+                            className="shrink-0"
+                        >
+                            Tải lại dữ liệu mới nhất
+                        </Button>
+                    </div>
+                )}
+
+                <fieldset
+                    disabled={isRefreshingProfile || isSubmitting}
+                    className="flex flex-col gap-6 border-0 p-0 m-0 min-w-0"
+                >
                 {/* Phần 1: Thông tin liên hệ */}
                 <section className="flex flex-col gap-4">
                     <div className="flex items-center gap-2 pb-2 border-b border-hairline">
@@ -528,6 +670,7 @@ export default function CustomerProfileModal({
                         />
                     </div>
                 </section>
+                </fieldset>
             </form>
         </ModalShell>
     );

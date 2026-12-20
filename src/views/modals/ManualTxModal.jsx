@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { Receipt } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
 import {
@@ -9,14 +9,47 @@ import {
     ModalShell,
 } from '../../components/ui/index.js';
 
-export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx }) {
+const BOOKING_STATUS_ORDER = {
+    'Đã check-in': 0,
+    'Chờ check-in': 1,
+    'Chờ xác nhận thanh toán': 2,
+    'Đang giữ chỗ': 3,
+    'Đã hoàn thành': 4,
+};
+
+export default function ManualTxModal({
+    isOpen = true,
+    bookings = [],
+    onClose,
+    onCreateManualTx,
+}) {
     const formId = useId();
     const [customer, setCustomer] = useState('');
     const [amount, setAmount] = useState('');
     const [method, setMethod] = useState('VietQR');
+    const [category, setCategory] = useState('SERVICE');
+    const [bookingId, setBookingId] = useState('THU-LE');
     const [reason, setReason] = useState('');
     const [errors, setErrors] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const selectableBookings = useMemo(() => {
+        return (Array.isArray(bookings) ? bookings : [])
+            .filter(
+                (b) =>
+                    b &&
+                    b.id &&
+                    b.status !== 'Đã hủy' &&
+                    b.status !== 'Hết hạn giữ chỗ'
+            )
+            .slice()
+            .sort((a, b) => {
+                const orderA = BOOKING_STATUS_ORDER[a.status] ?? 9;
+                const orderB = BOOKING_STATUS_ORDER[b.status] ?? 9;
+                if (orderA !== orderB) return orderA - orderB;
+                return String(b.id).localeCompare(String(a.id));
+            });
+    }, [bookings]);
 
     const trimmedAmount = String(amount || '').trim();
     const parsedAmount = trimmedAmount ? Number(trimmedAmount) : Number.NaN;
@@ -29,6 +62,22 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
             delete next[field];
             return next;
         });
+    };
+
+    const handleBookingChange = (nextBookingId) => {
+        const previousBooking = selectableBookings.find((b) => String(b.id) === String(bookingId));
+        setBookingId(nextBookingId);
+        if (nextBookingId && nextBookingId !== 'THU-LE') {
+            const matched = selectableBookings.find((b) => String(b.id) === String(nextBookingId));
+            if (matched?.customerName) {
+                const currentTrimmed = customer.trim().toUpperCase();
+                const prevName = previousBooking?.customerName ? String(previousBooking.customerName).trim().toUpperCase() : '';
+                if (!currentTrimmed || (prevName && currentTrimmed === prevName)) {
+                    setCustomer(matched.customerName);
+                    clearError('customer');
+                }
+            }
+        }
     };
 
     const handleSubmit = async (e) => {
@@ -57,6 +106,8 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
                 customerName: customer.trim().toUpperCase(),
                 amount: parsedAmount,
                 method,
+                category,
+                bookingId: bookingId || 'THU-LE',
                 reason: reason.trim(),
             });
         } finally {
@@ -104,6 +155,41 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
                 noValidate
                 className="flex flex-col gap-4"
             >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField label="Phân loại doanh thu" required>
+                        <FormSelect
+                            value={category}
+                            onChange={(e) => setCategory(e.target.value)}
+                        >
+                            <option value="SERVICE">Dịch vụ / Minibar</option>
+                            <option value="ROOM">Tiền phòng / Phụ thu</option>
+                        </FormSelect>
+                    </FormField>
+
+                    <FormField
+                        label="Liên kết đơn đặt phòng (tùy chọn)"
+                        helperText={
+                            bookingId === 'THU-LE'
+                                ? 'Mặc định ghi nhận là giao dịch thu lẻ (THU-LE).'
+                                : category === 'SERVICE'
+                                    ? 'Ghi nhận doanh thu dịch vụ gắn với đơn (không trừ tiền phòng còn lại).'
+                                    : 'Ghi nhận tiền phòng/phụ thu liên kết với đơn.'
+                        }
+                    >
+                        <FormSelect
+                            value={bookingId}
+                            onChange={(e) => handleBookingChange(e.target.value)}
+                        >
+                            <option value="THU-LE">Thu lẻ — Không liên kết đơn (THU-LE)</option>
+                            {selectableBookings.map((b) => (
+                                <option key={b.id} value={b.id}>
+                                    {`${b.id} · Phòng ${b.roomId} — ${b.customerName} (${b.status})`}
+                                </option>
+                            ))}
+                        </FormSelect>
+                    </FormField>
+                </div>
+
                 <FormField
                     label="Tên khách hàng"
                     required
@@ -171,7 +257,11 @@ export default function ManualTxModal({ isOpen = true, onClose, onCreateManualTx
                 >
                     <FormInput
                         type="text"
-                        placeholder="VD: Đặt cọc phòng 301 / Phụ thu buffet"
+                        placeholder={
+                            category === 'SERVICE'
+                                ? 'VD: Minibar nước uống, giặt ủi, Spa...'
+                                : 'VD: Đặt cọc phòng 301 / Phụ thu nhận phòng sớm'
+                        }
                         value={reason}
                         onChange={(e) => {
                             setReason(e.target.value);

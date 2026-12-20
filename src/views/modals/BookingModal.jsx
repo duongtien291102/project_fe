@@ -212,9 +212,12 @@ export default function BookingModal({
     const [paymentMethod, setPaymentMethod] = useState('VietQR');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const isSubmittingRef = useRef(false);
+    const openedAtRef = useRef(typeof performance !== 'undefined' ? performance.now() : Date.now());
 
     useEffect(() => {
-        if (!isOpen) {
+        if (isOpen) {
+            openedAtRef.current = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        } else {
             isSubmittingRef.current = false;
         }
         return () => {
@@ -328,9 +331,31 @@ export default function BookingModal({
         onSelectAlternativeRoom?.(resolved);
     };
 
+    const handleFormKeyDown = (event) => {
+        if (event.key !== 'Enter') return;
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (event.repeat || now - openedAtRef.current < 400) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
+        if (
+            event.target?.tagName === 'INPUT' &&
+            event.target.type !== 'submit' &&
+            event.target.type !== 'button'
+        ) {
+            event.preventDefault();
+        }
+    };
+
     const handleSubmit = async (event) => {
         event.preventDefault();
         if (isSubmittingRef.current) return;
+
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (now - openedAtRef.current < 350 && !event.nativeEvent?.submitter) {
+            return;
+        }
 
         let hasDateValidationError = false;
         if (!checkIn) {
@@ -453,8 +478,12 @@ export default function BookingModal({
             }
             subtitle={`PHÒNG ${activeRoom.id}${roomTypeLabel ? ` · ${roomTypeLabel}` : ''}`}
             footer={
-                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3">
-                    <Button variant="secondary" onClick={onClose}>
+                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3 [@media(max-height:500px)]:gap-2">
+                    <Button
+                        variant="secondary"
+                        onClick={onClose}
+                        className="[@media(max-height:500px)]:min-h-[38px]"
+                    >
                         Hủy bỏ
                     </Button>
                     <Button
@@ -463,6 +492,7 @@ export default function BookingModal({
                         variant="primary"
                         loading={isSubmitting}
                         disabled={calendarConflictDates.length > 0}
+                        className="[@media(max-height:500px)]:min-h-[38px]"
                         leftIcon={
                             willShowQr ? (
                                 <QrCode size={18} weight="regular" aria-hidden="true" />
@@ -480,7 +510,12 @@ export default function BookingModal({
                 </div>
             }
         >
-            <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-5">
+            <form
+                id={formId}
+                onSubmit={handleSubmit}
+                onKeyDown={handleFormKeyDown}
+                className="flex flex-col gap-5 [@media(max-height:500px)]:gap-3.5"
+            >
                 {isWalkIn && (
                     <FormField
                         label="Chọn phòng trống cho khách"
@@ -512,15 +547,15 @@ export default function BookingModal({
                 )}
 
                 {/* Selected Room Summary Card */}
-                <div className="bg-canvas border border-hairline rounded-card p-3.5 sm:p-4 flex items-center gap-4">
+                <div className="bg-canvas border border-hairline rounded-card p-3.5 sm:p-4 [@media(max-height:500px)]:p-2.5 [@media(max-height:500px)]:gap-3 flex items-center gap-4">
                     {activeRoom.image ? (
                         <img
                             src={activeRoom.image}
                             alt={activeRoom.name}
-                            className="w-24 h-20 rounded-control object-cover border border-hairline shrink-0"
+                            className="w-24 h-20 [@media(max-height:500px)]:w-16 [@media(max-height:500px)]:h-14 rounded-control object-cover border border-hairline shrink-0"
                         />
                     ) : (
-                        <div className="w-24 h-20 rounded-control bg-surface-recessed border border-hairline flex items-center justify-center text-on-surface-subtle shrink-0">
+                        <div className="w-24 h-20 [@media(max-height:500px)]:w-16 [@media(max-height:500px)]:h-14 rounded-control bg-surface-recessed border border-hairline flex items-center justify-center text-on-surface-subtle shrink-0">
                             <Bed size={24} weight="regular" aria-hidden="true" />
                         </div>
                     )}

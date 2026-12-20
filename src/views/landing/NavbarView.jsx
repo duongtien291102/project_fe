@@ -9,7 +9,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { IdentificationCard, List, SignOut, X } from '@phosphor-icons/react';
-import { Button } from '../../components/ui/index.js';
+import { BrandMark, Button } from '../../components/ui/index.js';
 
 const NAV_LINKS = [
     { href: '#home', label: 'Trang chủ' },
@@ -185,13 +185,16 @@ export default function NavbarView({
                                 <a
                                     href="#home"
                                     onClick={(e) => handleNavSelect(e, '#home')}
-                                    className="flex flex-col leading-none rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    className="flex items-center gap-2.5 leading-none rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                 >
-                                    <span className="font-headline text-[15px] font-semibold tracking-[0.08em] text-on-surface">
-                                        GRAND HOTEL
-                                    </span>
-                                    <span className="font-mono text-mono-xs text-on-surface-subtle tracking-[0.14em] mt-1">
-                                        RESORT &amp; SUITES
+                                    <BrandMark size="sm" decorative />
+                                    <span className="flex flex-col leading-none">
+                                        <span className="font-headline text-[15px] font-semibold tracking-[0.08em] text-on-surface">
+                                            GRAND HOTEL
+                                        </span>
+                                        <span className="font-mono text-mono-xs text-on-surface-subtle tracking-[0.14em] mt-1">
+                                            RESORT &amp; SUITES
+                                        </span>
                                     </span>
                                 </a>
 
@@ -324,13 +327,16 @@ export default function NavbarView({
                     <a
                         href="#home"
                         onClick={(e) => handleNavSelect(e, '#home')}
-                        className="flex flex-col leading-none rounded-control py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 shrink-0"
+                        className="flex items-center gap-2.5 leading-none rounded-control py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 shrink-0"
                     >
-                        <span className="font-headline text-[16px] font-semibold tracking-[0.08em] text-on-surface">
-                            GRAND HOTEL
-                        </span>
-                        <span className="font-mono text-mono-xs text-on-surface-subtle tracking-[0.14em] mt-1">
-                            RESORT &amp; SUITES
+                        <BrandMark size="md" decorative />
+                        <span className="flex flex-col leading-none">
+                            <span className="font-headline text-[16px] font-semibold tracking-[0.08em] text-on-surface">
+                                GRAND HOTEL
+                            </span>
+                            <span className="font-mono text-mono-xs text-on-surface-subtle tracking-[0.14em] mt-1">
+                                RESORT &amp; SUITES
+                            </span>
                         </span>
                     </a>
 

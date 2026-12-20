@@ -8,6 +8,7 @@
 import React from 'react';
 import { EnvelopeSimple, IdentificationCard, MapPin, Phone, QrCode, ShieldCheck } from '@phosphor-icons/react';
 import { LEGAL_POLICY_LIST } from '../../models/PolicyModel.js';
+import { BrandMark } from '../../components/ui/index.js';
 
 const POLICY_ICONS = {
     cccd: IdentificationCard,
@@ -39,13 +40,16 @@ export default function FooterView({ activePolicySlug = null, onOpenPolicy, onNa
                         <a
                             href="#home"
                             onClick={(e) => handleSectionClick(e, '#home')}
-                            className="inline-flex flex-col leading-none w-fit rounded-control py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            className="inline-flex items-center gap-3 leading-none w-fit rounded-control py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
-                            <span className="font-headline text-[15px] font-semibold tracking-[0.08em] text-on-surface">
-                                GRAND HOTEL
-                            </span>
-                            <span className="font-mono text-mono-xs text-on-surface-subtle tracking-[0.14em] mt-1">
-                                RESORT &amp; SUITES
+                            <BrandMark size="md" decorative />
+                            <span className="flex flex-col leading-none">
+                                <span className="font-headline text-[15px] font-semibold tracking-[0.08em] text-on-surface">
+                                    GRAND HOTEL
+                                </span>
+                                <span className="font-mono text-mono-xs text-on-surface-subtle tracking-[0.14em] mt-1">
+                                    RESORT &amp; SUITES
+                                </span>
                             </span>
                         </a>
 

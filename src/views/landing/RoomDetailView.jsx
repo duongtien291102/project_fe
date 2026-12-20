@@ -39,6 +39,7 @@ import {
     Wind,
 } from '@phosphor-icons/react';
 import { ApiService } from '../../models/ApiService.js';
+import { SESSION_STORAGE_KEYS } from '../../models/StorageService.js';
 import { ADDON_PRICES } from '../../models/BookingModel.js';
 import { formatVND } from '../../models/TransactionModel.js';
 import {
@@ -50,7 +51,7 @@ import {
 
 const SPRING = { type: 'spring', stiffness: 100, damping: 20 };
 const AVAILABILITY_STATES = new Set(['AVAILABLE', 'HELD', 'BOOKED', 'OCCUPIED', 'CLEANING', 'MAINTENANCE']);
-const SESSION_SELECTION_KEY = 'grand_hotel_room_detail_selection_v1';
+const SESSION_SELECTION_KEY = SESSION_STORAGE_KEYS.ROOM_DETAIL_SELECTION;
 const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 const ROOM_FALLBACK_DESCRIPTIONS = {
@@ -956,11 +957,34 @@ export default function RoomDetailView({
     });
 
     const lastRoomIdRef = useRef(activeRoomId);
+    const headingRef = useRef(null);
+    const backButtonRef = useRef(null);
+    const lastFocusedRoomIdRef = useRef(null);
+    const enterTriggeredBtnRef = useRef(null);
+    const hasRoom = Boolean(room);
     const lastSearchRef = useRef({
         checkIn: searchParams?.checkIn || '',
         checkOut: searchParams?.checkOut || '',
         guests: searchParams?.guests != null ? String(searchParams.guests) : '',
     });
+
+    useEffect(() => {
+        if (!activeRoomId || !hasRoom) return undefined;
+        if (lastFocusedRoomIdRef.current === activeRoomId) return undefined;
+        if (document.querySelector('[role="dialog"]')) return undefined;
+        const rafId = window.requestAnimationFrame(() => {
+            const target = headingRef.current || backButtonRef.current;
+            if (target && typeof target.focus === 'function') {
+                try {
+                    target.focus({ preventScroll: true });
+                } catch {
+                    target.focus();
+                }
+                lastFocusedRoomIdRef.current = activeRoomId;
+            }
+        });
+        return () => window.cancelAnimationFrame(rafId);
+    }, [activeRoomId, hasRoom]);
 
     // Re-sync when actually navigating to another room or when searchParams genuinely changes externally
     useEffect(() => {
@@ -1192,6 +1216,7 @@ export default function RoomDetailView({
                 {/* Top Back & Breadcrumb Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-hairline">
                     <Button
+                        ref={backButtonRef}
                         variant="secondary"
                         size="md"
                         leftIcon={<ArrowLeft size={18} weight="regular" aria-hidden="true" />}
@@ -1245,7 +1270,11 @@ export default function RoomDetailView({
                                 {renderStatusBadge(room, true)}
                             </div>
 
-                            <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface text-balance pb-1">
+                            <h1
+                                ref={headingRef}
+                                tabIndex={-1}
+                                className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface text-balance pb-1 focus:outline-none focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 rounded-[4px]"
+                            >
                                 {room.name}
                             </h1>
 
@@ -1591,6 +1620,32 @@ export default function RoomDetailView({
                                 fullWidth
                                 disabled={!canStartBooking}
                                 rightIcon={<ArrowRight size={18} weight="bold" aria-hidden="true" />}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        if (!e.repeat) {
+                                            enterTriggeredBtnRef.current = e.currentTarget;
+                                        }
+                                    }
+                                }}
+                                onKeyUp={(e) => {
+                                    if (e.key === 'Enter' && enterTriggeredBtnRef.current === e.currentTarget) {
+                                        enterTriggeredBtnRef.current = null;
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        onStartBooking?.(room, {
+                                            checkIn,
+                                            checkOut,
+                                            guests,
+                                        });
+                                    }
+                                }}
+                                onBlur={(e) => {
+                                    if (enterTriggeredBtnRef.current === e.currentTarget) {
+                                        enterTriggeredBtnRef.current = null;
+                                    }
+                                }}
                                 onClick={() =>
                                     onStartBooking?.(room, {
                                         checkIn,
@@ -1639,6 +1694,8 @@ export default function RoomDetailView({
                                     <div>
                                         <button
                                             type="button"
+                                            tabIndex={-1}
+                                            aria-hidden="true"
                                             onClick={() => onSelectOtherRoom?.(item)}
                                             className="w-full block bg-surface-recessed overflow-hidden text-left cursor-pointer"
                                         >
@@ -1655,15 +1712,12 @@ export default function RoomDetailView({
                                                 </span>
                                                 {renderStatusBadge(item)}
                                             </div>
-                                            <button
-                                                type="button"
+                                            <h3
                                                 onClick={() => onSelectOtherRoom?.(item)}
-                                                className="text-left cursor-pointer"
+                                                className="font-headline text-title-md text-on-surface group-hover:text-primary transition-colors cursor-pointer"
                                             >
-                                                <h3 className="font-headline text-title-md text-on-surface group-hover:text-primary transition-colors">
-                                                    {item.name}
-                                                </h3>
-                                            </button>
+                                                {item.name}
+                                            </h3>
                                         </div>
                                     </div>
 
@@ -1679,6 +1733,7 @@ export default function RoomDetailView({
                                         <Button
                                             variant="secondary"
                                             size="sm"
+                                            aria-label={`Xem chi tiết ${item.name}`}
                                             rightIcon={<ArrowRight size={15} weight="regular" aria-hidden="true" />}
                                             onClick={() => onSelectOtherRoom?.(item)}
                                         >
