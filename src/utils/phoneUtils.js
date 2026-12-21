@@ -1,7 +1,15 @@
+import { getLocale, tr } from '../i18n/localeStore.js';
+
 const PHONE_REGEX = /^\+?[\s(]*(?:\d[\s\-().]*){7,14}\d$/;
 
-const PHONE_ERROR_MESSAGE =
-    'Số điện thoại không hợp lệ (gồm 8–15 chữ số, VD: 0901234567, +84 912 345 678 hoặc +1-555-019-2834).';
+function getPhoneErrorMessage(locale = getLocale()) {
+    return tr(
+        'Số điện thoại không hợp lệ (gồm 8–15 chữ số, VD: 0901234567, +84 912 345 678 hoặc +1-555-019-2834).',
+        'Invalid phone number (8–15 digits, e.g. 0901234567, +84 912 345 678, or +1-555-019-2834).',
+        null,
+        locale
+    );
+}
 
 function normalizePhone(raw) {
     const trimmed = String(raw ?? '').trim();
@@ -20,14 +28,14 @@ function isValidPhone(raw) {
     return digits.length >= 8 && digits.length <= 15;
 }
 
-export function validatePhone(raw, { required = true } = {}) {
+export function validatePhone(raw, { required = true, locale = getLocale() } = {}) {
     const trimmed = String(raw ?? '').trim();
     if (!trimmed) {
         if (required) {
             return {
                 valid: false,
                 normalized: '',
-                error: 'Vui lòng nhập số điện thoại.',
+                error: tr('Vui lòng nhập số điện thoại.', 'Please enter a phone number.', null, locale),
             };
         }
         return { valid: true, normalized: '', error: '' };
@@ -36,7 +44,7 @@ export function validatePhone(raw, { required = true } = {}) {
         return {
             valid: false,
             normalized: '',
-            error: PHONE_ERROR_MESSAGE,
+            error: getPhoneErrorMessage(locale),
         };
     }
     return {
