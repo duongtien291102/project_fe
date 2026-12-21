@@ -16,8 +16,10 @@ import { normalizeRoleId } from '../../../models/UserModel.js';
 import { getAvatarInitials } from '../../../utils/avatarUtils.js';
 import { getRoleDisplayName, sanitizeEntityIdForDisplay } from '../../../utils/displayLabels.js';
 import { Button, StatusPill } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
+import { getLocale, isEnglish } from '../../../i18n/localeStore.js';
 
-export function resolveStaffRole(staff, rolesConfig) {
+export function resolveStaffRole(staff, rolesConfig, locale = getLocale()) {
     const sRoleId = normalizeRoleId(
         staff?.roleId || (Array.isArray(staff?.roles) && staff.roles[0]) || ''
     );
@@ -30,13 +32,19 @@ export function resolveStaffRole(staff, rolesConfig) {
             normRoles.includes(normalizeRoleId(r.id))
     );
 
+    const localizedName = getRoleDisplayName(sRoleId || matched?.name, rolesConfig, locale);
     return {
         sRoleId,
-        role: matched || {
-            id: sRoleId || 'STAFF',
-            name: getRoleDisplayName(sRoleId, rolesConfig),
-            badgeColor: '#52525B',
-        },
+        role: matched
+            ? {
+                  ...matched,
+                  name: isEnglish(locale) ? localizedName : matched.name || localizedName,
+              }
+            : {
+                  id: sRoleId || 'STAFF',
+                  name: localizedName,
+                  badgeColor: '#52525B',
+              },
     };
 }
 
@@ -54,29 +62,30 @@ export default function StaffTable({
     onOpenToggleConfirm,
     onOpenDeleteConfirm,
 }) {
+    const { locale, tx } = useI18n();
     return (
         <div className="hidden md:block bg-surface border border-hairline rounded-card overflow-hidden">
             <div
                 tabIndex={0}
                 role="region"
-                aria-label="Danh sách nhân sự"
+                aria-label={tx('Danh sách nhân sự', 'Staff table')}
                 className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-surface-recessed border-b border-hairline">
                             <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted whitespace-nowrap">
-                                Nhân sự &amp; Liên hệ
+                                {tx('Nhân sự & Liên hệ', 'Staff & Contact')}
                             </th>
                             <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted whitespace-nowrap">
-                                Vai trò
+                                {tx('Vai trò', 'Role')}
                             </th>
                             <th className="px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted whitespace-nowrap">
-                                Trạng thái &amp; Đăng nhập
+                                {tx('Trạng thái & Đăng nhập', 'Status & Last Login')}
                             </th>
                             {canManageStaff && (
                                 <th className="sticky right-0 z-10 bg-surface-recessed border-l border-hairline px-4 py-3 font-mono text-mono-xs uppercase text-on-surface-muted text-right whitespace-nowrap shadow-[-6px_0_12px_-8px_rgba(24,24,27,0.12)]">
-                                    Thao tác
+                                    {tx('Thao tác', 'Actions')}
                                 </th>
                             )}
                         </tr>
@@ -84,9 +93,9 @@ export default function StaffTable({
                     <tbody className="divide-y divide-hairline">
                         {filteredStaff.map((s) => {
                             const sName =
-                                s.name || s.fullName || s.username || 'Nhân sự';
+                                s.name || s.fullName || s.username || tx('Nhân sự', 'Staff');
                             const safeStaffCode = getSafeStaffCode(s);
-                            const { sRoleId, role } = resolveStaffRole(s, rolesConfig);
+                            const { sRoleId, role } = resolveStaffRole(s, rolesConfig, locale);
                             const isLocked = s.status === 'locked' || s.active === false;
                             const isSysAdmin = sRoleId === 'ROLE_SYSADMIN';
 
@@ -174,7 +183,7 @@ export default function StaffTable({
                                                     aria-hidden="true"
                                                     className="shrink-0"
                                                 />
-                                                <span>{s.lastLogin || 'Chưa đăng nhập'}</span>
+                                                <span>{s.lastLogin || tx('Chưa đăng nhập', 'Never logged in')}</span>
                                             </span>
                                         </div>
                                     </td>
@@ -193,9 +202,9 @@ export default function StaffTable({
                                                         />
                                                     }
                                                     onClick={() => onOpenEditStaffModal(s)}
-                                                    aria-label={`Sửa nhân sự ${sName}`}
+                                                    aria-label={tx('Sửa nhân sự {name}', 'Edit staff {name}', { name: sName })}
                                                 >
-                                                    Sửa
+                                                    {tx('Sửa', 'Edit')}
                                                 </Button>
                                                 <Button
                                                     variant={isLocked ? 'secondary' : 'danger'}
@@ -220,11 +229,11 @@ export default function StaffTable({
                                                     }
                                                     aria-label={
                                                         isLocked
-                                                            ? `Mở khóa tài khoản ${sName}`
-                                                            : `Khóa tài khoản ${sName}`
+                                                            ? tx('Mở khóa tài khoản {name}', 'Unlock {name}', { name: sName })
+                                                            : tx('Khóa tài khoản {name}', 'Lock {name}', { name: sName })
                                                     }
                                                 >
-                                                    {isLocked ? 'Mở khóa' : 'Khóa'}
+                                                    {isLocked ? tx('Mở khóa', 'Unlock') : tx('Khóa', 'Lock')}
                                                 </Button>
                                                 <Button
                                                     variant="ghost"
@@ -239,10 +248,10 @@ export default function StaffTable({
                                                     onClick={() =>
                                                         onOpenDeleteConfirm(s, sName)
                                                     }
-                                                    aria-label={`Xóa nhân sự ${sName}`}
+                                                    aria-label={tx('Xóa nhân sự {name}', 'Delete staff {name}', { name: sName })}
                                                     className="text-status-occupied-text hover:bg-status-occupied-bg/70 hover:text-status-occupied-text"
                                                 >
-                                                    Xóa
+                                                    {tx('Xóa', 'Delete')}
                                                 </Button>
                                             </div>
                                         </td>
