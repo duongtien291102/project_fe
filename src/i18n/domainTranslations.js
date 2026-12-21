@@ -28,7 +28,14 @@ export const STATUS_LABELS_EN = {
     'Đã check-in': 'Checked in',
     'Đã hoàn thành': 'Completed',
     'Đã hủy': 'Cancelled',
+    'Không đến': 'No-Show',
     'Chưa xác nhận': 'Unconfirmed',
+
+    // Refund statuses
+    PENDING_APPROVAL: 'Pending Approval',
+    APPROVED: 'Refund Approved',
+    REJECTED: 'Refund Rejected',
+    CREDIT_HELD: 'Credit Held',
 
     // Saga statuses
     COMPLETED: 'Completed',
@@ -119,6 +126,14 @@ export const AUDIT_ACTION_LABELS_EN = {
     UPDATE_CUSTOMER_TIER: 'Adjust loyalty tier',
     ADD_CUSTOMER_NOTE: 'Add CRM note',
     DELETE_CUSTOMER_NOTE: 'Delete CRM note',
+    CANCEL_BOOKING_POLICY: 'Cancel booking (policy)',
+    RESCHEDULE_BOOKING: 'Reschedule booking',
+    MARK_NO_SHOW: 'Mark No-Show',
+    REINSTATE_NO_SHOW: 'Reinstate No-Show',
+    CREATE_REFUND_REQUEST: 'Create refund request',
+    APPROVE_REFUND: 'Approve refund',
+    COMPLETE_REFUND: 'Complete refund payout',
+    REJECT_REFUND: 'Reject refund',
 };
 
 export const SAGA_STATUS_LABELS_EN = {
@@ -136,6 +151,9 @@ export const SAGA_TYPE_LABELS_EN = {
     CANCEL_BOOKING: 'Cancel booking',
     EXPIRE_HOLD: 'Expire room hold',
     CHANGE_ROOM: 'Change room',
+    RESCHEDULE_BOOKING: 'Reschedule booking',
+    MARK_NO_SHOW: 'Mark No-Show',
+    REINSTATE_NO_SHOW: 'Reinstate No-Show',
 };
 
 export const SAGA_STEP_ACTION_LABELS_EN = {
@@ -454,6 +472,9 @@ export function translateSagaType(type, locale = getLocale()) {
             CANCEL_BOOKING: 'Hủy đơn đặt phòng',
             EXPIRE_HOLD: 'Hết hạn giữ chỗ',
             CHANGE_ROOM: 'Đổi phòng lưu trú',
+            RESCHEDULE_BOOKING: 'Đổi lịch lưu trú',
+            MARK_NO_SHOW: 'Đánh dấu No-Show',
+            REINSTATE_NO_SHOW: 'Khôi phục No-Show',
         }[key] ||
         type ||
         ''
