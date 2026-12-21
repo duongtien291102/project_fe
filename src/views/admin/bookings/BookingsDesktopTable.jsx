@@ -17,6 +17,7 @@ import {
     TableSkeletonRows,
 } from '../../../components/ui/index.js';
 import BookingRowActions from './BookingRowActions.jsx';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export default function BookingsDesktopTable({
     visibleBookings = [],
@@ -33,35 +34,36 @@ export default function BookingsDesktopTable({
     onCancelBooking,
     onOpenCheckoutModal,
 }) {
+    const { tx } = useI18n();
     const totalCols = 3 + (canViewRev ? 1 : 0) + (showActionColumn ? 1 : 0);
 
     return (
         <div
             tabIndex={0}
             role="region"
-            aria-label="Danh sách đơn đặt phòng"
+            aria-label={tx('Danh sách đơn đặt phòng', 'Bookings table')}
             className="hidden md:block overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
             <table className="w-full min-w-[960px] text-left border-separate border-spacing-0">
                 <thead>
                     <tr className="bg-surface-recessed">
                         <th className="px-3.5 py-3 border-b border-hairline min-w-[165px] font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
-                            Mã đơn &amp; Phòng
+                            {tx('Mã đơn & Phòng', 'Booking & Room')}
                         </th>
                         <th className="px-3.5 py-3 border-b border-hairline min-w-[235px] font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
-                            Khách hàng &amp; CCCD
+                            {tx('Khách hàng & CCCD', 'Guest & ID')}
                         </th>
                         {canViewRev && (
                             <th className="px-3.5 py-3 border-b border-hairline min-w-[165px] font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
-                                Tài chính
+                                {tx('Tài chính', 'Financials')}
                             </th>
                         )}
                         <th className="px-3.5 py-3 border-b border-hairline min-w-[172px] font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted whitespace-nowrap">
-                            Trạng thái
+                            {tx('Trạng thái', 'Status')}
                         </th>
                         {showActionColumn && (
                             <th className="min-w-[190px] xl:sticky xl:right-0 xl:z-20 bg-surface-recessed border-b border-hairline xl:border-l xl:border-hairline px-3.5 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap xl:shadow-[-8px_0_12px_-8px_rgba(24,24,27,0.14)]">
-                                Thao tác
+                                {tx('Thao tác', 'Actions')}
                             </th>
                         )}
                     </tr>
@@ -73,9 +75,9 @@ export default function BookingsDesktopTable({
                                 <EmptyState
                                     compact
                                     icon={CalendarBlank}
-                                    title="Không tìm thấy đơn đặt phòng nào"
-                                    description="Không có đơn đặt phòng phù hợp với từ khóa hoặc trạng thái đang chọn."
-                                    actionLabel={hasActiveFilter ? 'Đặt lại bộ lọc' : undefined}
+                                    title={tx('Không tìm thấy đơn đặt phòng nào', 'No bookings found')}
+                                    description={tx('Không có đơn đặt phòng phù hợp với từ khóa hoặc trạng thái đang chọn.', 'No bookings match your search or selected status.')}
+                                    actionLabel={hasActiveFilter ? tx('Đặt lại bộ lọc', 'Reset filters') : undefined}
                                     onAction={hasActiveFilter ? onResetFilters : undefined}
                                 />
                             </td>
@@ -95,7 +97,7 @@ export default function BookingsDesktopTable({
                                             {b.id}
                                         </div>
                                         <div className="font-mono text-mono-xs font-medium text-on-surface-muted tabular-nums mt-0.5">
-                                            Phòng {b.roomId}
+                                            {tx('Phòng {room}', 'Room {room}', { room: b.roomId })}
                                         </div>
                                         {(b.checkIn || b.checkOut) && (
                                             <div className="font-mono text-[11px] text-on-surface-subtle tabular-nums mt-0.5">
@@ -108,16 +110,16 @@ export default function BookingsDesktopTable({
                                             {b.customerName}
                                         </div>
                                         <div className="font-mono text-mono-xs text-on-surface-subtle tabular-nums mt-0.5">
-                                            SĐT: {b.phone || '---'}
+                                            {tx('SĐT', 'Phone')}: {b.phone || '---'}
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2 mt-1.5">
                                             <span className="font-mono text-mono-xs text-on-surface tabular-nums">
-                                                CCCD: {b.cccd || '---'}
+                                                {tx('CCCD', 'ID')}: {b.cccd || '---'}
                                             </span>
                                             <button
                                                 type="button"
                                                 onClick={() => onOpenCccdView(b)}
-                                                title="Xem CCCD và ảnh 2 mặt"
+                                                title={tx('Xem CCCD và ảnh 2 mặt', 'View front & back ID photos')}
                                                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] border border-hairline bg-surface hover:bg-surface-recessed font-label text-[11px] font-medium text-on-surface transition-colors cursor-pointer whitespace-nowrap"
                                             >
                                                 <IdentificationCard
@@ -125,7 +127,7 @@ export default function BookingsDesktopTable({
                                                     weight="regular"
                                                     aria-hidden="true"
                                                 />
-                                                <span>Xem CCCD</span>
+                                                <span>{tx('Xem CCCD', 'View ID')}</span>
                                             </button>
                                         </div>
                                     </td>
@@ -134,9 +136,17 @@ export default function BookingsDesktopTable({
                                             <div className="font-mono text-mono-md font-semibold text-on-surface tabular-nums">
                                                 {formatVND(b.totalAmount)}
                                             </div>
+                                            {Number(b.loyaltyDiscountAmount) > 0 && (
+                                                <div className="font-mono text-[11px] text-primary tabular-nums">
+                                                    {tx('Giảm -{pct}% (-{amt})', 'Discount -{pct}% (-{amt})', {
+                                                        pct: b.loyaltyDiscountPercent || 0,
+                                                        amt: formatVND(b.loyaltyDiscountAmount),
+                                                    })}
+                                                </div>
+                                            )}
                                             <div className="flex flex-col items-end gap-0.5 mt-0.5 font-mono text-mono-xs tabular-nums">
                                                 <span className="text-primary">
-                                                    {b.status === 'Đã hoàn thành' ? 'Đã thanh toán' : 'Đã thu'}: {formatVND(paidAmt)}
+                                                    {b.status === 'Đã hoàn thành' ? tx('Đã thanh toán', 'Paid') : tx('Đã thu', 'Collected')}: {formatVND(paidAmt)}
                                                 </span>
                                                 <span
                                                     className={
@@ -145,7 +155,7 @@ export default function BookingsDesktopTable({
                                                             : 'text-on-surface-subtle'
                                                     }
                                                 >
-                                                    Còn: {formatVND(remainingAmt)}
+                                                    {tx('Còn', 'Due')}: {formatVND(remainingAmt)}
                                                 </span>
                                             </div>
                                             {isPendingDeposit && (
@@ -156,7 +166,7 @@ export default function BookingsDesktopTable({
                                                         aria-hidden="true"
                                                     />
                                                     <span>
-                                                        Chờ duyệt: {formatVND(registeredDep)}
+                                                        {tx('Chờ duyệt', 'Pending')}: {formatVND(registeredDep)}
                                                     </span>
                                                 </div>
                                             )}
@@ -177,7 +187,7 @@ export default function BookingsDesktopTable({
                                                         aria-hidden="true"
                                                     />
                                                     <span>
-                                                        Giữ đến: {formatHoldExpiry(b.holdExpiresAt)}
+                                                        {tx('Giữ đến', 'Held until')}: {formatHoldExpiry(b.holdExpiresAt)}
                                                     </span>
                                                 </span>
                                             )}
