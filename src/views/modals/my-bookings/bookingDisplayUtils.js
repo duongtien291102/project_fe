@@ -1,5 +1,6 @@
 import { formatVND } from '../../../models/TransactionModel.js';
 import { daysBetweenIso } from '../../../utils/dateUtils.js';
+import { getLocale, tr } from '../../../i18n/localeStore.js';
 
 export const PAGE_SIZE = 8;
 
@@ -24,7 +25,7 @@ export function resolveBookingNights(b) {
     return diff > 0 ? diff : null;
 }
 
-export function getBookingDisplayState(b) {
+export function getBookingDisplayState(b, locale = getLocale()) {
     const paidAmt = Math.max(0, Number(b.paidAmount ?? 0) || 0);
     const depositAmt = Math.max(0, Number(b.depositAmount) || 0);
     const remaining = Number(b.remainingAmount) || 0;
@@ -41,10 +42,10 @@ export function getBookingDisplayState(b) {
     const canCancelBooking = isPendingCheckIn || isPendingPayment;
     const pendingDepositLabel = isPendingDeposit
         ? isPendingPayment
-            ? `Chờ duyệt: ${formatVND(depositAmt)}`
+            ? `${tr('Chờ duyệt:', 'Awaiting approval:', null, locale)} ${formatVND(depositAmt)}`
             : isHeld
-                ? `Chờ thanh toán: ${formatVND(depositAmt)}`
-                : `Cần cọc: ${formatVND(depositAmt)}`
+                ? `${tr('Chờ thanh toán:', 'Awaiting payment:', null, locale)} ${formatVND(depositAmt)}`
+                : `${tr('Cần cọc:', 'Deposit due:', null, locale)} ${formatVND(depositAmt)}`
         : null;
     const pendingDepositToneClass = isHeld
         ? 'text-status-info-text'
