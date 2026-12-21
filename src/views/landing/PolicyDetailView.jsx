@@ -19,6 +19,7 @@ import { getPolicyBySlug } from '../../models/PolicyModel.js';
 import { Button, EmptyState, StatusPill } from '../../components/ui/index.js';
 import { copyTextToClipboard } from '../../utils/clipboardUtils.js';
 import { PolicySidebar, getPolicyIcon } from './policy/PolicySidebar.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function PolicyDetailView({
     policySlug,
@@ -29,12 +30,13 @@ export default function PolicyDetailView({
     onOpenCustomerProfile,
     onNotify,
 }) {
+    const { locale, tx } = useI18n();
     const shouldReduceMotion = useReducedMotion();
     const headingRef = useRef(null);
     const copyTimerRef = useRef(null);
     const [copiedAccount, setCopiedAccount] = useState(false);
 
-    const policy = getPolicyBySlug(policySlug);
+    const policy = getPolicyBySlug(policySlug, locale);
 
     useEffect(() => {
         setCopiedAccount(false);
@@ -61,13 +63,17 @@ export default function PolicyDetailView({
 
         if (success) {
             setCopiedAccount(true);
-            onNotify?.('Đã sao chép số tài khoản', `MB Bank: ${accountNo}`, 'success');
+            onNotify?.(tx('Đã sao chép số tài khoản', 'Account number copied'), `MB Bank: ${accountNo}`, 'success');
             if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
             copyTimerRef.current = setTimeout(() => {
                 setCopiedAccount(false);
             }, 2000);
         } else {
-            onNotify?.('Không thể sao chép tự động', `Vui lòng sao chép thủ công: ${accountNo}`, 'info');
+            onNotify?.(
+                tx('Không thể sao chép tự động', 'Auto-copy unavailable'),
+                tx(`Vui lòng sao chép thủ công: ${accountNo}`, `Please copy manually: ${accountNo}`),
+                'info'
+            );
         }
     };
 
@@ -85,9 +91,12 @@ export default function PolicyDetailView({
                 <div className="max-w-[1400px] mx-auto px-4 md:px-8">
                     <EmptyState
                         icon={ShieldCheck}
-                        title="Không tìm thấy trang quy định"
-                        description="Nội dung bạn đang tìm kiếm không tồn tại hoặc đường dẫn đã thay đổi."
-                        actionLabel="Quay lại trang chủ"
+                        title={tx('Không tìm thấy trang quy định', 'Policy not found')}
+                        description={tx(
+                            'Nội dung bạn đang tìm kiếm không tồn tại hoặc đường dẫn đã thay đổi.',
+                            'The policy document you requested does not exist or has moved.'
+                        )}
+                        actionLabel={tx('Quay lại trang chủ', 'Back to home')}
                         onAction={() => onBack?.('#home')}
                     />
                 </div>
@@ -108,7 +117,7 @@ export default function PolicyDetailView({
                         leftIcon={<ArrowLeft size={18} weight="regular" aria-hidden="true" />}
                         onClick={() => onBack?.('#home')}
                     >
-                        Quay lại trang chủ
+                        {tx('Quay lại trang chủ', 'Back to home')}
                     </Button>
 
                     <nav aria-label="Breadcrumb" className="policy-breadcrumb">
@@ -122,7 +131,7 @@ export default function PolicyDetailView({
                                     }}
                                     className="hover:text-on-surface underline-offset-4 hover:underline transition-colors"
                                 >
-                                    Trang chủ
+                                    {tx('Trang chủ', 'Home')}
                                 </a>
                             </li>
                             <li>
@@ -153,7 +162,7 @@ export default function PolicyDetailView({
                         <div className="bg-surface border border-hairline rounded-card p-6 md:p-8 shadow-card flex flex-col gap-5">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <span className="font-mono text-mono-xs uppercase tracking-[0.12em] text-on-surface-subtle tabular-nums">
-                                    PHÁP LÝ &amp; VẬN HÀNH · {policy.docCode}
+                                    {tx('PHÁP LÝ & VẬN HÀNH', 'LEGAL & OPERATIONS')} · {policy.docCode}
                                 </span>
                                 <StatusPill tone="available" label={policy.effectiveLabel} />
                             </div>
@@ -171,7 +180,7 @@ export default function PolicyDetailView({
                                         {policy.title}
                                     </h1>
                                     <p className="font-mono text-mono-xs text-on-surface-subtle mt-1.5 tabular-nums">
-                                        Cập nhật lần cuối: {policy.updatedAt}
+                                        {tx('Cập nhật lần cuối:', 'Last updated:')} {policy.updatedAt}
                                     </p>
                                 </div>
                             </div>
@@ -204,7 +213,7 @@ export default function PolicyDetailView({
                                 <div className="flex flex-wrap items-start justify-between gap-4">
                                     <div className="flex flex-col gap-1">
                                         <span className="font-mono text-mono-xs uppercase tracking-[0.12em] text-primary">
-                                            Tài khoản thụ hưởng chính thức
+                                            {tx('Tài khoản thụ hưởng chính thức', 'Official beneficiary account')}
                                         </span>
                                         <h2 className="font-headline text-title-md text-on-primary-soft">
                                             {policy.bankTransferInfo.bankName}
@@ -222,14 +231,14 @@ export default function PolicyDetailView({
                                         }
                                         onClick={() => handleCopyAccount(policy.bankTransferInfo.accountNo)}
                                     >
-                                        {copiedAccount ? 'Đã sao chép' : 'Sao chép STK'}
+                                        {copiedAccount ? tx('Đã sao chép', 'Copied') : tx('Sao chép STK', 'Copy account')}
                                     </Button>
                                 </div>
 
                                 <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     <div className="bg-surface border border-primary-border/80 rounded-control p-3.5">
                                         <dt className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                                            Số tài khoản
+                                            {tx('Số tài khoản', 'Account number')}
                                         </dt>
                                         <dd className="font-mono text-title-md font-semibold text-on-surface tabular-nums mt-1">
                                             {policy.bankTransferInfo.accountNo}
@@ -237,7 +246,7 @@ export default function PolicyDetailView({
                                     </div>
                                     <div className="bg-surface border border-primary-border/80 rounded-control p-3.5">
                                         <dt className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                                            Chủ tài khoản
+                                            {tx('Chủ tài khoản', 'Account holder')}
                                         </dt>
                                         <dd className="font-label text-body-sm font-semibold text-on-surface mt-1.5">
                                             {policy.bankTransferInfo.accountName}
@@ -245,7 +254,7 @@ export default function PolicyDetailView({
                                     </div>
                                     <div className="bg-surface border border-primary-border/80 rounded-control p-3.5">
                                         <dt className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                                            Cú pháp chuyển khoản
+                                            {tx('Cú pháp chuyển khoản', 'Transfer reference')}
                                         </dt>
                                         <dd className="font-mono text-mono-md font-semibold text-primary mt-1.5">
                                             {policy.bankTransferInfo.syntaxExample}
@@ -299,15 +308,18 @@ export default function PolicyDetailView({
                         {/* 4. Native FAQ Accordion Card */}
                         {Array.isArray(policy.faqs) && policy.faqs.length > 0 && (
                             <section
-                                aria-label="Câu hỏi thường gặp"
+                                aria-label={tx('Câu hỏi thường gặp', 'Frequently asked questions')}
                                 className="bg-surface border border-hairline rounded-card p-6 md:p-8 shadow-card flex flex-col gap-4"
                             >
                                 <div className="flex flex-col gap-1">
                                     <h2 className="font-headline text-title-md text-on-surface">
-                                        Câu hỏi thường gặp
+                                        {tx('Câu hỏi thường gặp', 'Frequently asked questions')}
                                     </h2>
                                     <p className="font-body text-body-sm text-on-surface-muted">
-                                        Giải đáp nhanh các thắc mắc phổ biến liên quan đến {policy.title}.
+                                        {tx(
+                                            `Giải đáp nhanh các thắc mắc phổ biến liên quan đến ${policy.title}.`,
+                                            `Quick answers to common questions regarding ${policy.title}.`
+                                        )}
                                     </p>
                                 </div>
 
