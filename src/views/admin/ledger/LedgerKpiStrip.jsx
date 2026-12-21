@@ -16,6 +16,7 @@ import {
 } from '@phosphor-icons/react';
 import { formatVND, isConfirmedTransaction } from '../../../models/TransactionModel.js';
 import { Button } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export function isCardMethod(method) {
     return method === 'Thẻ tín dụng' || method === 'Thẻ POS' || method === 'POS';
@@ -103,6 +104,7 @@ export default function LedgerKpiStrip({
     onRetryServer,
     onFilterPending,
 }) {
+    const { dateLocaleTag, tx } = useI18n();
     const pendingVietQrDisplayCount =
         kpi.pendingVietQrCount > 0 ? kpi.pendingVietQrCount : kpi.pendingTxCount;
 
@@ -121,7 +123,11 @@ export default function LedgerKpiStrip({
                             aria-hidden="true"
                         />
                         <div className="font-body text-body-sm text-on-surface">
-                            <strong>Cảnh báo dữ liệu chưa đầy đủ:</strong> Không thể tải đầy đủ dữ liệu sổ quỹ từ máy chủ. Danh sách và tổng hợp hiển thị hiện đang ở chế độ tạm thời, vui lòng thử tải lại.
+                            <strong>{tx('Cảnh báo dữ liệu chưa đầy đủ:', 'Partial data warning:')}</strong>{' '}
+                            {tx(
+                                'Không thể tải đầy đủ dữ liệu sổ quỹ từ máy chủ. Danh sách và tổng hợp hiển thị hiện đang ở chế độ tạm thời, vui lòng thử tải lại.',
+                                'Unable to load the full ledger from the server. Displayed totals and rows are temporarily cached—please retry.'
+                            )}
                         </div>
                     </div>
                     <Button
@@ -132,20 +138,20 @@ export default function LedgerKpiStrip({
                         onClick={onRetryServer}
                         className="w-full sm:w-auto shrink-0"
                     >
-                        Thử tải lại
+                        {tx('Thử tải lại', 'Retry')}
                     </Button>
                 </div>
             )}
 
             {/* 5-Column Architectural KPI Strip */}
             <section
-                aria-label="Chỉ số sổ quỹ thu chi"
+                aria-label={tx('Chỉ số sổ quỹ thu chi', 'Financial ledger metrics')}
                 className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-px bg-hairline border border-hairline rounded-card overflow-hidden"
             >
                 <div className="sm:col-span-2 xl:col-span-1 bg-surface p-4 border-t-2 border-t-primary flex flex-col justify-between gap-2 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                         <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                            Tổng thực thu
+                            {tx('Tổng thực thu', 'Total collected')}
                         </p>
                         <Vault size={15} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
                     </div>
@@ -153,8 +159,10 @@ export default function LedgerKpiStrip({
                         {formatVND(kpi.totalCollected)}
                     </p>
                     <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                        Bao gồm cọc &amp; quyết toán ({kpi.approvedTxCount.toLocaleString('vi-VN')} GD)
-                        {kpi.otherChannelTotal > 0 ? ` · Khác: ${formatVND(kpi.otherChannelTotal)}` : ''}
+                        {tx('Bao gồm cọc & quyết toán ({n} GD)', 'Deposits & settlements ({n} tx)', {
+                            n: kpi.approvedTxCount.toLocaleString(dateLocaleTag),
+                        })}
+                        {kpi.otherChannelTotal > 0 ? ` · ${tx('Khác', 'Other')}: ${formatVND(kpi.otherChannelTotal)}` : ''}
                     </p>
                 </div>
 
@@ -175,11 +183,11 @@ export default function LedgerKpiStrip({
                     </p>
                     <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                            {kpi.vietQrApprovedCount.toLocaleString('vi-VN')} đã duyệt
+                            {tx('{n} đã duyệt', '{n} verified', { n: kpi.vietQrApprovedCount.toLocaleString(dateLocaleTag) })}
                         </span>
                         {pendingVietQrDisplayCount > 0 && (
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-status-pending-bg text-status-pending-text font-mono text-[11px] font-medium tabular-nums">
-                                {pendingVietQrDisplayCount} chờ duyệt
+                                {tx('{n} chờ duyệt', '{n} pending', { n: pendingVietQrDisplayCount })}
                             </span>
                         )}
                     </div>
@@ -188,7 +196,7 @@ export default function LedgerKpiStrip({
                 <div className="bg-surface p-4 border-t-2 border-t-on-surface-muted flex flex-col justify-between gap-2 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                         <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                            Tiền mặt tại quầy
+                            {tx('Tiền mặt tại quầy', 'Cash at front desk')}
                         </p>
                         <Money
                             size={15}
@@ -201,14 +209,14 @@ export default function LedgerKpiStrip({
                         {formatVND(kpi.cashTotal)}
                     </p>
                     <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                        {kpi.cashApprovedCount.toLocaleString('vi-VN')} lần thu tiền mặt
+                        {tx('{n} lần thu tiền mặt', '{n} cash payments', { n: kpi.cashApprovedCount.toLocaleString(dateLocaleTag) })}
                     </p>
                 </div>
 
                 <div className="bg-surface p-4 border-t-2 border-t-on-surface flex flex-col justify-between gap-2 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                         <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                            Thẻ POS / Tín dụng
+                            {tx('Thẻ POS / Tín dụng', 'POS / Credit Card')}
                         </p>
                         <CreditCard
                             size={15}
@@ -222,11 +230,11 @@ export default function LedgerKpiStrip({
                     </p>
                     <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                            {kpi.cardApprovedCount.toLocaleString('vi-VN')} lần quẹt thẻ POS
+                            {tx('{n} lần quẹt thẻ POS', '{n} card payments', { n: kpi.cardApprovedCount.toLocaleString(dateLocaleTag) })}
                         </span>
                         {kpi.cardPendingCount > 0 && (
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-status-pending-bg text-status-pending-text font-mono text-[11px] font-medium tabular-nums">
-                                {kpi.cardPendingCount} chờ duyệt
+                                {tx('{n} chờ duyệt', '{n} pending', { n: kpi.cardPendingCount })}
                             </span>
                         )}
                     </div>
@@ -235,7 +243,7 @@ export default function LedgerKpiStrip({
                 <div className="bg-surface p-4 border-t-2 border-t-status-pending-dot flex flex-col justify-between gap-2 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                         <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                            Tiền cọc đang giữ
+                            {tx('Tiền cọc đang giữ', 'Deposits held')}
                         </p>
                         <Wallet
                             size={15}
@@ -249,11 +257,11 @@ export default function LedgerKpiStrip({
                     </p>
                     <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono text-mono-xs text-on-surface-subtle">
-                            Sẽ trừ khi khách trả phòng
+                            {tx('Sẽ trừ khi khách trả phòng', 'Applied at checkout')}
                         </span>
                         {kpi.pendingDepositConfirmationCount > 0 && (
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-status-pending-bg text-status-pending-text font-mono text-[11px] font-medium tabular-nums">
-                                {kpi.pendingDepositConfirmationCount} đơn chờ xác nhận cọc
+                                {tx('{n} đơn chờ xác nhận cọc', '{n} pending deposits', { n: kpi.pendingDepositConfirmationCount })}
                             </span>
                         )}
                     </div>
@@ -271,10 +279,11 @@ export default function LedgerKpiStrip({
                             aria-hidden="true"
                         />
                         <span className="font-body text-body-sm text-on-surface">
-                            Có <strong className="font-mono tabular-nums">{kpi.pendingTxCount}</strong>{' '}
-                            giao dịch đang chờ kế toán / lễ tân xác nhận đã nhận tiền
+                            {tx('Có ', 'There are ')}
+                            <strong className="font-mono tabular-nums">{kpi.pendingTxCount}</strong>{' '}
+                            {tx('giao dịch đang chờ kế toán / lễ tân xác nhận đã nhận tiền', 'transactions awaiting payment verification')}
                             {kpi.pendingDepositConfirmationCount > 0
-                                ? ` (${kpi.pendingDepositConfirmationCount} đơn chờ xác nhận cọc).`
+                                ? ` (${tx('{n} đơn chờ xác nhận cọc', '{n} bookings awaiting deposit', { n: kpi.pendingDepositConfirmationCount })}).`
                                 : '.'}
                         </span>
                     </div>
@@ -283,7 +292,7 @@ export default function LedgerKpiStrip({
                         onClick={onFilterPending}
                         className="min-h-[44px] px-4 py-2 rounded-control border border-primary/30 bg-surface hover:bg-primary-soft inline-flex items-center justify-center font-label text-label-md font-medium text-primary cursor-pointer whitespace-nowrap transition-colors duration-150 w-full sm:w-auto"
                     >
-                        Lọc giao dịch chờ duyệt
+                        {tx('Lọc giao dịch chờ duyệt', 'Filter pending')}
                     </button>
                 </div>
             )}
