@@ -12,6 +12,7 @@ import {
     X,
 } from '@phosphor-icons/react';
 import { Button } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export default function BookingRowActions({
     booking,
@@ -23,6 +24,7 @@ export default function BookingRowActions({
     onCancelBooking,
     onOpenCheckoutModal,
 }) {
+    const { tx } = useI18n();
     const b = booking;
     const size = isMobile ? 'md' : 'sm';
 
@@ -45,9 +47,9 @@ export default function BookingRowActions({
                     size={size}
                     leftIcon={<ArrowsLeftRight size={15} weight="regular" aria-hidden="true" />}
                     onClick={() => onOpenChangeRoomModal(b)}
-                    title="Đổi phòng"
+                    title={tx('Đổi phòng', 'Change room')}
                 >
-                    Đổi phòng
+                    {tx('Đổi phòng', 'Change room')}
                 </Button>
             )}
             {canCancel && (
@@ -56,9 +58,9 @@ export default function BookingRowActions({
                     size={size}
                     leftIcon={<X size={15} weight="bold" aria-hidden="true" />}
                     onClick={() => onCancelBooking(b.id)}
-                    title="Hủy đơn"
+                    title={tx('Hủy đơn', 'Cancel booking')}
                 >
-                    Hủy đơn
+                    {tx('Hủy đơn', 'Cancel')}
                 </Button>
             )}
         </div>
@@ -78,9 +80,9 @@ export default function BookingRowActions({
                         size={size}
                         leftIcon={<ArrowsLeftRight size={15} weight="regular" aria-hidden="true" />}
                         onClick={() => onOpenChangeRoomModal(b)}
-                        title="Đổi phòng"
+                        title={tx('Đổi phòng', 'Change room')}
                     >
-                        Đổi phòng
+                        {tx('Đổi phòng', 'Change room')}
                     </Button>
                 )}
                 {canCancel && (
@@ -89,10 +91,10 @@ export default function BookingRowActions({
                         size={size}
                         leftIcon={<X size={15} weight="bold" aria-hidden="true" />}
                         onClick={() => onCancelBooking(b.id)}
-                        title="Hủy giữ chỗ"
+                        title={tx('Hủy giữ chỗ', 'Release hold')}
                         className={isMobile ? 'flex-1' : ''}
                     >
-                        Hủy giữ chỗ
+                        {tx('Hủy giữ chỗ', 'Release hold')}
                     </Button>
                 )}
             </div>
@@ -109,7 +111,7 @@ export default function BookingRowActions({
                 }
             >
                 <ClockCountdown size={12} weight="regular" aria-hidden="true" />
-                <span>Chờ duyệt giao dịch ở Sổ quỹ</span>
+                <span>{tx('Chờ duyệt giao dịch ở Sổ quỹ', 'Awaiting ledger verification')}</span>
             </span>
         );
 
@@ -153,9 +155,9 @@ export default function BookingRowActions({
                         size={size}
                         leftIcon={<ArrowsLeftRight size={15} weight="regular" aria-hidden="true" />}
                         onClick={() => onOpenChangeRoomModal(b)}
-                        title="Đổi phòng"
+                        title={tx('Đổi phòng', 'Change room')}
                     >
-                        Đổi phòng
+                        {tx('Đổi phòng', 'Change room')}
                     </Button>
                 )}
                 <Button
@@ -165,7 +167,7 @@ export default function BookingRowActions({
                     onClick={() => onOpenCheckoutModal(b.roomId)}
                     className={isMobile ? 'flex-1' : ''}
                 >
-                    Trả phòng &amp; Thu tiền
+                    {tx('Trả phòng & Thu tiền', 'Check out & Collect')}
                 </Button>
             </div>
         );
@@ -175,10 +177,10 @@ export default function BookingRowActions({
 
     const terminalLabel =
         b.status === 'Đã hủy'
-            ? 'Đã hủy'
+            ? tx('Đã hủy', 'Cancelled')
             : b.status === 'Hết hạn giữ chỗ'
-                ? 'Hết hạn giữ chỗ'
-                : 'Đã hoàn tất';
+                ? tx('Hết hạn giữ chỗ', 'Hold expired')
+                : tx('Đã hoàn tất', 'Completed');
 
     return (
         <span className="inline-flex items-center gap-1 font-label text-[12px] text-on-surface-subtle whitespace-nowrap">
