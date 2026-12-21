@@ -1,5 +1,6 @@
 import { validatePhone } from '../../../utils/phoneUtils.js';
 import { getAvatarInitials } from '../../../utils/avatarUtils.js';
+import { tr } from '../../../i18n/localeStore.js';
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const CCCD_REGEX = /^(\d{9}|\d{12})$/;
@@ -16,34 +17,34 @@ export function validateRegistrationFields(values) {
 
     const errors = {};
     if (!cleanName) {
-        errors.fullName = 'Vui lòng nhập họ và tên.';
+        errors.fullName = tr('Vui lòng nhập họ và tên.', 'Please enter your full name.');
     }
     if (!phoneCheck.valid) {
         errors.phone = phoneCheck.error;
     }
     if (!EMAIL_REGEX.test(cleanEmail)) {
-        errors.email = 'Email không hợp lệ (VD: ten@domain.com).';
+        errors.email = tr('Email không hợp lệ (VD: ten@domain.com).', 'Invalid email address (e.g. name@domain.com).');
     }
     if (!values.dob) {
-        errors.dob = 'Vui lòng chọn ngày sinh.';
+        errors.dob = tr('Vui lòng chọn ngày sinh.', 'Please select your date of birth.');
     }
     if (!cleanNationality) {
-        errors.nationality = 'Vui lòng nhập quốc tịch.';
+        errors.nationality = tr('Vui lòng nhập quốc tịch.', 'Please enter your nationality.');
     }
     if (!cleanAddress) {
-        errors.address = 'Vui lòng nhập địa chỉ thường trú.';
+        errors.address = tr('Vui lòng nhập địa chỉ thường trú.', 'Please enter your address.');
     }
     if (!CCCD_REGEX.test(cleanCccd)) {
-        errors.cccd = 'Số CCCD/CMND phải gồm đúng 9 hoặc 12 chữ số.';
+        errors.cccd = tr('Số CCCD/CMND phải gồm đúng 9 hoặc 12 chữ số.', 'ID number must be 9 or 12 digits.');
     }
     if (!values.cccdDate) {
-        errors.cccdDate = 'Vui lòng chọn ngày cấp CCCD.';
+        errors.cccdDate = tr('Vui lòng chọn ngày cấp CCCD.', 'Please select the ID issue date.');
     }
     if (!cleanCccdPlace) {
-        errors.cccdPlace = 'Vui lòng nhập nơi cấp CCCD.';
+        errors.cccdPlace = tr('Vui lòng nhập nơi cấp CCCD.', 'Please enter the place of issue.');
     }
     if (values.password.length < 8) {
-        errors.password = 'Mật khẩu phải có tối thiểu 8 ký tự.';
+        errors.password = tr('Mật khẩu phải có tối thiểu 8 ký tự.', 'Password must be at least 8 characters.');
     }
 
     return {
