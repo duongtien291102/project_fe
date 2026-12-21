@@ -1,4 +1,6 @@
 import React from 'react';
+import { useI18n } from '../../i18n/I18nContext.jsx';
+import { translateStatus } from '../../i18n/domainTranslations.js';
 
 const TONE_PALETTES = {
     available: {
@@ -86,10 +88,15 @@ export function StatusPill({
     className = '',
     ...rest
 }) {
+    const { locale } = useI18n();
     const config = status != null ? STATUS_CONFIG[status] : undefined;
     const resolvedTone = tone || config?.tone || 'neutral';
     const palette = TONE_PALETTES[resolvedTone] || TONE_PALETTES.neutral;
-    const resolvedLabel = label ?? config?.label ?? (status != null ? String(status) : '');
+    const resolvedLabel =
+        label ??
+        (status != null
+            ? translateStatus(config?.label ?? String(status), locale)
+            : '');
     const sizeCls = SIZE_CLASSES[size] || SIZE_CLASSES.md;
 
     return (
