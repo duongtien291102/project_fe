@@ -9,6 +9,8 @@ import {
     ModalShell,
     StatusPill,
 } from '../../components/ui/index.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
+import { translateStatus } from '../../i18n/domainTranslations.js';
 
 const BLOCKING_BOOKING_STATUSES = new Set([
     'Đang giữ chỗ',
@@ -46,6 +48,7 @@ export default function ChangeRoomModal({
     onClose,
     onConfirmChangeRoom,
 }) {
+    const { locale, tx } = useI18n();
     const candidateRooms = useMemo(() => {
         if (!booking) return [];
         const conflictingRoomIds = new Set();
@@ -105,12 +108,22 @@ export default function ChangeRoomModal({
     const availableCount = candidateRooms.filter(r => r.status === 'Trống').length;
     const fieldHelperText =
         availableCount > 0
-            ? `Có ${availableCount} phòng Trống khả dụng và không trùng lịch (${formatDateVi(booking.checkIn)} → ${formatDateVi(booking.checkOut)}).${
-                  selectedRoom && selectedRoom.status !== 'Trống'
-                      ? ` Lưu ý: Phòng ${selectedRoom.id} hiện ở trạng thái "${selectedRoom.status}".`
-                      : ''
-              }`
-            : `Hiện không có phòng "Trống" sẵn sàng ngay. Đang hiển thị ${candidateRooms.length} phòng không trùng lịch và không có khách đang ở.`;
+            ? tx(
+                  `Có ${availableCount} phòng Trống khả dụng và không trùng lịch (${formatDateVi(booking.checkIn)} → ${formatDateVi(booking.checkOut)}).${
+                      selectedRoom && selectedRoom.status !== 'Trống'
+                          ? ` Lưu ý: Phòng ${selectedRoom.id} hiện ở trạng thái "${selectedRoom.status}".`
+                          : ''
+                  }`,
+                  `${availableCount} available room(s) with no conflict (${formatDateVi(booking.checkIn)} → ${formatDateVi(booking.checkOut)}).${
+                      selectedRoom && selectedRoom.status !== 'Trống'
+                          ? ` Note: Room ${selectedRoom.id} is currently "${translateStatus(selectedRoom.status, locale)}".`
+                          : ''
+                  }`
+              )
+            : tx(
+                  `Hiện không có phòng "Trống" sẵn sàng ngay. Đang hiển thị ${candidateRooms.length} phòng không trùng lịch và không có khách đang ở.`,
+                  `No vacant room is immediately ready. Showing ${candidateRooms.length} conflict-free unoccupied room(s).`
+              );
 
     const nights = Number(booking.nights) > 0 ? Number(booking.nights) : 1;
     const oldRoomPrice = Number(currentRoom?.price) || 0;
@@ -134,7 +147,7 @@ export default function ChangeRoomModal({
         try {
             const res = await onConfirmChangeRoom?.(booking.id, selectedRoom.id);
             if (!res?.ok) {
-                setErrorMsg(res?.message || 'Không thể đổi sang phòng này.');
+                setErrorMsg(res?.message || tx('Không thể đổi sang phòng này.', 'Unable to switch to this room.'));
             }
         } finally {
             setIsSubmitting(false);
@@ -146,14 +159,14 @@ export default function ChangeRoomModal({
             isOpen={isOpen}
             onClose={onClose}
             size="md"
-            title="Đổi phòng cho khách"
-            subtitle={`Đơn ${booking.id} · ${booking.customerName}`}
+            title={tx('Đổi phòng cho khách', 'Change guest room')}
+            subtitle={`${tx('Đơn', 'Booking')} ${booking.id} · ${booking.customerName}`}
             className="bg-surface!"
             bodyClassName="bg-surface"
             footer={
                 <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3">
                     <Button variant="secondary" onClick={onClose}>
-                        Hủy bỏ
+                        {tx('Hủy bỏ', 'Cancel')}
                     </Button>
                     <Button
                         type="submit"
@@ -163,7 +176,7 @@ export default function ChangeRoomModal({
                         disabled={!selectedRoom}
                         leftIcon={<ArrowsLeftRight size={16} weight="bold" aria-hidden="true" />}
                     >
-                        Xác nhận đổi phòng
+                        {tx('Xác nhận đổi phòng', 'Confirm room change')}
                     </Button>
                 </div>
             }
@@ -172,16 +185,16 @@ export default function ChangeRoomModal({
                 <div className="bg-canvas border border-hairline rounded-card p-4 flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-mono-xs text-on-surface-subtle uppercase">
-                            Phòng hiện tại
+                            {tx('Phòng hiện tại', 'Current room')}
                         </span>
-                        <StatusPill tone="info" label={booking.status} />
+                        <StatusPill tone="info" status={booking.status} />
                     </div>
                     <p className="font-headline text-[16px] font-semibold text-on-surface">
-                        Phòng {booking.roomId} — {booking.roomName || currentRoom?.name || ''}
+                        {tx('Phòng', 'Room')} {booking.roomId} — {booking.roomName || currentRoom?.name || ''}
                     </p>
                     <p className="font-mono text-mono-xs text-on-surface-muted tabular-nums">
-                        {formatDateVi(booking.checkIn)} → {formatDateVi(booking.checkOut)} ({nights} đêm)
-                        {booking.guestCount ? ` · ${booking.guestCount} khách` : ''}
+                        {formatDateVi(booking.checkIn)} → {formatDateVi(booking.checkOut)} ({nights} {tx('đêm', nights === 1 ? 'night' : 'nights')})
+                        {booking.guestCount ? ` · ${booking.guestCount} ${tx('khách', Number(booking.guestCount) === 1 ? 'guest' : 'guests')}` : ''}
                     </p>
                 </div>
 
@@ -190,11 +203,14 @@ export default function ChangeRoomModal({
                         role="alert"
                         className="bg-status-occupied-bg border border-status-occupied-dot/35 rounded-control p-3 text-[13px] text-status-occupied-text"
                     >
-                        Không còn phòng nào trống hoặc không trùng lịch phù hợp để chuyển sang.
+                        {tx(
+                            'Không còn phòng nào trống hoặc không trùng lịch phù hợp để chuyển sang.',
+                            'No other available, conflict-free rooms are suitable for transfer.'
+                        )}
                     </div>
                 ) : (
                     <FormField
-                        label="Chọn phòng mới muốn chuyển sang"
+                        label={tx('Chọn phòng mới muốn chuyển sang', 'Select destination room')}
                         required
                         helperText={fieldHelperText}
                     >
@@ -207,7 +223,7 @@ export default function ChangeRoomModal({
                         >
                             {candidateRooms.map(r => (
                                 <option key={r.id} value={r.id}>
-                                    Phòng {r.id} · {r.name} ({r.type}) [{r.status || 'Trống'}] — {formatVND(r.price)}/đêm
+                                    {tx('Phòng', 'Room')} {r.id} · {r.name} ({r.type}) [{translateStatus(r.status || 'Trống', locale)}] — {formatVND(r.price)}/{tx('đêm', 'night')}
                                 </option>
                             ))}
                         </FormSelect>
@@ -217,26 +233,26 @@ export default function ChangeRoomModal({
                 {selectedRoom && (
                     <div className="bg-primary-soft border border-primary-border rounded-card p-4 flex flex-col gap-2">
                         <div className="flex items-center justify-between text-body-sm">
-                            <span className="text-on-surface-muted">Tổng đơn hiện tại</span>
+                            <span className="text-on-surface-muted">{tx('Tổng đơn hiện tại', 'Current total')}</span>
                             <span className="font-mono text-mono-md text-on-surface tabular-nums">
                                 {formatVND(currentTotal)}
                             </span>
                         </div>
                         <div className="flex items-center justify-between text-body-sm">
-                            <span className="text-on-surface-muted">Chênh lệch giá phòng ({nights} đêm)</span>
+                            <span className="text-on-surface-muted">{tx(`Chênh lệch giá phòng (${nights} đêm)`, `Rate difference (${nights} ${nights === 1 ? 'night' : 'nights'})`)}</span>
                             <span className="font-mono text-mono-md text-on-surface tabular-nums">
                                 {diffAmount >= 0 ? `+${formatVND(diffAmount)}` : formatVND(diffAmount)}
                             </span>
                         </div>
                         <div className="flex items-center justify-between text-body-sm">
-                            <span className="text-on-surface-muted">Tiền cọc / đã thanh toán giữ nguyên</span>
+                            <span className="text-on-surface-muted">{tx('Tiền cọc / đã thanh toán giữ nguyên', 'Existing deposit / paid amount')}</span>
                             <span className="font-mono text-mono-md text-primary tabular-nums">
                                 {formatVND(paidAmount)}
                             </span>
                         </div>
                         <div className="border-t border-primary-border/60 pt-2 mt-1 flex items-center justify-between">
                             <span className="font-label text-label-md text-on-surface">
-                                Tổng mới / Còn phải thu
+                                {tx('Tổng mới / Còn phải thu', 'New total / Balance due')}
                             </span>
                             <span className="font-mono text-mono-md font-semibold text-on-surface tabular-nums">
                                 {formatVND(estimatedTotal)} / {formatVND(estimatedRemaining)}
