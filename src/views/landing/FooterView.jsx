@@ -3,7 +3,7 @@
  */
 
 import React from 'react';
-import { EnvelopeSimple, IdentificationCard, MapPin, Phone, QrCode, ShieldCheck } from '@phosphor-icons/react';
+import { ArrowsClockwise, EnvelopeSimple, IdentificationCard, MapPin, Phone, QrCode, ShieldCheck } from '@phosphor-icons/react';
 import { getLegalPolicyList } from '../../models/PolicyModel.js';
 import { BrandMark } from '../../components/ui/index.js';
 import { useI18n } from '../../i18n/I18nContext.jsx';
@@ -12,6 +12,7 @@ const POLICY_ICONS = {
     cccd: IdentificationCard,
     vietqr: QrCode,
     privacy: ShieldCheck,
+    cancellation: ArrowsClockwise,
 };
 
 export default function FooterView({ activePolicySlug = null, onOpenPolicy, onNavigateSection }) {
