@@ -7,11 +7,11 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+    AddressBook,
     CalendarCheck,
     ChartLineUp,
     ClockCounterClockwise,
     DoorOpen,
-    GitBranch,
     Globe,
     Receipt,
     ShieldCheck,
@@ -21,20 +21,21 @@ import {
 } from '@phosphor-icons/react';
 import { getAvatarInitials } from '../../utils/avatarUtils.js';
 import { getRoleDisplayName } from '../../utils/displayLabels.js';
-import { BrandMark } from '../../components/ui/index.js';
+import { BrandMark, LanguageSwitcher } from '../../components/ui/index.js';
 import RoleSwitcher, { resolveActiveStaffState } from './RoleSwitcher.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const DRAWER_SPRING = { type: 'spring', stiffness: 260, damping: 28 };
 
 const NAV_ITEMS = [
-    { id: 'dashboard', label: 'Tổng quan 3 năm', Icon: ChartLineUp, perm: 'view_kpi' },
-    { id: 'rooms-management', label: 'Quản lý phòng', Icon: DoorOpen, perm: null },
-    { id: 'bookings-management', label: 'Đặt phòng & CCCD', Icon: CalendarCheck, perm: 'manage_bookings' },
-    { id: 'saga-monitor', label: 'Giám sát Saga', Icon: GitBranch, perm: 'config_permissions' },
-    { id: 'financial-ledger', label: 'Sổ quỹ & VietQR', Icon: Receipt, perm: 'manage_finances' },
-    { id: 'users-management', label: 'Nhân sự nội bộ', Icon: UsersThree, perm: 'view_staff' },
-    { id: 'permissions-config', label: 'Phân quyền vai trò', Icon: ShieldCheck, perm: 'config_permissions' },
-    { id: 'audit-logs', label: 'Nhật ký hoạt động', Icon: ClockCounterClockwise, perm: null },
+    { id: 'dashboard', labelVi: 'Tổng quan 3 năm', labelEn: '3-Year Overview', Icon: ChartLineUp, perm: 'view_kpi' },
+    { id: 'rooms-management', labelVi: 'Quản lý phòng', labelEn: 'Rooms', Icon: DoorOpen, perm: null },
+    { id: 'bookings-management', labelVi: 'Đặt phòng & CCCD', labelEn: 'Bookings & ID', Icon: CalendarCheck, perm: 'manage_bookings' },
+    { id: 'customers-management', labelVi: 'Khách hàng & CSKH', labelEn: 'Customers & CRM', Icon: AddressBook, perm: 'view_customers' },
+    { id: 'financial-ledger', labelVi: 'Sổ quỹ & VietQR', labelEn: 'Ledger & VietQR', Icon: Receipt, perm: 'manage_finances' },
+    { id: 'users-management', labelVi: 'Nhân sự nội bộ', labelEn: 'Staff', Icon: UsersThree, perm: 'view_staff' },
+    { id: 'permissions-config', labelVi: 'Phân quyền vai trò', labelEn: 'Permissions', Icon: ShieldCheck, perm: 'config_permissions' },
+    { id: 'audit-logs', labelVi: 'Nhật ký hoạt động', labelEn: 'Audit Logs', Icon: ClockCounterClockwise, perm: null },
 ];
 
 export default function AdminSidebarView({
@@ -54,6 +55,7 @@ export default function AdminSidebarView({
     currentUser = null,
     onSwitchActiveStaff,
 }) {
+    const { locale, isEn, tx } = useI18n();
     const shouldReduceMotion = useReducedMotion();
     const closeBtnRef = useRef(null);
 
@@ -61,7 +63,6 @@ export default function AdminSidebarView({
         canSwitchRoles,
         activeStaff,
         activeStaffRoleId,
-        activeStaffRoles,
         activeRole,
         isSimulatingRole,
     } = resolveActiveStaffState({
@@ -73,19 +74,12 @@ export default function AdminSidebarView({
     });
 
     const drawerStaffName =
-        activeStaff?.name || activeStaff?.fullName || activeStaff?.username || 'Quản Trị Viên';
+        activeStaff?.name || activeStaff?.fullName || activeStaff?.username || tx('Quản Trị Viên', 'Administrator');
     const drawerRoleName =
-        activeRole?.name ||
-        activeStaff?.roleName ||
-        getRoleDisplayName(activeStaffRoleId, rolesConfig) ||
-        'Quản trị viên';
+        (!isEn ? activeRole?.name || activeStaff?.roleName : null) ||
+        getRoleDisplayName(activeStaffRoleId, rolesConfig, locale) ||
+        tx('Quản trị viên', 'Administrator');
     const drawerInitials = getAvatarInitials(drawerStaffName, 'QT');
-
-    const SAGA_ALLOWED_ROLES = new Set(['ROLE_SYSADMIN', 'ROLE_ADMIN', 'ROLE_MANAGER']);
-    const hasSagaRole =
-        SAGA_ALLOWED_ROLES.has(activeStaffRoleId) ||
-        activeStaffRoles.some((r) => SAGA_ALLOWED_ROLES.has(r)) ||
-        (!isSimulatingRole && Boolean(isSysAdminUser));
 
     const canAccessTab = (item) => {
         if (!checkPermission) return true;
@@ -100,8 +94,14 @@ export default function AdminSidebarView({
                 );
             case 'bookings-management':
                 return checkPermission('manage_bookings');
+            case 'customers-management':
+                return (
+                    checkPermission('view_customers') ||
+                    checkPermission('manage_customers') ||
+                    checkPermission('manage_customer_tier')
+                );
             case 'saga-monitor':
-                return hasSagaRole || checkPermission('config_permissions');
+                return false;
             case 'financial-ledger':
                 return checkPermission('manage_finances');
             case 'users-management':
@@ -177,8 +177,8 @@ export default function AdminSidebarView({
                             ref={closeBtnRef}
                             type="button"
                             onClick={onCloseSidebar}
-                            aria-label="Đóng thanh điều hướng"
-                            title="Đóng thanh điều hướng"
+                            aria-label={tx('Đóng thanh điều hướng', 'Close navigation menu')}
+                            title={tx('Đóng thanh điều hướng', 'Close navigation menu')}
                             className="xl:hidden w-11 h-11 min-h-[44px] min-w-[44px] rounded-control border border-hairline bg-surface text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface flex items-center justify-center transition-colors duration-150 shrink-0 cursor-pointer"
                         >
                             <X size={18} weight="regular" aria-hidden="true" />
@@ -201,7 +201,7 @@ export default function AdminSidebarView({
                     />
                 )}
 
-                <nav aria-label="Điều hướng quản trị" className="p-3.5 flex flex-col gap-1">
+                <nav aria-label={tx('Điều hướng quản trị', 'Admin navigation')} className="p-3.5 flex flex-col gap-1">
                     {visibleNavItems.map((item) => {
                         const isActive = adminTab === item.id;
                         const { Icon } = item;
@@ -217,8 +217,8 @@ export default function AdminSidebarView({
                                 : 'bg-status-pending-bg text-status-pending-text';
                         const badgeTitle =
                             item.id === 'bookings-management'
-                                ? 'Đơn đang chờ check-in & đang giữ chỗ'
-                                : 'Giao dịch VietQR chờ xác nhận';
+                                ? tx('Đơn đang chờ check-in & đang giữ chỗ', 'Bookings pending check-in & holding')
+                                : tx('Giao dịch VietQR chờ xác nhận', 'VietQR transactions awaiting verification');
 
                         return (
                             <button
@@ -239,7 +239,7 @@ export default function AdminSidebarView({
                                     aria-hidden="true"
                                     className="shrink-0"
                                 />
-                                <span className="truncate flex-1">{item.label}</span>
+                                <span className="truncate flex-1">{tx(item.labelVi, item.labelEn)}</span>
                                 {badgeCount > 0 && (
                                     <span
                                         title={badgeTitle}
@@ -254,7 +254,14 @@ export default function AdminSidebarView({
                 </nav>
             </div>
 
-            <div className="p-3.5 border-t border-hairline flex flex-col gap-1 shrink-0">
+            <div className="p-3.5 border-t border-hairline flex flex-col gap-2 shrink-0">
+                <div className="flex items-center justify-between gap-2 px-2">
+                    <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
+                        {tx('Ngôn ngữ', 'Language')}
+                    </span>
+                    <LanguageSwitcher size="sm" />
+                </div>
+
                 <button
                     type="button"
                     onClick={() => {
@@ -264,7 +271,7 @@ export default function AdminSidebarView({
                     className="min-h-[44px] w-full px-3 rounded-control flex items-center gap-3 font-label text-label-md text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface transition-colors duration-150 text-left cursor-pointer"
                 >
                     <Globe size={18} weight="regular" aria-hidden="true" className="shrink-0" />
-                    <span className="truncate">Xem trang khách</span>
+                    <span className="truncate">{tx('Xem trang khách', 'View guest site')}</span>
                 </button>
 
                 <button
@@ -273,11 +280,11 @@ export default function AdminSidebarView({
                         onCloseSidebar?.();
                         onLogout?.();
                     }}
-                    title="Đăng xuất khỏi hệ thống"
+                    title={tx('Đăng xuất khỏi hệ thống', 'Sign out')}
                     className="min-h-[44px] w-full px-3 rounded-control flex items-center gap-3 font-label text-label-md text-status-occupied-text hover:bg-status-occupied-bg/60 transition-colors duration-150 text-left cursor-pointer"
                 >
                     <SignOut size={18} weight="regular" aria-hidden="true" className="shrink-0" />
-                    <span className="truncate">Đăng xuất</span>
+                    <span className="truncate">{tx('Đăng xuất', 'Sign out')}</span>
                 </button>
             </div>
         </>
@@ -305,7 +312,7 @@ export default function AdminSidebarView({
                             id="adminSidebarMobile"
                             role="dialog"
                             aria-modal="true"
-                            aria-label="Thanh điều hướng quản trị"
+                            aria-label={tx('Thanh điều hướng quản trị', 'Admin navigation sidebar')}
                             initial={shouldReduceMotion ? { opacity: 0 } : { x: '-100%' }}
                             animate={shouldReduceMotion ? { opacity: 1 } : { x: 0 }}
                             exit={shouldReduceMotion ? { opacity: 0 } : { x: '-100%' }}
@@ -324,7 +331,7 @@ export default function AdminSidebarView({
         <>
             <aside
                 id="adminSidebar"
-                aria-label="Thanh điều hướng quản trị"
+                aria-label={tx('Thanh điều hướng quản trị', 'Admin navigation sidebar')}
                 className="hidden xl:flex xl:sticky xl:top-0 xl:h-[100dvh] w-[260px] shrink-0 bg-surface border-r border-hairline flex-col justify-between overflow-y-auto"
             >
                 {renderSidebarInner({ isMobile: false })}
