@@ -24,25 +24,32 @@ import {
     SkeletonBlock,
     StatusPill,
 } from '../../components/ui/index.js';
+import { formatDateVi } from '../../utils/dateUtils.js';
+import {
+    SAGA_STATUS_LABELS_VI,
+    SAGA_STEP_ACTION_LABELS_VI,
+    SAGA_TYPE_LABELS_VI,
+    sanitizeEntityIdForDisplay,
+} from '../../utils/displayLabels.js';
 
 const STEP_LABELS_VI = {
-    LOCK_INVENTORY: 'Khóa lịch đêm phòng (Inventory Lock)',
-    CREATE_BOOKING: 'Tạo đơn đặt phòng (Pending / Held)',
-    INITIALIZE_PAYMENT: 'Khởi tạo thanh toán / VietQR',
+    LOCK_INVENTORY: 'Khóa lịch đêm phòng',
+    CREATE_BOOKING: 'Tạo đơn đặt phòng',
+    INITIALIZE_PAYMENT: 'Khởi tạo thanh toán VietQR',
     SYNC_ROOM_STATUS: 'Đồng bộ trạng thái phòng hôm nay',
     VALIDATE_HOLD: 'Kiểm tra hiệu lực giữ chỗ VietQR',
     CONFIRM_PAYMENT_TX: 'Ghi nhận giao dịch VietQR chờ xác nhận',
-    CONFIRM_LOCKS: 'Chốt khóa đêm phòng (HOLD → CONFIRMED)',
+    CONFIRM_LOCKS: 'Chốt khóa đêm phòng',
     UPDATE_BOOKING_STATUS: 'Cập nhật trạng thái đơn sang Chờ check-in',
     CONFIRM_PAYMENT: 'Xác nhận thanh toán cọc',
-    COMPENSATE_PAYMENT: 'Bù trừ: Hủy giao dịch thanh toán chờ',
-    CANCEL_BOOKING_RECORD: 'Bù trừ: Hủy / Đánh dấu hết hạn đơn đặt phòng',
-    RELEASE_LOCKS: 'Bù trừ: Giải phóng khóa đêm phòng',
-    ACQUIRE_ROOM_NIGHTS: 'Khóa lịch đêm phòng (Inventory Lock)',
-    INIT_PAYMENT: 'Khởi tạo thanh toán / VietQR',
+    COMPENSATE_PAYMENT: 'Hoàn tác: Hủy giao dịch thanh toán chờ',
+    CANCEL_BOOKING_RECORD: 'Hoàn tác: Hủy hoặc đánh dấu hết hạn đơn',
+    RELEASE_LOCKS: 'Hoàn tác: Giải phóng khóa đêm phòng',
+    ACQUIRE_ROOM_NIGHTS: 'Khóa lịch đêm phòng',
+    INIT_PAYMENT: 'Khởi tạo thanh toán VietQR',
     SYNC_AND_NOTIFY: 'Đồng bộ trạng thái & Gửi thông báo',
-    COMPENSATE_BOOKING: 'Bù trừ: Đánh dấu đơn thất bại / hủy',
-    COMPENSATE_ROOM_NIGHTS: 'Bù trừ: Giải phóng đêm phòng đã khóa',
+    COMPENSATE_BOOKING: 'Hoàn tác: Đánh dấu đơn thất bại / hủy',
+    COMPENSATE_ROOM_NIGHTS: 'Hoàn tác: Giải phóng đêm phòng đã khóa',
     RELEASE_ROOM_NIGHTS: 'Giải phóng khóa đêm phòng',
 };
 
@@ -89,12 +96,18 @@ function formatDuration(startValue, endValue) {
 
 function getSagaStatusToneProps(status) {
     if (status === 'COMPENSATING') {
-        return { tone: 'pending', label: 'Đang bù trừ' };
+        return { tone: 'pending', label: SAGA_STATUS_LABELS_VI.COMPENSATING };
+    }
+    if (status === 'COMPENSATED') {
+        return { tone: 'pending', label: SAGA_STATUS_LABELS_VI.COMPENSATED };
     }
     if (status === 'STARTED') {
-        return { tone: 'info', label: 'Đang khởi chạy' };
+        return { tone: 'info', label: SAGA_STATUS_LABELS_VI.STARTED };
     }
-    return { status };
+    if (SAGA_STATUS_LABELS_VI[status]) {
+        return { status, label: SAGA_STATUS_LABELS_VI[status] };
+    }
+    return { status, label: 'Đang xử lý' };
 }
 
 function getStepStatusTone(stepStatus) {
@@ -276,8 +289,8 @@ export default function SagaMonitorView({
                     <p className="font-mono text-[24px] leading-[30px] font-semibold text-primary tabular-nums">
                         {counts.completed}
                     </p>
-                    <p className="font-mono text-[11px] text-status-available-text">
-                        COMPLETED
+                    <p className="font-body text-[12px] text-status-available-text">
+                        Giao dịch đã hoàn tất
                     </p>
                 </div>
 
@@ -296,15 +309,15 @@ export default function SagaMonitorView({
                     <p className="font-mono text-[24px] leading-[30px] font-semibold text-status-info-text tabular-nums">
                         {counts.awaitingPayment}
                     </p>
-                    <p className="font-mono text-[11px] text-status-info-text">
-                        AWAITING_PAYMENT
+                    <p className="font-body text-[12px] text-status-info-text">
+                        Đang chờ xác nhận thanh toán
                     </p>
                 </div>
 
                 <div className="p-4 sm:p-5 border-t-2 border-t-status-pending-dot flex flex-col justify-between gap-1.5">
                     <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                            Đã bù trừ / Rollback
+                            Đã hoàn tác / Thất bại
                         </span>
                         <ArrowCounterClockwise
                             size={16}
@@ -316,8 +329,8 @@ export default function SagaMonitorView({
                     <p className="font-mono text-[24px] leading-[30px] font-semibold text-status-pending-text tabular-nums">
                         {counts.compensatedOrFailed}
                     </p>
-                    <p className="font-mono text-[11px] text-status-occupied-text">
-                        COMPENSATED + FAILED
+                    <p className="font-body text-[12px] text-status-occupied-text">
+                        Đã hoàn tác hoặc thất bại
                     </p>
                 </div>
             </section>
@@ -350,13 +363,13 @@ export default function SagaMonitorView({
                     >
                         <option value="ALL">Tất cả trạng thái ({counts.total})</option>
                         <option value="COMPLETED">
-                            Hoàn tất · COMPLETED ({counts.completed})
+                            Hoàn tất ({counts.completed})
                         </option>
                         <option value="AWAITING_PAYMENT">
-                            Chờ thanh toán · AWAITING_PAYMENT ({counts.awaitingPayment})
+                            Chờ thanh toán ({counts.awaitingPayment})
                         </option>
                         <option value="COMPENSATED">
-                            Đã bù trừ / Rollback · COMPENSATED ({counts.compensatedOrFailed})
+                            Đã hoàn tác / Thất bại ({counts.compensatedOrFailed})
                         </option>
                     </select>
 
@@ -374,11 +387,8 @@ export default function SagaMonitorView({
 
                 {showDemoControls && (
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-3 border-t border-hairline">
-                        <span className="font-mono text-mono-xs text-on-surface-subtle sm:mr-auto">
-                            Công cụ kiểm thử (SysAdmin): Chọn phòng trước khi mô phỏng lỗi thanh toán.
-                        </span>
                         <select
-                            aria-label="Chọn phòng để mô phỏng Saga Rollback"
+                            aria-label="Chọn phòng để mô phỏng hoàn tác giao dịch"
                             value={selectedRoomId}
                             onChange={(e) => setSelectedRoomId(e.target.value)}
                             className="min-h-[44px] w-full sm:w-auto sm:min-w-[240px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
@@ -406,12 +416,12 @@ export default function SagaMonitorView({
                             onClick={handleRequestRollbackDemo}
                             title={
                                 selectedRoomForDemo
-                                    ? `Mô phỏng lỗi thanh toán cho Phòng ${selectedRoomForDemo.id} để kích hoạt Saga Compensation`
+                                    ? `Mô phỏng lỗi thanh toán cho Phòng ${selectedRoomForDemo.id} để kiểm tra cơ chế hoàn tác`
                                     : 'Vui lòng chọn một phòng trước khi chạy mô phỏng'
                             }
                             className="w-full sm:w-auto"
                         >
-                            Demo lỗi &amp; Saga Rollback
+                            Mô phỏng hoàn tác giao dịch
                         </Button>
                     </div>
                 )}
@@ -442,7 +452,7 @@ export default function SagaMonitorView({
                             description={
                                 hasActiveFilter
                                     ? 'Không có lượt Saga nào khớp từ khóa tìm kiếm hoặc trạng thái đang lọc.'
-                                    : 'Hệ thống chưa ghi nhận phiên điều phối Saga nào. Bạn có thể chọn phòng và bấm "Demo lỗi & Saga Rollback" để kiểm thử.'
+                                    : 'Hệ thống chưa ghi nhận phiên điều phối giao dịch nào. Bạn có thể chọn phòng và bấm "Mô phỏng hoàn tác giao dịch" để kiểm tra.'
                             }
                             actionLabel={hasActiveFilter ? 'Đặt lại bộ lọc' : undefined}
                             onAction={hasActiveFilter ? handleResetFilters : undefined}
@@ -455,6 +465,11 @@ export default function SagaMonitorView({
                         const steps = Array.isArray(saga.steps) ? saga.steps : [];
                         const statusProps = getSagaStatusToneProps(saga.status);
                         const durationText = formatDuration(saga.createdAt, saga.updatedAt);
+                        const safeSagaId = sanitizeEntityIdForDisplay(saga.id || saga.sagaId) || '---';
+                        const safeBookingId = sanitizeEntityIdForDisplay(saga.bookingId) || '---';
+                        const sagaTypeLabel = SAGA_TYPE_LABELS_VI[saga.sagaType] || saga.sagaType || '';
+                        const sagaStatusLabel = SAGA_STATUS_LABELS_VI[saga.status] || 'Đang xử lý';
+                        const currentStepLabel = STEP_LABELS_VI[saga.currentStep] || '---';
 
                         return (
                             <details
@@ -485,11 +500,11 @@ export default function SagaMonitorView({
                                             <div className="flex flex-col gap-1 min-w-0">
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span className="font-mono text-mono-md font-semibold text-on-surface tabular-nums">
-                                                        {saga.id || saga.sagaId || '---'}
+                                                        {safeSagaId}
                                                     </span>
-                                                    {saga.sagaType && (
-                                                        <span className="px-2 py-0.5 rounded-control bg-surface-recessed border border-hairline font-mono text-[11px] text-on-surface-muted">
-                                                            {saga.sagaType}
+                                                    {sagaTypeLabel && (
+                                                        <span className="px-2 py-0.5 rounded-control bg-surface-recessed border border-hairline font-label text-[11px] font-medium text-on-surface-muted">
+                                                            {sagaTypeLabel}
                                                         </span>
                                                     )}
                                                     <StatusPill {...statusProps} size="sm" />
@@ -499,7 +514,7 @@ export default function SagaMonitorView({
                                                     <span>
                                                         Đơn:{' '}
                                                         <strong className="text-on-surface">
-                                                            {saga.bookingId || '---'}
+                                                            {safeBookingId}
                                                         </strong>
                                                     </span>
                                                     <span>
@@ -509,8 +524,8 @@ export default function SagaMonitorView({
                                                         </strong>
                                                     </span>
                                                     <span>
-                                                        {saga.checkIn || '---'} →{' '}
-                                                        {saga.checkOut || '---'}
+                                                        {formatDateVi(saga.checkIn)} →{' '}
+                                                        {formatDateVi(saga.checkOut)}
                                                     </span>
                                                 </div>
 
@@ -569,30 +584,22 @@ export default function SagaMonitorView({
                                     )}
 
                                     {/* Metadata Row */}
-                                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] font-mono text-on-surface-muted bg-surface border border-hairline rounded-control px-3.5 py-2.5">
+                                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] font-body text-on-surface-muted bg-surface border border-hairline rounded-control px-3.5 py-2.5">
                                         <span>
-                                            Trạng thái mã:{' '}
+                                            Trạng thái:{' '}
                                             <strong className="text-on-surface">
-                                                {saga.status || '---'}
+                                                {sagaStatusLabel}
                                             </strong>
                                         </span>
                                         <span>
                                             Bước hiện tại:{' '}
                                             <strong className="text-on-surface">
-                                                {saga.currentStep || '---'}
+                                                {currentStepLabel}
                                             </strong>
                                         </span>
-                                        {saga.idempotencyKey && (
-                                            <span className="break-all">
-                                                Idempotency Key:{' '}
-                                                <strong className="text-on-surface">
-                                                    {saga.idempotencyKey}
-                                                </strong>
-                                            </span>
-                                        )}
                                         <span>
                                             Cập nhật:{' '}
-                                            <strong className="text-on-surface tabular-nums">
+                                            <strong className="font-mono text-on-surface tabular-nums">
                                                 {formatDateTime(saga.updatedAt)}
                                             </strong>
                                         </span>
@@ -632,22 +639,24 @@ export default function SagaMonitorView({
                                                                 </span>
                                                                 <span
                                                                     className={[
-                                                                        'px-2 py-0.5 rounded-[6px] font-mono text-[11px] font-semibold uppercase tracking-wide',
+                                                                        'px-2 py-0.5 rounded-[6px] font-label text-[11px] font-semibold',
                                                                         isCompensate
                                                                             ? 'bg-status-pending-bg text-status-pending-text border border-status-pending-dot/30'
                                                                             : 'bg-status-info-bg text-status-info-text',
                                                                     ].join(' ')}
                                                                 >
-                                                                    {step.action || 'FORWARD'}
+                                                                    {SAGA_STEP_ACTION_LABELS_VI[step.action] || 'Thực thi'}
                                                                 </span>
-                                                                <span className="font-mono text-mono-xs font-semibold text-on-surface">
-                                                                    {step.stepName}
+                                                                <span className="font-label text-[13px] font-semibold text-on-surface">
+                                                                    {STEP_LABELS_VI[step.stepName] || 'Xử lý giao dịch'}
                                                                 </span>
                                                                 <StatusPill
                                                                     tone={getStepStatusTone(
                                                                         step.status
                                                                     )}
-                                                                    label={step.status || 'UNKNOWN'}
+                                                                    label={
+                                                                        SAGA_STATUS_LABELS_VI[step.status] || 'Không rõ'
+                                                                    }
                                                                     size="sm"
                                                                 />
                                                             </div>
@@ -658,12 +667,6 @@ export default function SagaMonitorView({
                                                                 )}
                                                             </span>
                                                         </div>
-
-                                                        {STEP_LABELS_VI[step.stepName] && (
-                                                            <div className="font-label text-[12px] font-medium text-on-surface-muted">
-                                                                {STEP_LABELS_VI[step.stepName]}
-                                                            </div>
-                                                        )}
 
                                                         {step.detail && (
                                                             <p className="font-body text-body-sm text-on-surface bg-canvas rounded-[8px] px-3 py-2 border border-hairline">
@@ -689,13 +692,13 @@ export default function SagaMonitorView({
                 onConfirm={handleRunRollbackDemo}
                 tone="danger"
                 isLoading={isSimulating}
-                title="Xác nhận chạy mô phỏng lỗi & Saga Rollback?"
+                title="Xác nhận mô phỏng hoàn tác giao dịch?"
                 description={
                     selectedRoomForDemo
-                        ? `Hệ thống sẽ tạo một đơn mô phỏng (BK-SIM) trên Phòng ${selectedRoomForDemo.id} (${selectedRoomForDemo.name}) sau 30 ngày và cố tình gây lỗi thanh toán ở bước INITIALIZE_PAYMENT để kích hoạt bù trừ (Saga Compensation). Lịch sử giao dịch & Saga sẽ ghi nhận phiên kiểm thử này.`
+                        ? `Hệ thống sẽ tạo một đơn thử nghiệm trên Phòng ${selectedRoomForDemo.id} (${selectedRoomForDemo.name}) sau 30 ngày và giả lập lỗi thanh toán để kiểm tra quy trình tự động hoàn tác. Lịch sử điều phối sẽ ghi nhận phiên mô phỏng này.`
                         : undefined
                 }
-                confirmLabel="Chạy mô phỏng Rollback"
+                confirmLabel="Chạy mô phỏng"
                 cancelLabel="Hủy bỏ"
             />
         </div>

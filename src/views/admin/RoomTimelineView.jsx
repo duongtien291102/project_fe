@@ -6,6 +6,7 @@
 
 import React, { useMemo, useState } from 'react';
 import {
+    ArrowsClockwise,
     CalendarBlank,
     CaretLeft,
     CaretRight,
@@ -13,9 +14,11 @@ import {
     ClockCountdown,
     Plus,
     Receipt,
+    WarningCircle,
     X,
 } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
+import { formatDateVi } from '../../utils/dateUtils.js';
 import { Button, EmptyState, StatusPill } from '../../components/ui/index.js';
 
 const WINDOW_DAYS = 14;
@@ -133,6 +136,8 @@ function getBarToneClasses(status) {
 export default function RoomTimelineView({
     rooms = [],
     bookings = [],
+    error = false,
+    onRetry,
     onConfirmCheckIn,
     onOpenCheckoutModal,
     onCancelBooking,
@@ -142,6 +147,17 @@ export default function RoomTimelineView({
     const todayIso = getLocalTodayIso();
     const [startDate, setStartDate] = useState(todayIso);
     const [selectedBookingId, setSelectedBookingId] = useState(null);
+    const [isRetrying, setIsRetrying] = useState(false);
+
+    const handleRetry = async () => {
+        if (!onRetry || isRetrying) return;
+        setIsRetrying(true);
+        try {
+            await onRetry();
+        } finally {
+            setIsRetrying(false);
+        }
+    };
 
     const canCheckInOut = Boolean(checkPermission?.('room_checkin_checkout'));
     const canCancel = Boolean(checkPermission?.('cancel_booking'));
@@ -388,8 +404,53 @@ export default function RoomTimelineView({
                 </div>
             </div>
 
+            {/* Error Banner when cached rooms exist */}
+            {error && rooms.length > 0 && (
+                <div
+                    role="alert"
+                    className="bg-status-occupied-bg/60 border border-status-occupied-dot/30 rounded-card px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                >
+                    <div className="flex items-center gap-2.5 text-status-occupied-text font-body text-body-sm">
+                        <WarningCircle size={18} weight="fill" className="shrink-0" aria-hidden="true" />
+                        <span>Không thể cập nhật dữ liệu lịch phòng mới nhất.</span>
+                    </div>
+                    {onRetry && (
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            loading={isRetrying}
+                            leftIcon={<ArrowsClockwise size={15} weight="regular" aria-hidden="true" />}
+                            onClick={handleRetry}
+                        >
+                            Thử lại
+                        </Button>
+                    )}
+                </div>
+            )}
+
             {/* 14-Day Gantt / Tape Chart Grid */}
-            {rooms.length === 0 ? (
+            {error && rooms.length === 0 ? (
+                <div className="bg-surface border border-hairline rounded-card p-4">
+                    <EmptyState
+                        icon={WarningCircle}
+                        title="Không thể tải lịch phòng"
+                        description="Đã xảy ra lỗi khi tải dữ liệu phòng và đơn đặt phòng từ máy chủ."
+                        action={
+                            onRetry ? (
+                                <Button
+                                    variant="primary"
+                                    size="md"
+                                    loading={isRetrying}
+                                    leftIcon={<ArrowsClockwise size={16} weight="regular" aria-hidden="true" />}
+                                    onClick={handleRetry}
+                                >
+                                    Thử lại
+                                </Button>
+                            ) : undefined
+                        }
+                    />
+                </div>
+            ) : rooms.length === 0 ? (
                 <div className="bg-surface border border-hairline rounded-card p-4">
                     <EmptyState
                         icon={CalendarBlank}
@@ -489,7 +550,7 @@ export default function RoomTimelineView({
                                                             type="button"
                                                             onClick={() => onQuickCheckIn?.(room.id)}
                                                             title={`Mở Walk-in cho Phòng ${room.id} (${day.ddMm})`}
-                                                            aria-label={`Mở đặt phòng Walk-in cho Phòng ${room.id} ngày ${day.iso}`}
+                                                            aria-label={`Mở đặt phòng Walk-in cho Phòng ${room.id} ngày ${formatDateVi(day.iso)}`}
                                                             className={`${cellBg} group relative w-full h-full flex items-center justify-center hover:bg-primary-soft/50 transition-colors duration-150 cursor-pointer focus-visible:z-10`}
                                                         >
                                                             <Plus
@@ -543,7 +604,7 @@ export default function RoomTimelineView({
                                                                 )
                                                             }
                                                             aria-pressed={isSelected}
-                                                            title={`${booking.customerName} (${booking.id}) · ${booking.checkIn} → ${booking.checkOut} · ${booking.status}`}
+                                                            title={`${booking.customerName} (${booking.id}) · ${formatDateVi(booking.checkIn)} → ${formatDateVi(booking.checkOut)} · ${booking.status}`}
                                                             style={{
                                                                 left: `calc(${(startIdx / WINDOW_DAYS) * 100}% + 3px)`,
                                                                 width: `calc(${((endIdx - startIdx) / WINDOW_DAYS) * 100}% - 6px)`,
@@ -645,8 +706,8 @@ export default function RoomTimelineView({
                                     CCCD: {selectedBooking.cccd || '---'}
                                 </div>
                                 <div className="font-mono text-mono-xs text-on-surface-muted tabular-nums mt-0.5">
-                                    {selectedBooking.checkIn || '---'} →{' '}
-                                    {selectedBooking.checkOut || '---'}
+                                    {formatDateVi(selectedBooking.checkIn)} →{' '}
+                                    {formatDateVi(selectedBooking.checkOut)}
                                 </div>
                             </div>
 

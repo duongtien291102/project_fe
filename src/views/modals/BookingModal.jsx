@@ -15,6 +15,7 @@ import {
 } from '@phosphor-icons/react';
 import { ADDON_PRICES } from '../../models/BookingModel.js';
 import { formatVND } from '../../models/TransactionModel.js';
+import { formatDateVi } from '../../utils/dateUtils.js';
 import {
     Button,
     FormField,
@@ -765,7 +766,7 @@ export default function BookingModal({
                                             key={dt}
                                             className="px-2 py-0.5 rounded-[6px] bg-surface border border-status-occupied-dot/30 font-mono text-mono-xs text-status-occupied-text tabular-nums"
                                         >
-                                            {dt}
+                                            {formatDateVi(dt)}
                                         </span>
                                     ))}
                                 </div>
@@ -779,7 +780,7 @@ export default function BookingModal({
                                     leftIcon={<CalendarBlank size={15} weight="regular" aria-hidden="true" />}
                                     onClick={handleApplyNextAvailableDate}
                                 >
-                                    {`Đổi sang ngày trống gần nhất (${conflictInfo.nextAvailableDate})`}
+                                    {`Đổi sang ngày trống gần nhất (${formatDateVi(conflictInfo.nextAvailableDate)})`}
                                 </Button>
                             )}
                             {!isWalkIn && onRegisterWaitlist && conflictInfo.waitlistEligible !== false && (
@@ -938,9 +939,6 @@ export default function BookingModal({
                                     }}
                                 >
                                     <option value="VietQR">Chuyển khoản VietQR NAPAS 24/7</option>
-                                    <option value="Thẻ tín dụng" disabled>
-                                        Thẻ quốc tế Visa / Mastercard (Sắp hỗ trợ)
-                                    </option>
                                 </FormSelect>
                             </FormField>
                         ) : (

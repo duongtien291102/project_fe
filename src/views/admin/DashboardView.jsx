@@ -747,10 +747,7 @@ export default function DashboardView({
                             aria-hidden="true"
                         />
                         <div className="font-body text-body-sm text-on-surface">
-                            <strong>Cảnh báo giới hạn dữ liệu:</strong> Không tải được tổng hợp từ máy chủ (
-                            <code className="font-mono text-mono-xs">/api/public/transactions/summary</code>).
-                            Số liệu doanh thu và KPI hiện đang tạm ước tính phía trình duyệt từ tối đa{' '}
-                            <strong className="font-mono tabular-nums">500</strong> giao dịch gần nhất nên có thể bị giới hạn hoặc sai lệch.
+                            <strong>Cảnh báo dữ liệu chưa đầy đủ:</strong> Không thể tải số liệu tổng hợp doanh thu từ máy chủ. Thông tin hiển thị hiện đang tạm tính từ dữ liệu sẵn có và có thể chưa hoàn chỉnh.
                         </div>
                     </div>
                     {typeof fetchFinancialSummary === 'function' && (
@@ -950,7 +947,7 @@ export default function DashboardView({
                                 </p>
                             </div>
                             <span className="font-mono text-mono-xs text-on-surface-subtle">
-                                Đơn vị: Triệu VND
+                                Đơn vị: Triệu VNĐ
                             </span>
                         </div>
                         <div className="h-[280px] sm:h-[320px] relative">

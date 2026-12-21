@@ -50,8 +50,10 @@ export const STATUS_CONFIG = {
     // Saga statuses
     'COMPLETED': { tone: 'available', label: 'Hoàn tất' },
     'AWAITING_PAYMENT': { tone: 'info', label: 'Chờ thanh toán' },
-    'COMPENSATED': { tone: 'pending', label: 'Đã bù trừ' },
+    'COMPENSATED': { tone: 'pending', label: 'Đã hoàn tác' },
+    'COMPENSATING': { tone: 'pending', label: 'Đang hoàn tác' },
     'FAILED': { tone: 'occupied', label: 'Thất bại' },
+    'STARTED': { tone: 'info', label: 'Đang khởi chạy' },
 
     // Transaction statuses
     'Chờ xác nhận': { tone: 'pending', label: 'Chờ xác nhận' },

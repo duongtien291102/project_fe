@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+    ArrowsClockwise,
     CalendarBlank,
     CaretLeft,
     CaretRight,
@@ -8,10 +9,12 @@ import {
     Phone,
     QrCode,
     User,
+    WarningCircle,
     X,
     XCircle,
 } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
+import { formatDateVi } from '../../utils/dateUtils.js';
 import {
     Button,
     ConfirmDialog,
@@ -105,16 +108,29 @@ export default function MyBookingsModal({
     isOpen = true,
     currentUser,
     bookings = [],
+    error = false,
+    onRetry,
     onClose,
     onCancelCustomerBooking,
     onResumeQrPayment,
 }) {
     const [cancelTarget, setCancelTarget] = useState(null);
     const [isCancellingConfirm, setIsCancellingConfirm] = useState(false);
+    const [isRetrying, setIsRetrying] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [currentPage, setCurrentPage] = useState(1);
     const isCancellingRef = useRef(false);
+
+    const handleRetry = async () => {
+        if (!onRetry || isRetrying) return;
+        setIsRetrying(true);
+        try {
+            await onRetry();
+        } finally {
+            setIsRetrying(false);
+        }
+    };
 
     const myBookings = useMemo(
         () =>
@@ -163,6 +179,8 @@ export default function MyBookingsModal({
                 b.phone,
                 b.checkIn,
                 b.checkOut,
+                formatDateVi(b.checkIn, ''),
+                formatDateVi(b.checkOut, ''),
             ];
             return haystacks.some((val) =>
                 String(val || '')
@@ -237,7 +255,26 @@ export default function MyBookingsModal({
                     </div>
                 }
             >
-                {myBookings.length === 0 ? (
+                {error && myBookings.length === 0 ? (
+                    <EmptyState
+                        icon={WarningCircle}
+                        title="Không thể tải danh sách đơn đặt phòng"
+                        description="Đã xảy ra lỗi kết nối khi tải đơn đặt phòng của quý khách. Vui lòng thử lại."
+                        action={
+                            onRetry ? (
+                                <Button
+                                    variant="primary"
+                                    size="md"
+                                    loading={isRetrying}
+                                    leftIcon={<ArrowsClockwise size={16} weight="regular" aria-hidden="true" />}
+                                    onClick={handleRetry}
+                                >
+                                    Thử lại
+                                </Button>
+                            ) : undefined
+                        }
+                    />
+                ) : myBookings.length === 0 ? (
                     <EmptyState
                         icon={CalendarBlank}
                         title="Quý khách chưa có đơn đặt phòng nào"
@@ -248,6 +285,29 @@ export default function MyBookingsModal({
                     />
                 ) : (
                     <>
+                        {error && (
+                            <div
+                                role="alert"
+                                className="mb-4 bg-status-occupied-bg/60 border border-status-occupied-dot/30 rounded-control px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                            >
+                                <div className="flex items-center gap-2 text-status-occupied-text font-body text-body-sm">
+                                    <WarningCircle size={17} weight="fill" className="shrink-0" aria-hidden="true" />
+                                    <span>Không thể cập nhật danh sách đơn đặt phòng mới nhất.</span>
+                                </div>
+                                {onRetry && (
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        loading={isRetrying}
+                                        leftIcon={<ArrowsClockwise size={14} weight="regular" aria-hidden="true" />}
+                                        onClick={handleRetry}
+                                    >
+                                        Thử lại
+                                    </Button>
+                                )}
+                            </div>
+                        )}
+
                         {/* Search & Status Filter Toolbar */}
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 mb-4">
                             <div className="relative flex-1 min-w-0">
@@ -364,7 +424,7 @@ export default function MyBookingsModal({
                                                                 </div>
                                                                 {(b.checkIn || b.checkOut) && (
                                                                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-mono-xs text-on-surface-subtle mt-0.5 tabular-nums">
-                                                                        <span>{`${b.checkIn || '---'} → ${b.checkOut || '---'}`}</span>
+                                                                        <span>{`${formatDateVi(b.checkIn)} → ${formatDateVi(b.checkOut)}`}</span>
                                                                         {nights && (
                                                                             <span className="px-1.5 py-0.5 rounded-[5px] bg-surface-recessed border border-hairline text-on-surface-muted font-semibold">
                                                                                 {`${nights} đêm`}
@@ -511,7 +571,7 @@ export default function MyBookingsModal({
                                                     </h3>
                                                     {(b.checkIn || b.checkOut) && (
                                                         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                                                            <span>{`${b.checkIn || '---'} → ${b.checkOut || '---'}`}</span>
+                                                            <span>{`${formatDateVi(b.checkIn)} → ${formatDateVi(b.checkOut)}`}</span>
                                                             {nights && (
                                                                 <span className="px-1.5 py-0.5 rounded-[5px] bg-surface-recessed border border-hairline text-on-surface-muted font-semibold">
                                                                     {`${nights} đêm`}

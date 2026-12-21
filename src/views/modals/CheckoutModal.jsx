@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
     Bank,
     CheckCircle,
@@ -15,6 +15,7 @@ import {
     formatVND,
     generateVietQRUrl,
 } from '../../models/TransactionModel.js';
+import { formatDateVi } from '../../utils/dateUtils.js';
 import {
     BrandMark,
     Button,
@@ -60,6 +61,8 @@ export default function CheckoutModal({
         return initial > 0 ? String(Math.round(initial)) : '';
     });
     const [qrLoadError, setQrLoadError] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const isSubmittingRef = useRef(false);
 
     useEffect(() => {
         setMethod('VietQR');
@@ -123,15 +126,22 @@ export default function CheckoutModal({
     const qrUrl = !isFullyPaid ? generateVietQRUrl(remaining, qrContent) : null;
     const settlementDate = new Date().toLocaleDateString('vi-VN');
 
-    const handleConfirm = () => {
-        if (hasCashShortfall || hasInvalidMinibar) return;
-        onFinalizeCheckout({
-            room,
-            booking,
-            remaining,
-            minibar,
-            method: isFullyPaid ? (booking?.depositMethod || 'thanh toán trước') : method,
-        });
+    const handleConfirm = async () => {
+        if (isSubmitting || isSubmittingRef.current || hasCashShortfall || hasInvalidMinibar) return;
+        isSubmittingRef.current = true;
+        setIsSubmitting(true);
+        try {
+            await onFinalizeCheckout({
+                room,
+                booking,
+                remaining,
+                minibar,
+                method: isFullyPaid ? (booking?.depositMethod || 'thanh toán trước') : method,
+            });
+        } finally {
+            isSubmittingRef.current = false;
+            setIsSubmitting(false);
+        }
     };
 
     const footer = (
@@ -140,6 +150,7 @@ export default function CheckoutModal({
                 variant="secondary"
                 size="md"
                 onClick={onClose}
+                disabled={isSubmitting}
                 className="w-full sm:w-auto"
             >
                 Đóng
@@ -151,6 +162,7 @@ export default function CheckoutModal({
                     size="md"
                     leftIcon={<Printer size={17} weight="regular" aria-hidden="true" />}
                     onClick={() => window.print()}
+                    disabled={isSubmitting}
                     className="w-full sm:w-auto"
                 >
                     In hóa đơn
@@ -158,8 +170,9 @@ export default function CheckoutModal({
                 <Button
                     variant="primary"
                     size="md"
+                    loading={isSubmitting}
                     leftIcon={<Checks size={17} weight="bold" aria-hidden="true" />}
-                    disabled={hasCashShortfall || hasInvalidMinibar}
+                    disabled={isSubmitting || hasCashShortfall || hasInvalidMinibar}
                     onClick={handleConfirm}
                     className="w-full sm:w-auto"
                 >
@@ -175,6 +188,8 @@ export default function CheckoutModal({
         <ModalShell
             isOpen={isOpen}
             onClose={onClose}
+            closeOnBackdrop={!isSubmitting}
+            closeOnEsc={!isSubmitting}
             size="xl"
             title="Phiếu quyết toán trả phòng & thu ngân"
             subtitle={`${booking ? booking.id : 'HD-BILL'} · PHÒNG ${room.id}`}
@@ -282,7 +297,7 @@ export default function CheckoutModal({
                             </span>
                             {(booking?.checkIn || booking?.checkOut) && (
                                 <span className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                                    {booking.checkIn || '---'} – {booking.checkOut || '---'} ({nights}{' '}
+                                    {formatDateVi(booking.checkIn)} – {formatDateVi(booking.checkOut)} ({nights}{' '}
                                     đêm)
                                 </span>
                             )}

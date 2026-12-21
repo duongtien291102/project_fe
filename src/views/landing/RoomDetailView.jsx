@@ -39,6 +39,7 @@ import { ApiService } from '../../models/ApiService.js';
 import { SESSION_STORAGE_KEYS } from '../../models/StorageService.js';
 import { ADDON_PRICES } from '../../models/BookingModel.js';
 import { formatVND } from '../../models/TransactionModel.js';
+import { formatDateVi } from '../../utils/dateUtils.js';
 import {
     Button,
     EmptyState,
@@ -790,7 +791,7 @@ function DetailRoomCalendar({
                                         : 'Đang giữ chỗ chờ VietQR'
                                     : isPast
                                         ? 'Ngày đã qua'
-                                        : iso;
+                                        : formatDateVi(iso);
 
                     const ariaSuffix = isConflictBooked
                         ? ' - Trùng lịch đã đặt'
@@ -811,7 +812,7 @@ function DetailRoomCalendar({
                             title={cellTitle}
                             data-conflict={isConflictBooked ? 'booked' : isConflictHeld ? 'held' : undefined}
                             data-status={isConflict ? 'conflict' : isBooked ? 'booked' : isHeld ? 'held' : isPast ? 'past' : 'available'}
-                            aria-label={`Ngày ${iso}${ariaSuffix}`}
+                            aria-label={`Ngày ${formatDateVi(iso)}${ariaSuffix}`}
                             aria-pressed={isSelectedEndpoint || isSelectedMiddle}
                             className={[
                                 'min-h-[44px] py-1 px-0.5 rounded-control border font-mono text-[12px] leading-none tabular-nums flex flex-col items-center justify-center gap-0.5 transition-colors duration-150',
@@ -867,7 +868,7 @@ function DetailRoomCalendar({
             {/* Interactive Prompt / Validation Feedback */}
             {pendingStart && !warningMsg && (
                 <p className="font-body text-[12px] leading-[16px] text-primary">
-                    {`Đang chọn nhận phòng ${pendingStart} — chạm vào ngày trả phòng tiếp theo.`}
+                    {`Đang chọn nhận phòng ${formatDateVi(pendingStart)} — chạm vào ngày trả phòng tiếp theo.`}
                 </p>
             )}
             {warningMsg && (
@@ -1530,7 +1531,7 @@ export default function RoomDetailView({
                                         <span>
                                             {hasBookedConflicts ? (
                                                 <>
-                                                    Khoảng ngày đã chọn trùng với lịch đã đặt ({calendarMeta.bookedConflicts.slice(0, 3).join(', ')}
+                                                    Khoảng ngày đã chọn trùng với lịch đã đặt ({calendarMeta.bookedConflicts.slice(0, 3).map((d) => formatDateVi(d)).join(', ')}
                                                     {calendarMeta.bookedConflicts.length > 3 ? '...' : ''}). Vui lòng chọn khoảng ngày trống{' '}
                                                 </>
                                             ) : (
@@ -1548,7 +1549,7 @@ export default function RoomDetailView({
                                             onClick={handleApplyNextAvailable}
                                             className="self-start"
                                         >
-                                            Chọn ngày trống gần nhất ({effectiveNextAvailableDate})
+                                            Chọn ngày trống gần nhất ({formatDateVi(effectiveNextAvailableDate)})
                                         </Button>
                                     )}
                                 </div>
@@ -1561,7 +1562,7 @@ export default function RoomDetailView({
                                         <span>
                                             {hasHeldConflicts ? (
                                                 <>
-                                                    Khoảng ngày đã chọn trùng với lịch đang giữ chỗ chờ VietQR ({calendarMeta.heldConflicts.slice(0, 3).join(', ')}
+                                                    Khoảng ngày đã chọn trùng với lịch đang giữ chỗ chờ VietQR ({calendarMeta.heldConflicts.slice(0, 3).map((d) => formatDateVi(d)).join(', ')}
                                                     {calendarMeta.heldConflicts.length > 3 ? '...' : ''}).{' '}
                                                 </>
                                             ) : (
@@ -1580,7 +1581,7 @@ export default function RoomDetailView({
                                             onClick={handleApplyNextAvailable}
                                             className="self-start"
                                         >
-                                            Chọn ngày trống gần nhất ({effectiveNextAvailableDate})
+                                            Chọn ngày trống gần nhất ({formatDateVi(effectiveNextAvailableDate)})
                                         </Button>
                                     )}
                                 </div>

@@ -40,6 +40,8 @@ export default function ModalsView({
     onCreateRole,
     onConfirmChangeRoom,
     bookings,
+    bookingsError = false,
+    onRetryBookings,
     transactions = [],
     rooms,
     availabilityRooms,
@@ -149,6 +151,8 @@ export default function ModalsView({
                     isOpen
                     currentUser={currentUser}
                     bookings={bookings}
+                    error={bookingsError}
+                    onRetry={onRetryBookings}
                     onClose={onCloseModal}
                     onCancelCustomerBooking={onCancelCustomerBooking}
                     onResumeQrPayment={onResumeQrPayment}

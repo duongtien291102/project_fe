@@ -1,7 +1,7 @@
 /**
  * Tính toán thống kê tài chính khách sạn từ dữ liệu giao dịch và đơn đặt phòng.
  * Tất cả chỉ số doanh thu, tiền cọc, số đêm, ADR, RevPAR, công suất phòng (Occupancy)
- * được tính toán trực tiếp từ các giao dịch (Transactions) và đơn đặt phòng (Bookings) trong MongoDB Atlas.
+ * được tính toán trực tiếp từ các giao dịch và đơn đặt phòng trong hệ thống.
  */
 
 import { isConfirmedTransaction } from './TransactionModel.js';
@@ -362,7 +362,7 @@ export function aggregateRevenuePeriod(
 }
 
 /**
- * Trả về khung rỗng mặc định khi chưa nạp xong dữ liệu từ MongoDB
+ * Trả về khung rỗng mặc định khi chưa nạp xong dữ liệu từ hệ thống
  */
 export function generateDefaultHistoricalRevenue() {
     return {
@@ -372,7 +372,7 @@ export function generateDefaultHistoricalRevenue() {
 }
 
 /**
- * Tổng hợp số liệu tài chính trực tiếp từ danh sách giao dịch & đơn đặt phòng từ MongoDB
+ * Tổng hợp số liệu tài chính trực tiếp từ danh sách giao dịch & đơn đặt phòng từ hệ thống
  */
 export function buildDynamicHistoricalRevenue(transactions = [], bookings = [], rooms = []) {
     const confirmedTxs = (transactions || []).filter(isConfirmedTransaction);
@@ -410,7 +410,7 @@ export function buildDynamicHistoricalRevenue(transactions = [], bookings = [], 
         return monthlyMap.get(key);
     };
 
-    // Duyệt qua tất cả giao dịch thực tế lấy từ MongoDB Atlas
+    // Duyệt qua tất cả giao dịch thực tế lấy từ hệ thống
     confirmedTxs.forEach((t) => {
         let year = t.year;
         let month = t.month;
@@ -452,7 +452,7 @@ export function buildDynamicHistoricalRevenue(transactions = [], bookings = [], 
         }
     });
 
-    // Bổ sung dữ liệu đêm lưu trú & đơn đặt phòng từ Bookings của MongoDB
+    // Bổ sung dữ liệu đêm lưu trú & đơn đặt phòng từ hệ thống
     activeBookings.forEach((b) => {
         const checkInParts = parseDatePartsYmd(b.checkIn);
         if (!checkInParts) return;

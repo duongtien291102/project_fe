@@ -15,6 +15,7 @@ import {
 } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
 import { formatCompactRoleOption, getAvatarInitials } from '../../utils/avatarUtils.js';
+import { getRoleDisplayName } from '../../utils/displayLabels.js';
 
 function formatNotificationTime(ts) {
     if (!ts) return 'Vừa xong';
@@ -118,8 +119,8 @@ export default function AdminTopbarView({
     const displayRoleName =
         activeRole?.name ||
         (isSimulatingRole ? activeStaff?.roleName : currentUser?.roleName) ||
-        activeStaffRoleId ||
-        'Quản Trị Viên';
+        getRoleDisplayName(activeStaffRoleId, rolesConfig) ||
+        'Quản trị viên';
     const initials = getAvatarInitials(displayName, 'QT');
     const syncTimeText = lastSyncedAt
         ? lastSyncedAt.toLocaleTimeString('vi-VN', {
@@ -165,8 +166,8 @@ export default function AdminTopbarView({
                     aria-live="polite"
                     title={
                         isRealtimeConnected
-                            ? `Đang đồng bộ thời gian thực (SSE)${syncTimeText ? ` • Cập nhật lúc ${syncTimeText}` : ''}`
-                            : 'Mất kết nối SSE — đang tự động kết nối lại & đồng bộ nền'
+                            ? `Đang cập nhật trực tuyến${syncTimeText ? ` • Cập nhật lúc ${syncTimeText}` : ''}`
+                            : 'Đang tự động kết nối lại và đồng bộ dữ liệu'
                     }
                     className={[
                         'h-9 sm:h-10 px-2.5 sm:px-3 rounded-full border inline-flex items-center gap-1.5 sm:gap-2 select-none transition-colors duration-150 shrink-0',
@@ -185,7 +186,7 @@ export default function AdminTopbarView({
                     />
                     <span className="font-mono text-mono-xs font-semibold whitespace-nowrap">
                         {isRealtimeConnected ? (
-                            'Realtime'
+                            'Trực tuyến'
                         ) : (
                             <>
                                 <span className="sm:hidden">Kết nối lại</span>
@@ -295,8 +296,8 @@ export default function AdminTopbarView({
                         aria-label="Thông báo thời gian thực"
                         title={
                             isRealtimeConnected
-                                ? 'Thông báo realtime (Đang kết nối trực tiếp)'
-                                : 'Thông báo (Tự động đồng bộ)'
+                                ? 'Thông báo trực tuyến'
+                                : 'Thông báo (Tự động cập nhật)'
                         }
                         className={[
                             'relative w-11 h-11 min-h-[44px] min-w-[44px] rounded-control border flex items-center justify-center transition-colors duration-150 cursor-pointer',
@@ -346,7 +347,7 @@ export default function AdminTopbarView({
                                 exit={{ opacity: 0, y: shouldReduceMotion ? 0 : -6 }}
                                 transition={{ duration: 0.16 }}
                                 role="region"
-                                aria-label="Danh sách thông báo SSE"
+                                aria-label="Danh sách thông báo"
                                 className="absolute right-0 mt-2 w-[min(92vw,360px)] bg-surface border border-hairline rounded-card shadow-modal z-50 overflow-hidden"
                             >
                                 {/* Dropdown Header */}
@@ -359,7 +360,7 @@ export default function AdminTopbarView({
                                             aria-hidden="true"
                                         />
                                         <span className="font-label text-label-md font-semibold text-on-surface truncate">
-                                            Thông báo SSE
+                                            Thông báo
                                         </span>
                                         <span
                                             className={[
@@ -377,7 +378,7 @@ export default function AdminTopbarView({
                                                         : 'bg-on-surface-subtle'
                                                 }`}
                                             />
-                                            <span>{isRealtimeConnected ? 'Trực tuyến' : 'Đồng bộ 8s'}</span>
+                                            <span>{isRealtimeConnected ? 'Trực tuyến' : 'Tự động cập nhật'}</span>
                                         </span>
                                     </div>
 

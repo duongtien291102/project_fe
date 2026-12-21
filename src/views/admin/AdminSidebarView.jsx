@@ -21,6 +21,7 @@ import {
 } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
 import { formatCompactRoleOption, getAvatarInitials } from '../../utils/avatarUtils.js';
+import { getRoleDisplayName } from '../../utils/displayLabels.js';
 import { BrandMark } from '../../components/ui/index.js';
 
 const DRAWER_SPRING = { type: 'spring', stiffness: 260, damping: 28 };
@@ -32,7 +33,7 @@ const NAV_ITEMS = [
     { id: 'saga-monitor', label: 'Giám sát Saga', Icon: GitBranch, perm: 'config_permissions' },
     { id: 'financial-ledger', label: 'Sổ quỹ & VietQR', Icon: Receipt, perm: 'manage_finances' },
     { id: 'users-management', label: 'Nhân sự nội bộ', Icon: UsersThree, perm: 'view_staff' },
-    { id: 'permissions-config', label: 'Phân quyền RBAC', Icon: ShieldCheck, perm: 'config_permissions' },
+    { id: 'permissions-config', label: 'Phân quyền vai trò', Icon: ShieldCheck, perm: 'config_permissions' },
     { id: 'audit-logs', label: 'Nhật ký hoạt động', Icon: ClockCounterClockwise, perm: null },
 ];
 
@@ -87,7 +88,10 @@ export default function AdminSidebarView({
     const drawerStaffName =
         activeStaff?.name || activeStaff?.fullName || activeStaff?.username || 'Quản Trị Viên';
     const drawerRoleName =
-        activeRole?.name || activeStaff?.roleName || activeStaffRoleId || 'Quản Trị Viên';
+        activeRole?.name ||
+        activeStaff?.roleName ||
+        getRoleDisplayName(activeStaffRoleId, rolesConfig) ||
+        'Quản trị viên';
     const drawerInitials = getAvatarInitials(drawerStaffName, 'QT');
 
     const SAGA_ALLOWED_ROLES = new Set(['ROLE_SYSADMIN', 'ROLE_ADMIN', 'ROLE_MANAGER']);
@@ -270,7 +274,7 @@ export default function AdminSidebarView({
                                 onClick={() => onSwitchActiveStaff?.(currentUser.id)}
                                 className="min-h-[34px] w-full px-2.5 rounded-control border border-hairline bg-surface hover:bg-surface-recessed font-label text-[12px] font-medium text-primary transition-colors cursor-pointer"
                             >
-                                Về tài khoản SysAdmin
+                                Về tài khoản Quản trị hệ thống
                             </button>
                         )}
                     </div>

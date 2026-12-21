@@ -13,7 +13,9 @@ export const HOTEL_BANK_CONFIG = {
 export const INITIAL_TRANSACTIONS = [];
 
 export function formatVND(amount) {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
+    const numeric = Number(amount);
+    const safeAmount = Number.isFinite(numeric) ? numeric : 0;
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(safeAmount);
 }
 
 export function isConfirmedTransaction(tx) {

@@ -17,6 +17,7 @@ import {
     Users,
 } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
+import { formatDateVi } from '../../utils/dateUtils.js';
 import { Button, EmptyState, RoomCardSkeleton, StatusPill } from '../../components/ui/index.js';
 
 const FILTER_OPTIONS = [
@@ -287,7 +288,7 @@ export default function LandingRoomsView({
                             <>
                                 {' · Trống lại từ '}
                                 <span className="font-mono font-semibold tabular-nums">
-                                    {room.nextAvailableDate}
+                                    {formatDateVi(room.nextAvailableDate)}
                                 </span>
                             </>
                         ) : null}
@@ -305,7 +306,7 @@ export default function LandingRoomsView({
                             <>
                                 {' · Trống lại từ '}
                                 <span className="font-mono font-semibold tabular-nums">
-                                    {room.nextAvailableDate}
+                                    {formatDateVi(room.nextAvailableDate)}
                                 </span>
                             </>
                         ) : null}
@@ -320,7 +321,7 @@ export default function LandingRoomsView({
                     <span>
                         {'Trống lại từ '}
                         <span className="font-mono font-semibold text-on-surface tabular-nums">
-                            {room.nextAvailableDate}
+                            {formatDateVi(room.nextAvailableDate)}
                         </span>
                     </span>
                 </div>
@@ -432,7 +433,7 @@ export default function LandingRoomsView({
                                 onApplySuggestedDates?.(room.nextAvailableDate, nights);
                             }}
                         >
-                            {`Đổi sang ${room.nextAvailableDate}`}
+                            {`Đổi sang ${formatDateVi(room.nextAvailableDate)}`}
                         </Button>
                     )}
                     <Button
@@ -464,7 +465,7 @@ export default function LandingRoomsView({
                                 onApplySuggestedDates?.(room.nextAvailableDate, nights);
                             }}
                         >
-                            {`Đổi sang ${room.nextAvailableDate}`}
+                            {`Đổi sang ${formatDateVi(room.nextAvailableDate)}`}
                         </Button>
                     )}
                     <Button
@@ -547,7 +548,7 @@ export default function LandingRoomsView({
                                 Lịch tìm kiếm:
                             </span>
                             <span className="font-mono text-mono-md font-semibold text-on-surface tabular-nums">
-                                {`${searchParams.checkIn} → ${searchParams.checkOut} (${nights} đêm)`}
+                                {`${formatDateVi(searchParams.checkIn)} → ${formatDateVi(searchParams.checkOut)} (${nights} đêm)`}
                             </span>
                             {searchParams?.guests && (
                                 <span className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">

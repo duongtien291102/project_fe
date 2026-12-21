@@ -5,6 +5,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { MagnifyingGlass, WarningCircle } from '@phosphor-icons/react';
 import { Button } from '../../components/ui/index.js';
+import { formatDateVi } from '../../utils/dateUtils.js';
 
 function parseIsoYmd(isoStr) {
     if (!isoStr || typeof isoStr !== 'string') return null;
@@ -72,7 +73,7 @@ export default function HeroView({
             return 'Vui lòng chọn ngày nhận phòng hợp lệ.';
         }
         if (inVal < todayIso) {
-            return `Ngày nhận phòng không được ở trong quá khứ (tối thiểu từ ${todayIso}).`;
+            return `Ngày nhận phòng không được ở trong quá khứ (tối thiểu từ ${formatDateVi(todayIso)}).`;
         }
         if (!outVal || !isValidIsoYmd(outVal)) {
             return 'Vui lòng chọn ngày trả phòng hợp lệ.';
@@ -303,7 +304,9 @@ export default function HeroView({
                         <img
                             src="/images/hero-resort-ocean.jpg"
                             alt="Khu nghỉ dưỡng Grand Hotel & Resorts hướng vịnh biển"
-                            fetchpriority="high"
+                            ref={(el) => {
+                                if (el) el.setAttribute('fetchpriority', 'high');
+                            }}
                             className="w-full h-full aspect-[4/5] lg:aspect-auto min-h-[340px] lg:max-h-[76dvh] object-cover"
                         />
                     </div>

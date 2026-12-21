@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
+    ArrowsClockwise,
     ArrowsLeftRight,
     CalendarBlank,
     Check,
@@ -14,9 +15,11 @@ import {
     MagnifyingGlass,
     Plus,
     Receipt,
+    WarningCircle,
     X,
 } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
+import { formatDateVi } from '../../utils/dateUtils.js';
 import {
     Button,
     EmptyState,
@@ -53,6 +56,8 @@ function formatHoldExpiry(isoInstant) {
 
 export default function BookingsView({
     bookings = [],
+    error = false,
+    onRetry,
     financialSummary = null,
     checkPermission,
     onQuickWalkInBooking,
@@ -69,7 +74,18 @@ export default function BookingsView({
     const [loadedCount, setLoadedCount] = useState(PAGE_SIZE);
     const [viewMode, setViewMode] = useState('paginate'); // 'paginate' | 'lazy'
     const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const [isRetrying, setIsRetrying] = useState(false);
     const sentinelRef = useRef(null);
+
+    const handleRetry = async () => {
+        if (!onRetry || isRetrying) return;
+        setIsRetrying(true);
+        try {
+            await onRetry();
+        } finally {
+            setIsRetrying(false);
+        }
+    };
 
     const canCheckInOut = Boolean(checkPermission?.('room_checkin_checkout'));
     const canCancel = Boolean(checkPermission?.('cancel_booking'));
@@ -347,6 +363,30 @@ export default function BookingsView({
 
     return (
         <div id="bookings-management" className="flex flex-col gap-5">
+            {/* Error Banner when cached bookings exist */}
+            {error && bookings.length > 0 && (
+                <div
+                    role="alert"
+                    className="bg-status-occupied-bg/60 border border-status-occupied-dot/30 rounded-card px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                >
+                    <div className="flex items-center gap-2.5 text-status-occupied-text font-body text-body-sm">
+                        <WarningCircle size={18} weight="fill" className="shrink-0" aria-hidden="true" />
+                        <span>Không thể cập nhật danh sách đơn đặt phòng mới nhất từ máy chủ.</span>
+                    </div>
+                    {onRetry && (
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            loading={isRetrying}
+                            leftIcon={<ArrowsClockwise size={15} weight="regular" aria-hidden="true" />}
+                            onClick={handleRetry}
+                        >
+                            Thử lại
+                        </Button>
+                    )}
+                </div>
+            )}
+
             {/* Pending Deposit Callout */}
             {canViewRev && pendingDepositCount > 0 && (
                 <div className="bg-status-pending-bg/60 border border-hairline rounded-card px-4 py-3 flex items-center gap-3">
@@ -416,6 +456,28 @@ export default function BookingsView({
             </div>
 
             {/* Responsive Bookings List + Pagination */}
+            {error && bookings.length === 0 ? (
+                <div className="bg-surface border border-hairline rounded-card p-6">
+                    <EmptyState
+                        icon={WarningCircle}
+                        title="Không thể tải danh sách đơn đặt phòng"
+                        description="Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại."
+                        action={
+                            onRetry ? (
+                                <Button
+                                    variant="primary"
+                                    size="md"
+                                    loading={isRetrying}
+                                    leftIcon={<ArrowsClockwise size={16} weight="regular" aria-hidden="true" />}
+                                    onClick={handleRetry}
+                                >
+                                    Thử lại
+                                </Button>
+                            ) : undefined
+                        }
+                    />
+                </div>
+            ) : (
             <div className="flex flex-col gap-3 md:gap-0 md:bg-surface md:border md:border-hairline md:rounded-card md:overflow-hidden">
                 {/* Desktop Table */}
                 <div
@@ -481,7 +543,7 @@ export default function BookingsView({
                                                 </div>
                                                 {(b.checkIn || b.checkOut) && (
                                                     <div className="font-mono text-[11px] text-on-surface-subtle tabular-nums mt-0.5">
-                                                        {b.checkIn || '---'} → {b.checkOut || '---'}
+                                                        {formatDateVi(b.checkIn)} → {formatDateVi(b.checkOut)}
                                                     </div>
                                                 )}
                                             </td>
@@ -636,7 +698,7 @@ export default function BookingsView({
                                         </p>
                                         {(b.checkIn || b.checkOut) && (
                                             <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                                                Lưu trú: {b.checkIn || '---'} – {b.checkOut || '---'}
+                                                Lưu trú: {formatDateVi(b.checkIn)} – {formatDateVi(b.checkOut)}
                                             </p>
                                         )}
                                     </div>
@@ -773,6 +835,7 @@ export default function BookingsView({
                     />
                 </div>
             </div>
+            )}
         </div>
     );
 }

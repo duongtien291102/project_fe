@@ -11,6 +11,8 @@ import { formatVND } from '../models/TransactionModel.js';
 import { generateDefaultHistoricalRevenue, buildDynamicHistoricalRevenue } from '../models/RevenueModel.js';
 import { ApiService } from '../models/ApiService.js';
 import { getAvatarInitials } from '../utils/avatarUtils.js';
+import { formatDateVi } from '../utils/dateUtils.js';
+import { getRoleDisplayName } from '../utils/displayLabels.js';
 
 const SESSION_HINT_KEY = 'grand_hotel_session_hint_v1';
 const AUTH_SYNC_CHANNEL = 'grand_hotel_auth_sync';
@@ -139,7 +141,7 @@ function normalizeAuthUser(authData) {
         avatar: authData.avatar || getAvatarInitials(displayName, 'U'),
         role: isStaffOrAdmin ? 'staff' : 'customer',
         roleId: resolvedRoleId,
-        roleName: authData.roleName || (isStaffOrAdmin ? resolvedRoleId : 'Khách Hàng'),
+        roleName: authData.roleName || (isStaffOrAdmin ? getRoleDisplayName(resolvedRoleId) : 'Khách Hàng'),
         roles,
         effectivePermissions: authData.effectivePermissions || {},
         hasAdminAccess: isStaffOrAdmin
@@ -154,7 +156,7 @@ export const ADMIN_TAB_TITLES = {
     'financial-ledger': 'Sổ Quỹ Thu Chi & Giao Dịch Tiền Tệ (VietQR, Tiền Mặt, Thẻ)',
     'users-management': 'Quản Trị Viên & Danh Sách Nhân Sự Nội Bộ',
     'permissions-config': 'Cấu Hình Ma Trận Phân Quyền Vai Trò',
-    'audit-logs': 'Nhật Ký Hoạt Động Hệ Thống (SysAdmin)'
+    'audit-logs': 'Nhật Ký Hoạt Động Hệ Thống'
 };
 
 const ADMIN_TAB_ORDER = Object.keys(ADMIN_TAB_TITLES);
@@ -189,18 +191,26 @@ function getCleanLandingUrl() {
 }
 
 export function useHotelController() {
-    // Global Models State (100% Real Data from Backend & MongoDB Atlas)
+    // Global Models State (Dữ liệu thực từ máy chủ hệ thống)
     const [rooms, setRooms] = useState([]);
+    const [roomsError, setRoomsError] = useState(false);
     const [availabilityRooms, setAvailabilityRooms] = useState([]);
     const [hasAvailabilityData, setHasAvailabilityData] = useState(false);
     const [isLoadingAvailability, setIsLoadingAvailability] = useState(false);
     const [bookings, setBookings] = useState([]);
+    const [bookingsError, setBookingsError] = useState(false);
     const [sagas, setSagas] = useState([]);
     const [isLoadingSagas, setIsLoadingSagas] = useState(false);
     const [auditLogs, setAuditLogs] = useState([]);
+    const [auditLogsError, setAuditLogsError] = useState(false);
     const [isLoadingAuditLogs, setIsLoadingAuditLogs] = useState(false);
     const [staffUsers, setStaffUsers] = useState([]);
+    const [staffError, setStaffError] = useState(false);
     const [rolesConfig, setRolesConfig] = useState([]);
+    const [rolesError, setRolesError] = useState(false);
+    const [confirmDialog, setConfirmDialog] = useState(null);
+    const [isConfirmLoading, setIsConfirmLoading] = useState(false);
+    const isConfirmRunningRef = useRef(false);
     const [activeStaffId, setActiveStaffId] = useState(() => StorageService.get(STORAGE_KEYS.ACTIVE_STAFF_ID, '') || '');
     const [transactions, setTransactions] = useState([]);
     const [financialSummary, setFinancialSummary] = useState(null);
@@ -280,13 +290,20 @@ export function useHotelController() {
         setCurrentUser(null);
         setActiveStaffId('');
         setBookings([]);
+        setBookingsError(false);
+        setRoomsError(false);
         setSagas([]);
+        setAuditLogs([]);
+        setAuditLogsError(false);
         setTransactions([]);
         setFinancialSummary(null);
         setFinancialSummaryError(false);
         setTransactionsPage(DEFAULT_TRANSACTIONS_PAGE);
         setStaffUsers([]);
+        setStaffError(false);
         setRolesConfig([]);
+        setRolesError(false);
+        setConfirmDialog(null);
         savedRolesSnapshotRef.current = new Map();
         setPendingBookingPayment(null);
         knownBookingIdsRef.current = new Set();
@@ -333,9 +350,40 @@ export function useHotelController() {
             knownBookingIdsRef.current = new Set(freshBookings.map(b => b.id).filter(Boolean));
             hasLoadedBookingsRef.current = true;
             setBookings(freshBookings);
+            setBookingsError(false);
             return freshBookings;
         }
+        setBookingsError(true);
         return null;
+    };
+
+    const openConfirmDialog = (config) => {
+        setConfirmDialog({
+            title: config.title || 'Xác nhận thao tác',
+            description: config.description || '',
+            confirmLabel: config.confirmLabel || 'Xác nhận',
+            cancelLabel: config.cancelLabel || 'Hủy bỏ',
+            tone: config.tone || 'danger',
+            onConfirm: config.onConfirm
+        });
+    };
+
+    const closeConfirmDialog = () => {
+        if (isConfirmRunningRef.current) return;
+        setConfirmDialog(null);
+    };
+
+    const handleConfirmDialogConfirm = async () => {
+        if (!confirmDialog || isConfirmRunningRef.current) return;
+        isConfirmRunningRef.current = true;
+        setIsConfirmLoading(true);
+        try {
+            await confirmDialog.onConfirm?.();
+        } finally {
+            isConfirmRunningRef.current = false;
+            setIsConfirmLoading(false);
+            setConfirmDialog(null);
+        }
     };
 
     const pushNotification = notif => {
@@ -352,7 +400,7 @@ export function useHotelController() {
         }
     };
 
-    // Live Sync with Backend Spring Boot & MongoDB Atlas (Auth-Aware)
+    // Đồng bộ dữ liệu trực tuyến với máy chủ (theo quyền phiên đăng nhập)
     async function syncAtlasData(knownUser = null, tokenOverride = null, options = {}) {
         const { notifyNewBookings = false, lightSync = false, forceFollowUp = false } = options;
         if (isSyncInFlightRef.current) {
@@ -379,8 +427,11 @@ export function useHotelController() {
                     const dbRooms = await dbRoomsPromise;
                     if (Array.isArray(dbRooms)) {
                         setRooms(dbRooms);
+                        setRoomsError(false);
                         setIsBackendConnected(true);
                         setLastSyncedAt(new Date());
+                    } else {
+                        setRoomsError(true);
                     }
                     return;
                 }
@@ -419,8 +470,11 @@ export function useHotelController() {
                         const dbRooms = await dbRoomsPromise;
                         if (Array.isArray(dbRooms)) {
                             setRooms(dbRooms);
+                            setRoomsError(false);
                             setIsBackendConnected(true);
                             setLastSyncedAt(new Date());
+                        } else {
+                            setRoomsError(true);
                         }
                         return;
                     }
@@ -435,8 +489,11 @@ export function useHotelController() {
                 const dbRooms = await dbRoomsPromise;
                 if (Array.isArray(dbRooms)) {
                     setRooms(dbRooms);
+                    setRoomsError(false);
                     setIsBackendConnected(true);
                     setLastSyncedAt(new Date());
+                } else {
+                    setRoomsError(true);
                 }
                 return;
             }
@@ -464,8 +521,14 @@ export function useHotelController() {
                 canFetchFinance ? ApiService.fetchFinancialSummary().catch(() => null) : Promise.resolve(null)
             ]);
 
-            if (Array.isArray(dbRooms)) setRooms(dbRooms);
+            if (Array.isArray(dbRooms)) {
+                setRooms(dbRooms);
+                setRoomsError(false);
+            } else {
+                setRoomsError(true);
+            }
             if (Array.isArray(dbBookings)) {
+                setBookingsError(false);
                 if (notifyNewBookings && hasLoadedBookingsRef.current && hasStaffAccess) {
                     const newPending = dbBookings.filter(
                         b => b && b.id && !knownBookingIdsRef.current.has(b.id) && b.status === 'Chờ check-in'
@@ -499,11 +562,16 @@ export function useHotelController() {
                 knownBookingIdsRef.current = new Set(dbBookings.map(b => b.id).filter(Boolean));
                 hasLoadedBookingsRef.current = true;
                 setBookings(dbBookings);
+            } else {
+                setBookingsError(true);
             }
             if (Array.isArray(dbRoles)) {
                 const dedupedRoles = dedupeRoles(dbRoles);
                 setRolesConfig(dedupedRoles);
+                setRolesError(false);
                 savedRolesSnapshotRef.current = buildRolesSnapshot(dedupedRoles);
+            } else if (canFetchRolesOrStaff && !lightSync) {
+                setRolesError(true);
             }
             if (canFetchFinance) {
                 if (dbFinancialSummary) {
@@ -591,9 +659,12 @@ export function useHotelController() {
             }
             if (Array.isArray(dbStaff)) {
                 setStaffUsers(dbStaff);
+                setStaffError(false);
                 if (effectiveUser?.id) {
                     setActiveStaffId(prev => (checkIsSysAdmin(effectiveUser) && prev) ? prev : effectiveUser.id);
                 }
+            } else if (canFetchRolesOrStaff && !lightSync) {
+                setStaffError(true);
             }
 
             if (dbRooms || dbBookings || dbTransactions || dbStaff || dbRoles || dbFinancialSummary) {
@@ -601,8 +672,12 @@ export function useHotelController() {
                 setLastSyncedAt(new Date());
             }
         } catch (err) {
+            setRoomsError(true);
+            if (currentUserRef.current) {
+                setBookingsError(true);
+            }
             if (import.meta.env.DEV) {
-                console.warn('[useHotelController] Lỗi nạp dữ liệu từ Atlas:', err);
+                console.warn('[useHotelController] Lỗi nạp dữ liệu:', err);
             }
         } finally {
             setIsSyncing(false);
@@ -658,13 +733,18 @@ export function useHotelController() {
 
                     if (prevUser && prevUser.id !== nextUser.id) {
                         setBookings([]);
+                        setBookingsError(false);
                         setSagas([]);
+                        setAuditLogs([]);
+                        setAuditLogsError(false);
                         setTransactions([]);
                         setFinancialSummary(null);
                         setFinancialSummaryError(false);
                         setTransactionsPage(DEFAULT_TRANSACTIONS_PAGE);
                         setStaffUsers([]);
+                        setStaffError(false);
                         setRolesConfig([]);
+                        setRolesError(false);
                         savedRolesSnapshotRef.current = new Map();
                         setPendingBookingPayment(null);
                         knownBookingIdsRef.current = new Set();
@@ -1043,7 +1123,7 @@ export function useHotelController() {
                         if (d.userId && currentUserRef.current?.id === d.userId) {
                             addToast(
                                 'Phòng danh sách chờ đã trống!',
-                                `Phòng ${d.roomId} (${d.checkIn} → ${d.checkOut}) đang dành ưu tiên 10 phút cho bạn. Hãy đặt ngay!`,
+                                `Phòng ${d.roomId} (${formatDateVi(d.checkIn)} → ${formatDateVi(d.checkOut)}) đang dành ưu tiên 10 phút cho quý khách. Vui lòng đặt ngay!`,
                                 'success'
                             );
                             fetchAvailability();
@@ -1385,12 +1465,45 @@ export function useHotelController() {
             const data = await ApiService.getAuditLogs(params);
             if (Array.isArray(data)) {
                 setAuditLogs(data);
+                setAuditLogsError(false);
                 return data;
             }
+            setAuditLogsError(true);
             return null;
         } finally {
             setIsLoadingAuditLogs(false);
         }
+    };
+
+    const retryStaff = async () => {
+        const dbStaff = await ApiService.getStaff();
+        if (Array.isArray(dbStaff)) {
+            setStaffUsers(dbStaff);
+            setStaffError(false);
+            return dbStaff;
+        }
+        setStaffError(true);
+        return null;
+    };
+
+    const retryRoles = async () => {
+        const dbRoles = await ApiService.getRoles();
+        if (Array.isArray(dbRoles)) {
+            const dedupedRoles = dedupeRoles(dbRoles);
+            setRolesConfig(dedupedRoles);
+            setRolesError(false);
+            savedRolesSnapshotRef.current = buildRolesSnapshot(dedupedRoles);
+            return dedupedRoles;
+        }
+        setRolesError(true);
+        return null;
+    };
+
+    const retryRoomsAndBookings = async () => {
+        await syncAtlasData(currentUserRef.current, authTokenRef.current, {
+            notifyNewBookings: false,
+            lightSync: true
+        });
     };
 
     useEffect(() => {
@@ -1644,8 +1757,8 @@ export function useHotelController() {
             return res;
         }
         addToast(
-            'Đã vào danh sách chờ (Waitlist)',
-            `Bạn sẽ nhận ưu tiên 10 phút khi Phòng ${roomId} (${checkIn} → ${checkOut}) có chỗ trống.`,
+            'Đã vào danh sách chờ',
+            `Quý khách sẽ nhận ưu tiên 10 phút khi Phòng ${roomId} (${formatDateVi(checkIn)} → ${formatDateVi(checkOut)}) có chỗ trống.`,
             'success'
         );
         return res;
@@ -2244,9 +2357,7 @@ export function useHotelController() {
         return { ok: true, data: saved };
     };
 
-    const handleCancelBooking = async bookingId => {
-        if (!confirm(`Quý quản lý có chắc chắn muốn hủy đơn đặt ${bookingId}?`)) return;
-
+    const executeCancelBooking = async bookingId => {
         const b = bookings.find(item => item.id === bookingId);
         if (!b) return;
 
@@ -2276,6 +2387,17 @@ export function useHotelController() {
             lightSync: true
         });
         fetchAvailability();
+    };
+
+    const handleCancelBooking = bookingId => {
+        openConfirmDialog({
+            title: 'Hủy đơn đặt phòng?',
+            description: `Bạn có chắc chắn muốn hủy đơn đặt ${bookingId}? Phòng sẽ được mở lại sau khi xác nhận.`,
+            confirmLabel: 'Hủy đơn',
+            cancelLabel: 'Quay lại',
+            tone: 'danger',
+            onConfirm: () => executeCancelBooking(bookingId)
+        });
     };
 
     const handleOpenCheckoutModal = roomId => {
@@ -2618,7 +2740,7 @@ export function useHotelController() {
             if (currentUser && (currentUser.staffId === staffPayload.editId || currentUser.id === staffPayload.editId || currentUser.email === staffPayload.email)) {
                 if (staffPayload.status === 'locked') {
                     clearLocalAuthState();
-                    addToast('Tài khoản bị khóa', 'Tài khoản của bạn đã bị Sysadmin tạm khóa.', 'danger');
+                    addToast('Tài khoản bị khóa', 'Tài khoản của bạn đã bị quản trị viên hệ thống tạm khóa.', 'danger');
                 } else {
                     setCurrentUser(prev => ({
                         ...prev,
@@ -2668,18 +2790,21 @@ export function useHotelController() {
             const saved = await ApiService.saveStaff(newStaffPayload);
             if (saved) {
                 setStaffUsers(prev => [...prev, saved]);
-                addToast('Thêm nhân sự thành công', `Đã cấp tài khoản cho ${staffPayload.name} (${saved.id || newId}).`, 'success');
-            } else {
-                addToast('Lỗi lưu nhân sự', 'Không thể lưu thông tin nhân sự mới lên máy chủ.', 'danger');
+                addToast('Thêm nhân sự thành công', `Đã cấp tài khoản cho ${staffPayload.name}.`, 'success');
+                closeModal();
+                return { ok: true, data: saved };
             }
+            addToast('Lỗi lưu nhân sự', 'Không thể lưu thông tin nhân sự mới lên máy chủ.', 'danger');
+            return { ok: false };
         }
         closeModal();
+        return { ok: true };
     };
 
     const handleToggleStaffStatus = async staffId => {
         const updated = await ApiService.toggleStaffStatus(staffId);
         if (!updated) {
-            addToast('Thao tác bị từ chối', 'Không thể thay đổi trạng thái tài khoản này (tài khoản SysAdmin được bảo vệ hoặc thiếu quyền).', 'danger');
+            addToast('Thao tác bị từ chối', 'Không thể thay đổi trạng thái tài khoản này (tài khoản Quản trị hệ thống được bảo vệ hoặc bạn chưa đủ quyền).', 'danger');
             return;
         }
         setStaffUsers(prev =>
@@ -2689,7 +2814,7 @@ export function useHotelController() {
                     if (currentUser && (currentUser.staffId === staffId || currentUser.id === staffId) && newStatus === 'locked') {
                         setCurrentUser(null);
                         setViewMode('landing');
-                        addToast('Tài khoản bị khóa', 'Tài khoản của bạn đã bị Sysadmin tạm khóa.', 'danger');
+                        addToast('Tài khoản bị khóa', 'Tài khoản của bạn đã bị quản trị viên hệ thống tạm khóa.', 'danger');
                     }
                     return { ...s, ...updated, status: newStatus, active: newStatus === 'active' };
                 }
@@ -2699,26 +2824,41 @@ export function useHotelController() {
         addToast('Đổi trạng thái tài khoản', 'Trạng thái nhân sự đã được cập nhật.', 'info');
     };
 
-    const handleDeleteStaffUser = async staffId => {
-        if (!confirm(`Bạn có chắc muốn xóa tài khoản nhân viên ${staffId} khỏi hệ thống?`)) return;
+    const executeDeleteStaffUser = async staffId => {
         const ok = await ApiService.deleteStaff(staffId);
         if (!ok) {
-            addToast('Thao tác bị từ chối', 'Không thể xóa tài khoản nhân sự này (tài khoản SysAdmin được bảo vệ hoặc thiếu quyền).', 'danger');
-            return;
+            addToast('Thao tác bị từ chối', 'Không thể xóa tài khoản nhân sự này (tài khoản Quản trị hệ thống được bảo vệ hoặc bạn chưa đủ quyền).', 'danger');
+            return { ok: false };
         }
         setStaffUsers(prev => prev.filter(s => s.id !== staffId));
         if (currentUser && (currentUser.staffId === staffId || currentUser.id === staffId)) {
             setCurrentUser(prev => ({ ...prev, role: 'customer', hasAdminAccess: false, staffId: null }));
             setViewMode('landing');
-            addToast('Quyền hạn thay đổi', 'Tài khoản của bạn đã bị Sysadmin thu hồi quyền quản trị.', 'warning');
+            addToast('Quyền hạn thay đổi', 'Tài khoản của bạn đã bị thu hồi quyền quản trị.', 'warning');
         }
-        addToast('Đã xóa nhân sự', `Đã gỡ bỏ tài khoản ${staffId}.`, 'info');
+        addToast('Đã xóa nhân sự', 'Đã gỡ bỏ tài khoản nhân sự khỏi hệ thống.', 'info');
+        return { ok: true };
+    };
+
+    const handleDeleteStaffUser = (staffId, options = {}) => {
+        if (options?.skipConfirm) {
+            return executeDeleteStaffUser(staffId);
+        }
+        openConfirmDialog({
+            title: 'Xóa tài khoản nhân sự?',
+            description: 'Bạn có chắc chắn muốn xóa tài khoản nhân sự này khỏi hệ thống? Thao tác này không thể hoàn tác.',
+            confirmLabel: 'Xóa nhân sự',
+            cancelLabel: 'Hủy bỏ',
+            tone: 'danger',
+            onConfirm: () => executeDeleteStaffUser(staffId)
+        });
+        return Promise.resolve({ ok: true, pendingConfirm: true });
     };
 
     const handleSetViewMode = mode => {
         if (mode === 'admin') {
             if (!hasUserAdminAccess(currentUser)) {
-                addToast('Từ chối truy cập', 'Bạn không được Sysadmin cấp quyền vào trang quản trị.', 'danger');
+                addToast('Từ chối truy cập', 'Bạn chưa được cấp quyền vào trang quản trị.', 'danger');
                 return;
             }
             setSelectedRoomId(null);
@@ -2821,22 +2961,34 @@ export function useHotelController() {
         }));
     };
 
-    const handleResetRolesMatrix = async () => {
-        if (confirm('Tải lại ma trận phân quyền từ cơ sở dữ liệu MongoDB Atlas?')) {
-            try {
-                const dbRoles = await ApiService.getRoles();
-                if (Array.isArray(dbRoles)) {
-                    const dedupedRoles = dedupeRoles(dbRoles);
-                    setRolesConfig(dedupedRoles);
-                    savedRolesSnapshotRef.current = buildRolesSnapshot(dedupedRoles);
-                    addToast('Đã đồng bộ', 'Ma trận quyền đã được tải mới nhất từ MongoDB Atlas.', 'info');
-                }
-            } catch (err) {
-                if (import.meta.env.DEV) {
-                    console.error('Lỗi tải roles:', err);
+    const handleResetRolesMatrix = () => {
+        openConfirmDialog({
+            title: 'Khôi phục ma trận phân quyền?',
+            description: 'Bạn có chắc chắn muốn tải lại ma trận phân quyền mới nhất từ hệ thống? Các thay đổi chưa lưu sẽ bị bỏ qua.',
+            confirmLabel: 'Tải lại cấu hình',
+            cancelLabel: 'Hủy bỏ',
+            tone: 'warning',
+            onConfirm: async () => {
+                try {
+                    const dbRoles = await ApiService.getRoles();
+                    if (Array.isArray(dbRoles)) {
+                        const dedupedRoles = dedupeRoles(dbRoles);
+                        setRolesConfig(dedupedRoles);
+                        setRolesError(false);
+                        savedRolesSnapshotRef.current = buildRolesSnapshot(dedupedRoles);
+                        addToast('Đã đồng bộ', 'Ma trận quyền đã được tải mới nhất từ hệ thống.', 'info');
+                    } else {
+                        setRolesError(true);
+                        addToast('Tải lại thất bại', 'Không thể tải ma trận quyền từ hệ thống. Vui lòng thử lại.', 'danger');
+                    }
+                } catch (err) {
+                    setRolesError(true);
+                    if (import.meta.env.DEV) {
+                        console.error('Lỗi tải roles:', err);
+                    }
                 }
             }
-        }
+        });
     };
 
     const handleSavePermissions = async () => {
@@ -2893,7 +3045,7 @@ export function useHotelController() {
 
             addToast(
                 'Cấu hình thành công',
-                `Đã lưu ${succeeded.length} vai trò thay đổi vào cơ sở dữ liệu MongoDB Atlas.`,
+                `Đã lưu ${succeeded.length} vai trò thay đổi vào hệ thống.`,
                 'success'
             );
             return { ok: true, updatedCount: succeeded.length, failedCount: 0 };
@@ -2903,15 +3055,22 @@ export function useHotelController() {
     };
 
     // Business Logic: System Reset / Sync
-    const handleResetDemoData = async () => {
-        if (confirm('Tải lại và đồng bộ toàn bộ dữ liệu mới nhất trực tiếp từ cơ sở dữ liệu MongoDB Atlas?')) {
-            await syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: false });
-            await fetchAvailability();
-            if (adminTabRef.current === 'saga-monitor') {
-                await fetchSagas();
+    const handleResetDemoData = () => {
+        openConfirmDialog({
+            title: 'Đồng bộ lại toàn bộ dữ liệu?',
+            description: 'Bạn có chắc chắn muốn tải lại và đồng bộ toàn bộ dữ liệu mới nhất từ hệ thống?',
+            confirmLabel: 'Đồng bộ ngay',
+            cancelLabel: 'Hủy bỏ',
+            tone: 'primary',
+            onConfirm: async () => {
+                await syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: false });
+                await fetchAvailability();
+                if (adminTabRef.current === 'saga-monitor') {
+                    await fetchSagas();
+                }
+                addToast('Đồng bộ thành công', 'Đã tải toàn bộ dữ liệu mới nhất từ hệ thống!', 'success');
             }
-            addToast('Đồng bộ thành công', 'Đã tải toàn bộ dữ liệu thời gian thực từ MongoDB Atlas!', 'success');
-        }
+        });
     };
 
     const handleManualRefresh = async () => {
@@ -3015,17 +3174,24 @@ export function useHotelController() {
     return {
         // State
         rooms,
+        roomsError,
         availabilityRooms,
         hasAvailabilityData,
         isLoadingAvailability,
         bookings,
+        bookingsError,
         sagas,
         isLoadingSagas,
         auditLogs,
+        auditLogsError,
         isLoadingAuditLogs,
         pendingBookingPayment,
         staffUsers,
+        staffError,
         rolesConfig,
+        rolesError,
+        confirmDialog,
+        isConfirmLoading,
         activeStaffId,
         transactions,
         financialSummary,
@@ -3073,6 +3239,12 @@ export function useHotelController() {
         fetchTransactionsPaged,
         fetchSagas,
         fetchAuditLogs,
+        retryBookings: refreshBookingsList,
+        retryRoomsAndBookings,
+        retryStaff,
+        retryRoles,
+        closeConfirmDialog,
+        handleConfirmDialogConfirm,
         handleSearch,
         handleApplySuggestedDates,
         handleLoginSuccess,

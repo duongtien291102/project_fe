@@ -3,7 +3,14 @@ import {
     ArrowsClockwise,
     ClockCounterClockwise,
     MagnifyingGlass,
+    WarningCircle,
 } from '@phosphor-icons/react';
+import {
+    getAuditActionLabel,
+    getRoleDisplayName,
+    sanitizeEntityIdForDisplay,
+    sanitizeTechnicalCopy,
+} from '../../utils/displayLabels.js';
 import {
     Button,
     EmptyState,
@@ -20,7 +27,7 @@ const ENTITY_OPTIONS = [
     { value: 'BOOKING', label: 'Đặt phòng' },
     { value: 'TRANSACTION', label: 'Sổ quỹ / Giao dịch' },
     { value: 'STAFF', label: 'Nhân sự' },
-    { value: 'ROLE', label: 'Phân quyền RBAC' },
+    { value: 'ROLE', label: 'Phân quyền' },
 ];
 
 const ENTITY_LABELS = {
@@ -47,6 +54,8 @@ function formatLogTime(value) {
 
 export default function AuditLogsView({
     auditLogs = [],
+    rolesConfig = [],
+    error = false,
     isLoading = false,
     onRefresh,
 }) {
@@ -61,15 +70,19 @@ export default function AuditLogsView({
                 return false;
             }
             if (!q) return true;
+            const actionLabel = getAuditActionLabel(item.action);
+            const cleanedSummary = sanitizeTechnicalCopy(item.summary, rolesConfig);
+            const safeEntityId = sanitizeEntityIdForDisplay(item.entityId);
             return (
                 (item.actorUsername || '').toLowerCase().includes(q) ||
                 (item.actorName || '').toLowerCase().includes(q) ||
+                actionLabel.toLowerCase().includes(q) ||
                 (item.action || '').toLowerCase().includes(q) ||
-                (item.entityId || '').toLowerCase().includes(q) ||
-                (item.summary || '').toLowerCase().includes(q)
+                safeEntityId.toLowerCase().includes(q) ||
+                cleanedSummary.toLowerCase().includes(q)
             );
         });
-    }, [auditLogs, entityFilter, searchText]);
+    }, [auditLogs, entityFilter, searchText, rolesConfig]);
 
     useEffect(() => {
         setCurrentPage(1);
@@ -101,6 +114,30 @@ export default function AuditLogsView({
 
     return (
         <div className="flex flex-col gap-5">
+            {/* Error Banner when cached logs exist */}
+            {error && auditLogs.length > 0 && (
+                <div
+                    role="alert"
+                    className="bg-status-occupied-bg/60 border border-status-occupied-dot/30 rounded-card px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                >
+                    <div className="flex items-center gap-2.5 text-status-occupied-text font-body text-body-sm">
+                        <WarningCircle size={18} weight="fill" className="shrink-0" aria-hidden="true" />
+                        <span>Không thể tải nhật ký hoạt động mới nhất từ máy chủ.</span>
+                    </div>
+                    {onRefresh && (
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            loading={isLoading}
+                            leftIcon={<ArrowsClockwise size={15} weight="regular" aria-hidden="true" />}
+                            onClick={() => onRefresh()}
+                        >
+                            Thử lại
+                        </Button>
+                    )}
+                </div>
+            )}
+
             {/* Filter & Toolbar */}
             <div className="bg-surface border border-hairline rounded-card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-card">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
@@ -154,7 +191,28 @@ export default function AuditLogsView({
 
             {/* Responsive Audit Logs List + Pagination */}
             <div className="flex flex-col gap-3 md:gap-0 md:bg-surface md:border md:border-hairline md:rounded-card md:overflow-hidden md:shadow-card">
-                {isLoading && auditLogs.length === 0 ? (
+                {error && auditLogs.length === 0 ? (
+                    <div className="bg-surface border border-hairline rounded-card md:border-0 md:rounded-none p-8">
+                        <EmptyState
+                            icon={WarningCircle}
+                            title="Không thể tải nhật ký hoạt động"
+                            description="Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại."
+                            action={
+                                onRefresh ? (
+                                    <Button
+                                        variant="primary"
+                                        size="md"
+                                        loading={isLoading}
+                                        leftIcon={<ArrowsClockwise size={16} weight="regular" aria-hidden="true" />}
+                                        onClick={() => onRefresh()}
+                                    >
+                                        Thử lại
+                                    </Button>
+                                ) : undefined
+                            }
+                        />
+                    </div>
+                ) : isLoading && auditLogs.length === 0 ? (
                     <div className="bg-surface border border-hairline rounded-card md:border-0 md:rounded-none p-6 flex flex-col gap-3">
                         <SkeletonBlock className="h-10 w-full" />
                         <SkeletonBlock className="h-10 w-full" />
@@ -202,9 +260,15 @@ export default function AuditLogsView({
                                 <tbody className="divide-y divide-hairline">
                                     {visibleLogs.map(log => {
                                         const badge = ENTITY_LABELS[(log.entityType || '').toUpperCase()] || {
-                                            label: log.entityType || 'Khác',
+                                            label: 'Khác',
                                             tone: 'neutral',
                                         };
+                                        const actionLabel = getAuditActionLabel(log.action);
+                                        const roleLabel = log.actorRole
+                                            ? getRoleDisplayName(log.actorRole, rolesConfig)
+                                            : '';
+                                        const safeEntityId = sanitizeEntityIdForDisplay(log.entityId);
+                                        const cleanedSummary = sanitizeTechnicalCopy(log.summary, rolesConfig);
                                         return (
                                             <tr key={log.id} className="hover:bg-canvas/50 transition-colors">
                                                 <td className="py-3 px-4 font-mono text-mono-xs text-on-surface-muted whitespace-nowrap tabular-nums">
@@ -215,9 +279,9 @@ export default function AuditLogsView({
                                                         <span className="font-body text-[14px] font-medium text-on-surface">
                                                             {log.actorName || log.actorUsername || 'Hệ thống'}
                                                         </span>
-                                                        <span className="font-mono text-mono-xs text-on-surface-subtle">
-                                                            @{log.actorUsername || 'system'}
-                                                            {log.actorRole ? ` · ${log.actorRole}` : ''}
+                                                        <span className="font-body text-[12px] text-on-surface-subtle">
+                                                            {log.actorUsername ? `@${log.actorUsername}` : 'Hệ thống'}
+                                                            {roleLabel ? ` · ${roleLabel}` : ''}
                                                         </span>
                                                     </div>
                                                 </td>
@@ -225,19 +289,20 @@ export default function AuditLogsView({
                                                     <StatusPill tone={badge.tone} label={badge.label} />
                                                 </td>
                                                 <td className="py-3 px-4 whitespace-nowrap">
-                                                    <span className="font-mono text-mono-xs px-2 py-1 rounded bg-surface-recessed text-on-surface">
-                                                        {log.action}
+                                                    <span className="font-label text-[12px] font-medium px-2.5 py-1 rounded-full bg-surface-recessed text-on-surface">
+                                                        {actionLabel}
                                                     </span>
                                                 </td>
                                                 <td className="py-3 px-4">
                                                     <div className="flex flex-col gap-0.5">
                                                         <span className="font-body text-[14px] text-on-surface">
-                                                            {log.summary || '---'}
+                                                            {cleanedSummary || '---'}
                                                         </span>
-                                                        {log.entityId && (
+                                                        {(safeEntityId || log.ipAddress) && (
                                                             <span className="font-mono text-mono-xs text-on-surface-subtle">
-                                                                Mã: {log.entityId}
-                                                                {log.ipAddress ? ` · IP: ${log.ipAddress}` : ''}
+                                                                {safeEntityId ? `Mã: ${safeEntityId}` : ''}
+                                                                {safeEntityId && log.ipAddress ? ' · ' : ''}
+                                                                {log.ipAddress ? `IP: ${log.ipAddress}` : ''}
                                                             </span>
                                                         )}
                                                     </div>
@@ -253,9 +318,15 @@ export default function AuditLogsView({
                         <div className="md:hidden flex flex-col gap-3">
                             {visibleLogs.map(log => {
                                 const badge = ENTITY_LABELS[(log.entityType || '').toUpperCase()] || {
-                                    label: log.entityType || 'Khác',
+                                    label: 'Khác',
                                     tone: 'neutral',
                                 };
+                                const actionLabel = getAuditActionLabel(log.action);
+                                const roleLabel = log.actorRole
+                                    ? getRoleDisplayName(log.actorRole, rolesConfig)
+                                    : '';
+                                const safeEntityId = sanitizeEntityIdForDisplay(log.entityId);
+                                const cleanedSummary = sanitizeTechnicalCopy(log.summary, rolesConfig);
                                 return (
                                     <article
                                         key={log.id}
@@ -269,27 +340,27 @@ export default function AuditLogsView({
                                         </div>
 
                                         <div>
-                                            <span className="inline-block font-mono text-[11px] px-2 py-0.5 rounded bg-surface-recessed text-on-surface font-medium break-all">
-                                                {log.action}
+                                            <span className="inline-block font-label text-[12px] px-2.5 py-0.5 rounded-full bg-surface-recessed text-on-surface font-medium">
+                                                {actionLabel}
                                             </span>
                                         </div>
 
                                         <p className="font-body text-body-sm text-on-surface break-words">
-                                            {log.summary || '---'}
+                                            {cleanedSummary || '---'}
                                         </p>
 
                                         <div className="pt-2 border-t border-hairline flex flex-col gap-1">
                                             <div className="font-body text-[13px] font-medium text-on-surface">
                                                 {log.actorName || log.actorUsername || 'Hệ thống'}{' '}
-                                                <span className="font-mono text-[11px] font-normal text-on-surface-subtle">
-                                                    @{log.actorUsername || 'system'}
-                                                    {log.actorRole ? ` · ${log.actorRole}` : ''}
+                                                <span className="font-body text-[12px] font-normal text-on-surface-subtle">
+                                                    {log.actorUsername ? `@${log.actorUsername}` : ''}
+                                                    {roleLabel ? ` · ${roleLabel}` : ''}
                                                 </span>
                                             </div>
-                                            {(log.entityId || log.ipAddress) && (
+                                            {(safeEntityId || log.ipAddress) && (
                                                 <div className="font-mono text-[11px] text-on-surface-subtle break-all">
-                                                    {log.entityId ? `Mã: ${log.entityId}` : ''}
-                                                    {log.entityId && log.ipAddress ? ' · ' : ''}
+                                                    {safeEntityId ? `Mã: ${safeEntityId}` : ''}
+                                                    {safeEntityId && log.ipAddress ? ' · ' : ''}
                                                     {log.ipAddress ? `IP: ${log.ipAddress}` : ''}
                                                 </div>
                                             )}

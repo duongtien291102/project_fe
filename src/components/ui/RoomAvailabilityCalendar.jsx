@@ -6,6 +6,7 @@ import {
     WarningCircle,
 } from '@phosphor-icons/react';
 import { ApiService } from '../../models/ApiService.js';
+import { formatDateVi } from '../../utils/dateUtils.js';
 
 const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
@@ -398,7 +399,7 @@ export function RoomAvailabilityCalendar({
                             ? 'Đang giữ chỗ chờ VietQR'
                             : isPast
                                 ? 'Ngày đã qua'
-                                : iso;
+                                : formatDateVi(iso);
 
                     return (
                         <button
@@ -407,7 +408,7 @@ export function RoomAvailabilityCalendar({
                             disabled={isDisabled}
                             onClick={() => handleDayClick(iso)}
                             title={cellTitle}
-                            aria-label={`Ngày ${iso}${isBooked ? ' - Đã đặt' : isHeld ? ' - Đang giữ chỗ' : ''}`}
+                            aria-label={`Ngày ${formatDateVi(iso)}${isBooked ? ' - Đã đặt' : isHeld ? ' - Đang giữ chỗ' : ''}`}
                             aria-pressed={isSelectedEndpoint || isSelectedMiddle}
                             className={[
                                 'h-9 rounded-control border font-mono text-[12px] leading-[16px] tabular-nums flex items-center justify-center transition-colors duration-150',
@@ -426,7 +427,7 @@ export function RoomAvailabilityCalendar({
             {/* Interactive Prompt / Validation Feedback */}
             {pendingStart && !warningMsg && (
                 <p className="font-body text-[12px] leading-[16px] text-primary">
-                    {`Đang chọn nhận phòng ${pendingStart} — chạm vào ngày trả phòng tiếp theo.`}
+                    {`Đang chọn nhận phòng ${formatDateVi(pendingStart)} — chạm vào ngày trả phòng tiếp theo.`}
                 </p>
             )}
             {warningMsg && (

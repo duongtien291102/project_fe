@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { CarProfile, IdentificationCard, QrCode } from '@phosphor-icons/react';
+import { HOTEL_BANK_CONFIG } from '../../models/TransactionModel.js';
 
 export default function AmenitiesBentoView() {
     return (
@@ -61,7 +62,7 @@ export default function AmenitiesBentoView() {
                             </h3>
                             <p className="font-body text-body-sm text-on-surface-muted text-pretty">
                                 Chuyển khoản trực tiếp qua mã QR động MB Bank (
-                                <span className="font-mono text-on-surface tabular-nums">098888899</span>
+                                <span className="font-mono text-on-surface tabular-nums">{HOTEL_BANK_CONFIG.accountNo}</span>
                                 ) với mức cọc 50% hoặc 100%, không phụ phí thẻ.
                             </p>
                         </div>

@@ -28,6 +28,7 @@ import {
     Wine,
 } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
+import { formatDateVi } from '../../utils/dateUtils.js';
 import {
     Button,
     ModalShell,
@@ -176,7 +177,7 @@ function renderAvailabilityBanner(state, room) {
                         <>
                             {' · Có thể nhận phòng lại từ '}
                             <span className="font-mono font-semibold tabular-nums">
-                                {room.nextAvailableDate}
+                                {formatDateVi(room.nextAvailableDate)}
                             </span>
                         </>
                     ) : null}
@@ -195,7 +196,7 @@ function renderAvailabilityBanner(state, room) {
                         <>
                             {' · Sẵn sàng lại từ '}
                             <span className="font-mono font-semibold tabular-nums">
-                                {room.nextAvailableDate}
+                                {formatDateVi(room.nextAvailableDate)}
                             </span>
                         </>
                     ) : null}
@@ -222,7 +223,7 @@ function renderAvailabilityBanner(state, room) {
                     <>
                         {' · Trống lại từ '}
                         <span className="font-mono font-semibold text-on-surface tabular-nums">
-                            {room.nextAvailableDate}
+                            {formatDateVi(room.nextAvailableDate)}
                         </span>
                     </>
                 ) : (
@@ -393,7 +394,7 @@ export default function RoomDetailModal({
                 ) : liveRoom.nextAvailableDate ? (
                     <>
                         <Button variant="primary" size="md" onClick={handlePickSuggestedDate}>
-                            {`Đổi sang ${liveRoom.nextAvailableDate}`}
+                            {`Đổi sang ${formatDateVi(liveRoom.nextAvailableDate)}`}
                         </Button>
                         <Button
                             variant="secondary"
@@ -539,7 +540,7 @@ export default function RoomDetailModal({
                                 Khoảng lưu trú
                             </span>
                             <span className="font-mono text-mono-xs font-semibold text-on-surface tabular-nums whitespace-nowrap">
-                                {`${selectedRange.checkIn} → ${selectedRange.checkOut} · ${nights} đêm`}
+                                {`${formatDateVi(selectedRange.checkIn)} → ${formatDateVi(selectedRange.checkOut)} · ${nights} đêm`}
                             </span>
                         </div>
 

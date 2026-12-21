@@ -67,6 +67,8 @@ function daysBetweenIso(isoA, isoB) {
 export default function RoomsView({
     rooms = [],
     bookings = [],
+    timelineError = false,
+    onRetryTimeline,
     checkPermission,
     onOpenNewRoomModal,
     onOpenEditRoomModal,
@@ -577,8 +579,8 @@ export default function RoomsView({
                             ].join(' ')}
                         >
                             <CalendarBlank size={16} weight="regular" aria-hidden="true" />
-                            <span className="sm:hidden">Timeline 14 ngày</span>
-                            <span className="hidden sm:inline">Lịch phòng 14 ngày (Timeline)</span>
+                            <span className="sm:hidden">Lịch 14 ngày</span>
+                            <span className="hidden sm:inline">Lịch phòng 14 ngày</span>
                         </button>
                     </div>
 
@@ -600,6 +602,8 @@ export default function RoomsView({
                 <RoomTimelineView
                     rooms={filteredRooms}
                     bookings={bookings}
+                    error={timelineError}
+                    onRetry={onRetryTimeline}
                     onConfirmCheckIn={onConfirmCheckIn}
                     onOpenCheckoutModal={onOpenCheckoutModal}
                     onCancelBooking={onCancelBooking}

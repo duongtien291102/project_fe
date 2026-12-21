@@ -39,12 +39,6 @@ export const PERMISSION_GROUPS = [
             { key: 'manage_staff', label: 'Thêm, sửa, khóa tài khoản nhân viên', desc: 'Gán vai trò và quản lý tài khoản nhân viên' },
             { key: 'config_permissions', label: 'Cấu hình chi tiết ma trận quyền hạn', desc: 'Bật/tắt các quyền của từng vai trò' }
         ]
-    },
-    {
-        groupName: '6. Quản Trị Hệ Thống',
-        permissions: [
-            { key: 'system_reset', label: 'Khôi phục dữ liệu gốc hệ thống', desc: 'Reset dữ liệu mẫu của khách sạn' }
-        ]
     }
 ];
 

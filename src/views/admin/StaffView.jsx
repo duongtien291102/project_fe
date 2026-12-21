@@ -5,6 +5,7 @@
 
 import React, { useMemo, useState } from 'react';
 import {
+    ArrowsClockwise,
     Clock,
     EnvelopeSimple,
     LockSimple,
@@ -15,9 +16,11 @@ import {
     Trash,
     UserPlus,
     UsersThree,
+    WarningCircle,
 } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
 import { getAvatarInitials } from '../../utils/avatarUtils.js';
+import { getRoleDisplayName, sanitizeEntityIdForDisplay } from '../../utils/displayLabels.js';
 import { Button, ConfirmDialog, EmptyState, StatusPill } from '../../components/ui/index.js';
 
 function resolveStaffRole(staff, rolesConfig) {
@@ -37,15 +40,23 @@ function resolveStaffRole(staff, rolesConfig) {
         sRoleId,
         role: matched || {
             id: sRoleId || 'STAFF',
-            name: sRoleId || 'Nhân sự',
+            name: getRoleDisplayName(sRoleId, rolesConfig),
             badgeColor: '#52525B',
         },
     };
 }
 
+function getSafeStaffCode(staff) {
+    const safeId = sanitizeEntityIdForDisplay(staff?.id);
+    if (safeId) return safeId;
+    return staff?.username ? `@${staff.username}` : '';
+}
+
 export default function StaffView({
     staffUsers = [],
     rolesConfig = [],
+    error = false,
+    onRetry,
     checkPermission,
     onOpenAddStaffModal,
     onOpenEditStaffModal,
@@ -57,6 +68,17 @@ export default function StaffView({
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [confirmAction, setConfirmAction] = useState(null); // { type: 'toggle' | 'delete', staff, isLocked, displayName }
     const [isProcessingAction, setIsProcessingAction] = useState(false);
+    const [isRetrying, setIsRetrying] = useState(false);
+
+    const handleRetry = async () => {
+        if (!onRetry || isRetrying) return;
+        setIsRetrying(true);
+        try {
+            await onRetry();
+        } finally {
+            setIsRetrying(false);
+        }
+    };
 
     const canManageStaff = Boolean(checkPermission?.('manage_staff'));
 
@@ -68,7 +90,7 @@ export default function StaffView({
             seen.add(canonicalId);
             acc.push({
                 id: canonicalId,
-                name: role.name || canonicalId,
+                name: role.name && !/^ROLE_/i.test(role.name) ? role.name : getRoleDisplayName(canonicalId, rolesConfig),
             });
             return acc;
         }, []);
@@ -129,7 +151,7 @@ export default function StaffView({
             if (confirmAction.type === 'toggle') {
                 await onToggleStaffStatus?.(confirmAction.staff.id);
             } else if (confirmAction.type === 'delete') {
-                await onDeleteStaffUser?.(confirmAction.staff.id);
+                await onDeleteStaffUser?.(confirmAction.staff.id, { skipConfirm: true });
             }
         } finally {
             setIsProcessingAction(false);
@@ -139,6 +161,30 @@ export default function StaffView({
 
     return (
         <div id="users-management" className="flex flex-col gap-5">
+            {/* Error Banner when cached staff exist */}
+            {error && staffUsers.length > 0 && (
+                <div
+                    role="alert"
+                    className="bg-status-occupied-bg/60 border border-status-occupied-dot/30 rounded-card px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                >
+                    <div className="flex items-center gap-2.5 text-status-occupied-text font-body text-body-sm">
+                        <WarningCircle size={18} weight="fill" className="shrink-0" aria-hidden="true" />
+                        <span>Không thể cập nhật danh sách nhân sự mới nhất từ máy chủ.</span>
+                    </div>
+                    {onRetry && (
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            loading={isRetrying}
+                            leftIcon={<ArrowsClockwise size={15} weight="regular" aria-hidden="true" />}
+                            onClick={handleRetry}
+                        >
+                            Thử lại
+                        </Button>
+                    )}
+                </div>
+            )}
+
             {/* Toolbar: Search, Role Filter, Status Filter & Add Action */}
             <div className="bg-surface border border-hairline rounded-card p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 flex-1 min-w-0">
@@ -168,7 +214,7 @@ export default function StaffView({
                         <option value="ALL">Tất cả vai trò ({staffUsers.length})</option>
                         {roleOptions.map((r) => (
                             <option key={r.id} value={r.id}>
-                                {r.name} ({r.id})
+                                {r.name}
                             </option>
                         ))}
                     </select>
@@ -202,7 +248,28 @@ export default function StaffView({
                 )}
             </div>
 
-            {filteredStaff.length === 0 ? (
+            {error && staffUsers.length === 0 ? (
+                <div className="bg-surface border border-hairline rounded-card p-6">
+                    <EmptyState
+                        icon={WarningCircle}
+                        title="Không thể tải danh sách nhân sự"
+                        description="Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại."
+                        action={
+                            onRetry ? (
+                                <Button
+                                    variant="primary"
+                                    size="md"
+                                    loading={isRetrying}
+                                    leftIcon={<ArrowsClockwise size={16} weight="regular" aria-hidden="true" />}
+                                    onClick={handleRetry}
+                                >
+                                    Thử lại
+                                </Button>
+                            ) : undefined
+                        }
+                    />
+                </div>
+            ) : filteredStaff.length === 0 ? (
                 <EmptyState
                     icon={UsersThree}
                     title={
@@ -268,7 +335,8 @@ export default function StaffView({
                                 <tbody className="divide-y divide-hairline">
                                     {filteredStaff.map((s) => {
                                         const sName =
-                                            s.name || s.fullName || s.username || s.id || 'Nhân sự';
+                                            s.name || s.fullName || s.username || 'Nhân sự';
+                                        const safeStaffCode = getSafeStaffCode(s);
                                         const { sRoleId, role } = resolveStaffRole(s, rolesConfig);
                                         const isLocked = s.status === 'locked' || s.active === false;
                                         const isSysAdmin = sRoleId === 'ROLE_SYSADMIN';
@@ -296,9 +364,11 @@ export default function StaffView({
                                                                 <span className="font-body text-body-sm font-medium text-on-surface">
                                                                     {sName}
                                                                 </span>
-                                                                <span className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                                                                    {s.id}
-                                                                </span>
+                                                                {safeStaffCode && (
+                                                                    <span className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
+                                                                        {safeStaffCode}
+                                                                    </span>
+                                                                )}
                                                             </div>
                                                             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-on-surface-muted">
                                                                 <span className="inline-flex items-center gap-1 font-body text-[12px] min-w-0">
@@ -339,11 +409,6 @@ export default function StaffView({
                                                             />
                                                             <span>{role.name}</span>
                                                         </span>
-                                                        {sRoleId && (
-                                                            <span className="font-mono text-mono-xs text-on-surface-subtle">
-                                                                {sRoleId}
-                                                            </span>
-                                                        )}
                                                     </div>
                                                 </td>
 
@@ -445,7 +510,8 @@ export default function StaffView({
                     <div className="md:hidden flex flex-col gap-3">
                         {filteredStaff.map((s) => {
                             const sName =
-                                s.name || s.fullName || s.username || s.id || 'Nhân sự';
+                                s.name || s.fullName || s.username || 'Nhân sự';
+                            const safeStaffCode = getSafeStaffCode(s);
                             const { sRoleId, role } = resolveStaffRole(s, rolesConfig);
                             const isLocked = s.status === 'locked' || s.active === false;
                             const isSysAdmin = sRoleId === 'ROLE_SYSADMIN';
@@ -472,9 +538,11 @@ export default function StaffView({
                                                 <h3 className="font-body text-body-sm font-medium text-on-surface truncate">
                                                     {sName}
                                                 </h3>
-                                                <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                                                    {s.id}
-                                                </p>
+                                                {safeStaffCode && (
+                                                    <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
+                                                        {safeStaffCode}
+                                                    </p>
+                                                )}
                                             </div>
                                         </div>
 
@@ -496,11 +564,6 @@ export default function StaffView({
                                             />
                                             <span>{role.name}</span>
                                         </span>
-                                        {sRoleId && (
-                                            <span className="font-mono text-mono-xs text-on-surface-subtle">
-                                                {sRoleId}
-                                            </span>
-                                        )}
                                     </div>
 
                                     <div className="grid grid-cols-1 gap-1.5 text-on-surface-muted border-t border-hairline pt-2.5">
@@ -625,10 +688,10 @@ export default function StaffView({
                 }
                 description={
                     confirmAction?.type === 'delete'
-                        ? `Bạn có chắc chắn muốn xóa tài khoản "${confirmAction.displayName}" (${confirmAction.staff.id}) khỏi hệ thống? Thao tác này không thể hoàn tác.`
+                        ? `Bạn có chắc chắn muốn xóa tài khoản "${confirmAction.displayName}" khỏi hệ thống? Thao tác này không thể hoàn tác.`
                         : confirmAction?.isLocked
-                          ? `Mở khóa sẽ cho phép "${confirmAction.displayName}" (${confirmAction.staff.id}) đăng nhập và sử dụng lại hệ thống quản trị.`
-                          : `Tạm khóa sẽ ngăn "${confirmAction?.displayName}" (${confirmAction?.staff?.id}) đăng nhập vào hệ thống cho tới khi được mở khóa lại.`
+                          ? `Mở khóa sẽ cho phép "${confirmAction.displayName}" đăng nhập và sử dụng lại hệ thống quản trị.`
+                          : `Tạm khóa sẽ ngăn "${confirmAction?.displayName}" đăng nhập vào hệ thống cho tới khi được mở khóa lại.`
                 }
                 confirmLabel={
                     confirmAction?.type === 'delete'

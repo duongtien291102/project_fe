@@ -1,6 +1,8 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { Eye, EyeSlash, UserCheck, UserPlus } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
+import { validatePhone } from '../../utils/phoneUtils.js';
+import { getRoleDisplayName, isMongoObjectId } from '../../utils/displayLabels.js';
 import {
     Button,
     FormField,
@@ -38,6 +40,8 @@ export default function StaffModal({
         staffToEdit?.status || (staffToEdit?.active === false ? 'locked' : 'active')
     );
     const [errors, setErrors] = useState({});
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const isSubmittingRef = useRef(false);
 
     const normalizedRoleOptions = rolesConfig.reduce((acc, role) => {
         const canonicalId = normalizeRoleId(role?.id);
@@ -46,7 +50,10 @@ export default function StaffModal({
         }
         acc.push({
             id: canonicalId,
-            name: role.name || canonicalId,
+            name:
+                role.name && !/^ROLE_/i.test(role.name)
+                    ? role.name
+                    : getRoleDisplayName(canonicalId, rolesConfig),
         });
         return acc;
     }, []);
@@ -62,13 +69,14 @@ export default function StaffModal({
         });
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
+        if (isSubmitting || isSubmittingRef.current) return;
         const nextErrors = {};
         const trimmedName = name.trim();
         const trimmedUsername = username.trim();
         const trimmedEmail = email.trim();
-        const trimmedPhone = phone.trim();
+        const phoneValidation = validatePhone(phone, { required: true });
 
         if (!trimmedName) {
             nextErrors.name = 'Vui lòng nhập họ và tên nhân viên.';
@@ -86,8 +94,8 @@ export default function StaffModal({
         if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
             nextErrors.email = 'Vui lòng nhập địa chỉ email nội bộ hợp lệ.';
         }
-        if (!trimmedPhone) {
-            nextErrors.phone = 'Vui lòng nhập số điện thoại liên hệ.';
+        if (!phoneValidation.valid) {
+            nextErrors.phone = phoneValidation.error;
         }
 
         if (Object.keys(nextErrors).length > 0) {
@@ -95,16 +103,23 @@ export default function StaffModal({
             return;
         }
 
-        onSaveStaff({
-            editId: staffToEdit?.id,
-            username: trimmedUsername || trimmedEmail,
-            password,
-            name: trimmedName,
-            email: trimmedEmail,
-            phone: trimmedPhone,
-            roleId: normalizeRoleId(roleId),
-            status,
-        });
+        isSubmittingRef.current = true;
+        setIsSubmitting(true);
+        try {
+            await onSaveStaff({
+                editId: staffToEdit?.id,
+                username: trimmedUsername || trimmedEmail,
+                password,
+                name: trimmedName,
+                email: trimmedEmail,
+                phone: phoneValidation.normalized,
+                roleId: normalizeRoleId(roleId),
+                status,
+            });
+        } finally {
+            isSubmittingRef.current = false;
+            setIsSubmitting(false);
+        }
     };
 
     const footer = (
@@ -113,6 +128,7 @@ export default function StaffModal({
                 variant="secondary"
                 size="md"
                 onClick={onClose}
+                disabled={isSubmitting}
                 className="w-full sm:w-auto"
             >
                 Hủy
@@ -122,6 +138,8 @@ export default function StaffModal({
                 form={formId}
                 variant="primary"
                 size="md"
+                loading={isSubmitting}
+                disabled={isSubmitting}
                 leftIcon={
                     isEdit ? (
                         <UserCheck size={17} weight="regular" aria-hidden="true" />
@@ -136,12 +154,20 @@ export default function StaffModal({
         </div>
     );
 
+    const editTitle = isEdit
+        ? isMongoObjectId(staffToEdit.id)
+            ? `Chỉnh sửa nhân sự: ${staffToEdit.name || staffToEdit.fullName || staffToEdit.username || ''}`
+            : `Chỉnh sửa nhân sự (${staffToEdit.id})`
+        : 'Thêm nhân viên mới';
+
     return (
         <ModalShell
             isOpen={isOpen}
             onClose={onClose}
+            closeOnBackdrop={!isSubmitting}
+            closeOnEsc={!isSubmitting}
             size="md"
-            title={isEdit ? `Chỉnh sửa nhân sự (${staffToEdit.id})` : 'Thêm nhân viên mới'}
+            title={editTitle}
             subtitle={
                 isEdit
                     ? 'QUẢN TRỊ NHÂN SỰ · CẬP NHẬT HỒ SƠ & VAI TRÒ'
@@ -274,17 +300,17 @@ export default function StaffModal({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField label="Phân gán vai trò (RBAC)" required>
+                    <FormField label="Phân gán vai trò" required>
                         <FormSelect
                             value={roleId}
                             onChange={(e) => setRoleId(normalizeRoleId(e.target.value))}
                         >
                             {!hasSelectedRoleOption && roleId && (
-                                <option value={roleId}>{roleId}</option>
+                                <option value={roleId}>{getRoleDisplayName(roleId, rolesConfig)}</option>
                             )}
                             {normalizedRoleOptions.map((r) => (
                                 <option key={r.id} value={r.id}>
-                                    {r.name} ({r.id})
+                                    {r.name}
                                 </option>
                             ))}
                         </FormSelect>

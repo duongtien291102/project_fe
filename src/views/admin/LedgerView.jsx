@@ -381,14 +381,7 @@ export default function LedgerView({
                             aria-hidden="true"
                         />
                         <div className="font-body text-body-sm text-on-surface">
-                            <strong>Cảnh báo giới hạn dữ liệu:</strong>{' '}
-                            {isSummaryFallback && isPagingFallback
-                                ? 'Không tải được dữ liệu tổng hợp và phân trang từ máy chủ.'
-                                : isSummaryFallback
-                                  ? 'Không tải được tổng hợp sổ quỹ (/api/public/transactions/summary) từ máy chủ.'
-                                  : 'Không tải được dữ liệu phân trang (/api/public/transactions/paged) từ máy chủ.'}{' '}
-                            Số liệu hiển thị đang tạm dùng tối đa{' '}
-                            <strong className="font-mono tabular-nums">500</strong> giao dịch gần nhất phía trình duyệt nên có thể bị giới hạn hoặc sai lệch.
+                            <strong>Cảnh báo dữ liệu chưa đầy đủ:</strong> Không thể tải đầy đủ dữ liệu sổ quỹ từ máy chủ. Danh sách và tổng hợp hiển thị hiện đang ở chế độ tạm thời, vui lòng thử tải lại.
                         </div>
                     </div>
                     <Button

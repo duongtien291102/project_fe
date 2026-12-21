@@ -5,14 +5,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
     ArrowCounterClockwise,
+    ArrowsClockwise,
     FloppyDisk,
     FolderSimple,
     LockSimple,
     Plus,
     ShieldCheck,
     Trash,
+    WarningCircle,
 } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
+import { getRoleDisplayName } from '../../utils/displayLabels.js';
 import { Button, ConfirmDialog, EmptyState } from '../../components/ui/index.js';
 
 const PROTECTED_SYSTEM_ROLES = new Set([
@@ -28,6 +31,8 @@ const PROTECTED_SYSTEM_ROLES = new Set([
 export default function PermissionsView({
     rolesConfig = [],
     permissionGroups = [],
+    error = false,
+    onRetry,
     onPermissionToggle,
     onOpenNewRoleModal,
     onResetRolesMatrix,
@@ -39,6 +44,17 @@ export default function PermissionsView({
     const [selectedRoleId, setSelectedRoleId] = useState('');
     const [rolePendingDelete, setRolePendingDelete] = useState(null);
     const [isDeletingRole, setIsDeletingRole] = useState(false);
+    const [isRetrying, setIsRetrying] = useState(false);
+
+    const handleRetry = async () => {
+        if (!onRetry || isRetrying) return;
+        setIsRetrying(true);
+        try {
+            await onRetry();
+        } finally {
+            setIsRetrying(false);
+        }
+    };
 
     useEffect(() => {
         if (rolesConfig.length === 0) {
@@ -97,12 +113,36 @@ export default function PermissionsView({
 
     return (
         <div id="permissions-config" className="scroll-mt-20 flex flex-col gap-5">
+            {/* Error Banner when cached roles exist */}
+            {error && rolesConfig.length > 0 && (
+                <div
+                    role="alert"
+                    className="bg-status-occupied-bg/60 border border-status-occupied-dot/30 rounded-card px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                >
+                    <div className="flex items-center gap-2.5 text-status-occupied-text font-body text-body-sm">
+                        <WarningCircle size={18} weight="fill" className="shrink-0" aria-hidden="true" />
+                        <span>Không thể cập nhật cấu hình phân quyền mới nhất từ máy chủ.</span>
+                    </div>
+                    {onRetry && (
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            loading={isRetrying}
+                            leftIcon={<ArrowsClockwise size={15} weight="regular" aria-hidden="true" />}
+                            onClick={handleRetry}
+                        >
+                            Thử lại
+                        </Button>
+                    )}
+                </div>
+            )}
+
             {/* Toolbar — dính ngay dưới topbar h-16 để không bị che khi cuộn */}
             <div className="scroll-mt-20 md:sticky md:top-16 z-20 bg-surface/95 backdrop-blur-sm [@media(prefers-reduced-transparency:reduce)]:bg-surface border border-hairline rounded-card p-4 sm:p-5 shadow-card flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div className="min-w-0 flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2.5">
                         <h2 className="font-headline text-title-md text-on-surface">
-                            Ma trận phân quyền RBAC
+                            Ma trận phân quyền vai trò
                         </h2>
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-recessed border border-hairline font-mono text-mono-xs text-on-surface-muted tabular-nums">
                             {totalPermissions} quyền · {permissionGroups.length} nhóm · {rolesConfig.length} vai trò
@@ -114,7 +154,7 @@ export default function PermissionsView({
                         )}
                     </div>
                     <p className="font-body text-body-sm text-on-surface-muted">
-                        7 vai trò hệ thống được bảo vệ khỏi xóa; ROLE_SYSADMIN luôn giữ toàn quyền.
+                        7 vai trò mặc định được bảo vệ khỏi xóa; Quản trị hệ thống luôn giữ toàn quyền.
                     </p>
                 </div>
 
@@ -153,10 +193,31 @@ export default function PermissionsView({
                 </div>
             </div>
 
-            {rolesConfig.length === 0 ? (
+            {error && rolesConfig.length === 0 ? (
+                <div className="bg-surface border border-hairline rounded-card p-6">
+                    <EmptyState
+                        icon={WarningCircle}
+                        title="Không thể tải cấu hình phân quyền"
+                        description="Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại."
+                        action={
+                            onRetry ? (
+                                <Button
+                                    variant="primary"
+                                    size="md"
+                                    loading={isRetrying}
+                                    leftIcon={<ArrowsClockwise size={16} weight="regular" aria-hidden="true" />}
+                                    onClick={handleRetry}
+                                >
+                                    Thử lại
+                                </Button>
+                            ) : undefined
+                        }
+                    />
+                </div>
+            ) : rolesConfig.length === 0 ? (
                 <EmptyState
                     icon={ShieldCheck}
-                    title="Chưa tải được cấu hình vai trò RBAC"
+                    title="Chưa tải được cấu hình phân quyền"
                     description="Danh sách vai trò hiện đang trống. Hãy đồng bộ lại từ máy chủ hoặc tạo vai trò chức danh mới."
                     action={
                         <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -192,7 +253,7 @@ export default function PermissionsView({
                         <div
                             tabIndex={0}
                             role="region"
-                            aria-label="Ma trận phân quyền RBAC"
+                            aria-label="Ma trận phân quyền vai trò"
                             className="overflow-x-auto"
                         >
                             <table
@@ -209,10 +270,10 @@ export default function PermissionsView({
                                             const isSysAdmin = canonicalId === 'ROLE_SYSADMIN';
                                             const isCustomRole =
                                                 !PROTECTED_SYSTEM_ROLES.has(canonicalId);
-                                            const shortRoleId = String(r.id || '').replace(
-                                                /^ROLE_/,
-                                                ''
-                                            );
+                                            const roleLabel =
+                                                r.name && !/^ROLE_/i.test(r.name)
+                                                    ? r.name
+                                                    : getRoleDisplayName(r.id, rolesConfig);
                                             return (
                                                 <th
                                                     key={r.id}
@@ -221,7 +282,7 @@ export default function PermissionsView({
                                                     <div className="flex flex-col items-center gap-1">
                                                         <div className="flex items-center justify-center gap-1 max-w-full">
                                                             <span
-                                                                title={`${r.name} (${r.id})`}
+                                                                title={roleLabel}
                                                                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface border border-hairline font-label text-[11px] leading-[14px] font-semibold text-on-surface max-w-full"
                                                             >
                                                                 <span
@@ -234,7 +295,7 @@ export default function PermissionsView({
                                                                     }}
                                                                 />
                                                                 <span className="line-clamp-2 break-words">
-                                                                    {r.name}
+                                                                    {roleLabel}
                                                                 </span>
                                                                 {isSysAdmin && (
                                                                     <LockSimple
@@ -251,8 +312,8 @@ export default function PermissionsView({
                                                                     onClick={() =>
                                                                         setRolePendingDelete(r)
                                                                     }
-                                                                    title={`Xóa vai trò tùy chỉnh ${r.name}`}
-                                                                    aria-label={`Xóa vai trò ${r.name}`}
+                                                                    title={`Xóa vai trò tùy chỉnh ${roleLabel}`}
+                                                                    aria-label={`Xóa vai trò ${roleLabel}`}
                                                                     className="w-6 h-6 rounded-[6px] inline-flex items-center justify-center text-on-surface-subtle hover:text-status-occupied-text hover:bg-status-occupied-bg transition-colors shrink-0 cursor-pointer"
                                                                 >
                                                                     <Trash
@@ -263,12 +324,6 @@ export default function PermissionsView({
                                                                 </button>
                                                             )}
                                                         </div>
-                                                        <span
-                                                            title={r.id}
-                                                            className="font-mono text-[10px] leading-[13px] text-on-surface-subtle font-normal truncate max-w-[100px]"
-                                                        >
-                                                            {shortRoleId}
-                                                        </span>
                                                     </div>
                                                 </th>
                                             );
@@ -311,9 +366,6 @@ export default function PermissionsView({
                                                                 {perm.desc}
                                                             </div>
                                                         )}
-                                                        <div className="font-mono text-[10px] leading-[14px] text-on-surface-subtle mt-0.5">
-                                                            {perm.key}
-                                                        </div>
                                                     </td>
 
                                                     {rolesConfig.map((r) => {
@@ -338,7 +390,7 @@ export default function PermissionsView({
                                                                     ].join(' ')}
                                                                     title={
                                                                         isSysAdmin
-                                                                            ? 'ROLE_SYSADMIN luôn giữ toàn quyền'
+                                                                            ? 'Quản trị hệ thống luôn giữ toàn quyền'
                                                                             : `${r.name}: ${perm.label}`
                                                                     }
                                                                 >
@@ -352,7 +404,7 @@ export default function PermissionsView({
                                                                                 perm.key
                                                                             )
                                                                         }
-                                                                        aria-label={`${perm.label} (${perm.key}) cho vai trò ${r.name}`}
+                                                                        aria-label={`${perm.label} cho vai trò ${r.name}`}
                                                                         className="w-[18px] h-[18px] rounded-[4px] border-hairline accent-[#0F5132] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                                                     />
                                                                 </label>
@@ -386,7 +438,7 @@ export default function PermissionsView({
                                 >
                                     {rolesConfig.map((r) => (
                                         <option key={r.id} value={r.id}>
-                                            {r.name} ({r.id})
+                                            {r.name && !/^ROLE_/i.test(r.name) ? r.name : getRoleDisplayName(r.id, rolesConfig)}
                                         </option>
                                     ))}
                                 </select>
@@ -473,9 +525,6 @@ export default function PermissionsView({
                                                     <div className="font-body text-body-sm font-medium text-on-surface">
                                                         {perm.label}
                                                     </div>
-                                                    <div className="font-mono text-mono-xs text-on-surface-subtle mt-0.5">
-                                                        {perm.key}
-                                                    </div>
                                                     {perm.desc && (
                                                         <div className="font-body text-[12px] leading-[17px] text-on-surface-subtle mt-0.5">
                                                             {perm.desc}
@@ -493,7 +542,7 @@ export default function PermissionsView({
                                                             perm.key
                                                         )
                                                     }
-                                                    aria-label={`${perm.label} (${perm.key}) cho vai trò ${selectedRole.name}`}
+                                                    aria-label={`${perm.label} cho vai trò ${selectedRole.name}`}
                                                     className="w-5 h-5 rounded-[4px] border-hairline accent-[#0F5132] shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                                 />
                                             </label>
@@ -519,7 +568,7 @@ export default function PermissionsView({
                 }
                 description={
                     rolePendingDelete
-                        ? `Bạn có chắc muốn xóa vai trò tùy chỉnh ${rolePendingDelete.id}? Thao tác sẽ bị từ chối nếu vẫn còn nhân sự hoặc tài khoản đang sử dụng vai trò này.`
+                        ? `Bạn có chắc muốn xóa vai trò tùy chỉnh "${rolePendingDelete.name}"? Thao tác sẽ bị từ chối nếu vẫn còn nhân sự hoặc tài khoản đang sử dụng vai trò này.`
                         : ''
                 }
                 confirmLabel="Xóa vai trò"

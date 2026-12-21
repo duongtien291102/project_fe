@@ -1,6 +1,43 @@
 /**
- * Cầu nối giao tiếp HTTP giữa Frontend React và Backend Spring Boot + MongoDB Atlas
+ * Cầu nối giao tiếp HTTP giữa giao diện web và máy chủ hệ thống
  */
+
+function mapNetworkErrorMessage() {
+    return 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.';
+}
+
+function mapHttpErrorMessage(status, rawMessage = '') {
+    const cleaned = typeof rawMessage === 'string'
+        ? rawMessage
+            .replace(/\bmongodb(?:\s+atlas)?\b/gi, 'hệ thống')
+            .replace(/máy\s+chủ\s+backend/gi, 'máy chủ')
+            .trim()
+        : '';
+
+    const isTechnicalFallback =
+        !cleaned ||
+        /^HTTP\s+\d+$/i.test(cleaned) ||
+        /failed to fetch/i.test(cleaned) ||
+        /networkerror/i.test(cleaned) ||
+        /load failed/i.test(cleaned) ||
+        /sse stream closed/i.test(cleaned);
+
+    if (!isTechnicalFallback) {
+        return cleaned;
+    }
+
+    if (status === 0) return mapNetworkErrorMessage();
+    if (status === 400) return 'Thông tin gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.';
+    if (status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+    if (status === 403) return 'Bạn không có quyền thực hiện thao tác này.';
+    if (status === 404) return 'Không tìm thấy dữ liệu yêu cầu.';
+    if (status === 408) return 'Kết nối quá thời gian chờ. Vui lòng thử lại.';
+    if (status === 409) return 'Dữ liệu vừa thay đổi hoặc bị trùng lặp. Vui lòng tải lại và kiểm tra.';
+    if (status === 422) return 'Dữ liệu chưa đáp ứng điều kiện xử lý. Vui lòng kiểm tra lại.';
+    if (status === 429) return 'Bạn thao tác quá nhanh. Vui lòng chờ giây lát rồi thử lại.';
+    if (status >= 500) return 'Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại sau ít phút.';
+    return 'Đã xảy ra lỗi khi xử lý yêu cầu. Vui lòng thử lại.';
+}
 
 const getApiBaseUrl = () => {
     const envUrl = import.meta?.env?.VITE_API_BASE_URL;
@@ -66,13 +103,13 @@ export const ApiService = {
             return {
                 ok: res.ok && json.success !== false,
                 data: json.data || null,
-                message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
+                message: res.ok ? (json.message || 'Thành công') : mapHttpErrorMessage(res.status, json.message)
             };
         } catch (err) {
             return {
                 ok: false,
                 data: null,
-                message: 'Không thể kết nối tới máy chủ Backend.'
+                message: mapNetworkErrorMessage()
             };
         }
     },
@@ -88,13 +125,13 @@ export const ApiService = {
             return {
                 ok: res.ok && json.success !== false,
                 data: json.data || null,
-                message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
+                message: res.ok ? (json.message || 'Thành công') : mapHttpErrorMessage(res.status, json.message)
             };
         } catch (err) {
             return {
                 ok: false,
                 data: null,
-                message: 'Không thể kết nối tới máy chủ Backend.'
+                message: mapNetworkErrorMessage()
             };
         }
     },
@@ -121,10 +158,10 @@ export const ApiService = {
                 ok: res.ok && json.success !== false,
                 status: res.status,
                 data: json.data || null,
-                message: json.message || ''
+                message: res.ok ? (json.message || '') : mapHttpErrorMessage(res.status, json.message)
             };
-        } catch (err) {
-            return { ok: false, status: 0, data: null, message: err.message };
+        } catch {
+            return { ok: false, status: 0, data: null, message: mapNetworkErrorMessage() };
         }
     },
 
@@ -146,14 +183,14 @@ export const ApiService = {
                 ok: res.ok && json.success !== false,
                 status: res.status,
                 data: json.data || null,
-                message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
+                message: res.ok ? (json.message || 'Thành công') : mapHttpErrorMessage(res.status, json.message)
             };
         } catch (err) {
             return {
                 ok: false,
                 status: 0,
                 data: null,
-                message: 'Không thể kết nối tới máy chủ Backend.'
+                message: mapNetworkErrorMessage()
             };
         }
     },
@@ -264,7 +301,7 @@ export const ApiService = {
                 status: res.status,
                 data: json.data || null,
                 conflict: res.status === 409 ? (json.data || null) : null,
-                message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
+                message: res.ok ? (json.message || 'Thành công') : mapHttpErrorMessage(res.status, json.message)
             };
         } catch {
             return {
@@ -272,7 +309,7 @@ export const ApiService = {
                 status: 0,
                 data: null,
                 conflict: null,
-                message: 'Không thể kết nối tới máy chủ Backend.'
+                message: mapNetworkErrorMessage()
             };
         }
     },
@@ -292,14 +329,14 @@ export const ApiService = {
                 ok: res.ok && json.success !== false,
                 status: res.status,
                 data: json.data || null,
-                message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
+                message: res.ok ? (json.message || 'Thành công') : mapHttpErrorMessage(res.status, json.message)
             };
         } catch {
             return {
                 ok: false,
                 status: 0,
                 data: null,
-                message: 'Không thể kết nối tới máy chủ Backend.'
+                message: mapNetworkErrorMessage()
             };
         }
     },
@@ -348,14 +385,14 @@ export const ApiService = {
                 ok: res.ok && json.success !== false,
                 status: res.status,
                 data: json.data || null,
-                message: json.message || (res.ok ? 'Đổi phòng thành công' : `HTTP ${res.status}`)
+                message: res.ok ? (json.message || 'Đổi phòng thành công') : mapHttpErrorMessage(res.status, json.message)
             };
         } catch {
             return {
                 ok: false,
                 status: 0,
                 data: null,
-                message: 'Không thể kết nối tới máy chủ Backend.'
+                message: mapNetworkErrorMessage()
             };
         }
     },
@@ -393,14 +430,14 @@ export const ApiService = {
                 ok: res.ok && json.success !== false,
                 status: res.status,
                 data: json.data || null,
-                message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
+                message: res.ok ? (json.message || 'Thành công') : mapHttpErrorMessage(res.status, json.message)
             };
         } catch {
             return {
                 ok: false,
                 status: 0,
                 data: null,
-                message: 'Không thể kết nối tới máy chủ Backend.'
+                message: mapNetworkErrorMessage()
             };
         }
     },
@@ -491,13 +528,13 @@ export const ApiService = {
             return {
                 ok: res.ok && json.success !== false,
                 data: json.data || null,
-                message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
+                message: res.ok ? (json.message || 'Thành công') : mapHttpErrorMessage(res.status, json.message)
             };
         } catch {
             return {
                 ok: false,
                 data: null,
-                message: 'Không thể kết nối tới máy chủ Backend.'
+                message: mapNetworkErrorMessage()
             };
         }
     },
@@ -564,13 +601,13 @@ export const ApiService = {
             return {
                 ok: res.ok && json.success !== false,
                 status: res.status,
-                message: json.message || (res.ok ? 'Đã xóa vai trò thành công' : `HTTP ${res.status}`)
+                message: res.ok ? (json.message || 'Đã xóa vai trò thành công') : mapHttpErrorMessage(res.status, json.message)
             };
         } catch {
             return {
                 ok: false,
                 status: 0,
-                message: 'Không thể kết nối tới máy chủ Backend.'
+                message: mapNetworkErrorMessage()
             };
         }
     },
@@ -745,10 +782,10 @@ export const ApiService = {
                 ok: res.ok && json.success !== false,
                 status: res.status,
                 data: json.data || null,
-                message: json.message || (res.ok ? 'Đã đăng ký danh sách chờ' : `HTTP ${res.status}`)
+                message: res.ok ? (json.message || 'Đã đăng ký danh sách chờ') : mapHttpErrorMessage(res.status, json.message)
             };
         } catch (err) {
-            return { ok: false, status: 0, data: null, message: 'Không thể kết nối tới máy chủ Backend.' };
+            return { ok: false, status: 0, data: null, message: mapNetworkErrorMessage() };
         }
     },
 

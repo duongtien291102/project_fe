@@ -32,6 +32,7 @@ import StaffView from './views/admin/StaffView.jsx';
 import PermissionsView from './views/admin/PermissionsView.jsx';
 import AuditLogsView from './views/admin/AuditLogsView.jsx';
 import ModalsView from './views/modals/ModalsView.jsx';
+import { ConfirmDialog } from './components/ui/index.js';
 
 export default function App() {
     const ctrl = useHotelController();
@@ -215,6 +216,8 @@ export default function App() {
                                 <RoomsView
                                     rooms={ctrl.rooms}
                                     bookings={ctrl.bookings}
+                                    timelineError={ctrl.roomsError || ctrl.bookingsError}
+                                    onRetryTimeline={ctrl.retryRoomsAndBookings}
                                     checkPermission={ctrl.checkPermission}
                                     onOpenNewRoomModal={() => ctrl.openModal('newRoom')}
                                     onOpenEditRoomModal={room => ctrl.openModal('newRoom', { room })}
@@ -231,6 +234,8 @@ export default function App() {
                             {ctrl.adminTab === 'bookings-management' && (
                                 <BookingsView
                                     bookings={ctrl.bookings}
+                                    error={ctrl.bookingsError}
+                                    onRetry={ctrl.retryBookings}
                                     financialSummary={ctrl.financialSummary}
                                     checkPermission={ctrl.checkPermission}
                                     onQuickWalkInBooking={() => ctrl.handleQuickCheckIn()}
@@ -273,6 +278,8 @@ export default function App() {
                                 <StaffView
                                     staffUsers={ctrl.staffUsers}
                                     rolesConfig={ctrl.rolesConfig}
+                                    error={ctrl.staffError}
+                                    onRetry={ctrl.retryStaff}
                                     checkPermission={ctrl.checkPermission}
                                     onOpenAddStaffModal={() => ctrl.openModal('staff')}
                                     onOpenEditStaffModal={s => ctrl.openModal('staff', { staff: s })}
@@ -285,6 +292,8 @@ export default function App() {
                                 <PermissionsView
                                     rolesConfig={ctrl.rolesConfig}
                                     permissionGroups={PERMISSION_GROUPS}
+                                    error={ctrl.rolesError}
+                                    onRetry={ctrl.retryRoles}
                                     onPermissionToggle={ctrl.handlePermissionToggle}
                                     onOpenNewRoleModal={() => ctrl.openModal('newRole')}
                                     onResetRolesMatrix={ctrl.handleResetRolesMatrix}
@@ -298,6 +307,8 @@ export default function App() {
                             {ctrl.adminTab === 'audit-logs' && ctrl.isSysAdminUser && (
                                 <AuditLogsView
                                     auditLogs={ctrl.auditLogs}
+                                    rolesConfig={ctrl.rolesConfig}
+                                    error={ctrl.auditLogsError}
                                     isLoading={ctrl.isLoadingAuditLogs}
                                     onRefresh={() => ctrl.fetchAuditLogs()}
                                 />
@@ -330,6 +341,8 @@ export default function App() {
                 onSaveStaff={ctrl.handleSaveStaff}
                 onCreateRole={ctrl.handleCreateRole}
                 bookings={ctrl.bookings}
+                bookingsError={ctrl.bookingsError}
+                onRetryBookings={ctrl.retryBookings}
                 transactions={ctrl.transactions}
                 rooms={ctrl.rooms}
                 availabilityRooms={ctrl.availabilityRooms}
@@ -340,6 +353,18 @@ export default function App() {
                 initialGuests={ctrl.searchParams.guests}
                 onBookRoom={ctrl.handleBookRoomClick}
                 onApplySuggestedDates={ctrl.handleApplySuggestedDates}
+            />
+
+            <ConfirmDialog
+                isOpen={Boolean(ctrl.confirmDialog)}
+                onClose={ctrl.closeConfirmDialog}
+                onConfirm={ctrl.handleConfirmDialogConfirm}
+                title={ctrl.confirmDialog?.title}
+                description={ctrl.confirmDialog?.description}
+                confirmLabel={ctrl.confirmDialog?.confirmLabel}
+                cancelLabel={ctrl.confirmDialog?.cancelLabel}
+                tone={ctrl.confirmDialog?.tone}
+                isLoading={ctrl.isConfirmLoading}
             />
         </div>
     );
