@@ -12,9 +12,13 @@ import {
     parseIsoYmd,
 } from '../../../utils/dateUtils.js';
 import { StatusPill } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
+import { getLocale, isEnglish } from '../../../i18n/localeStore.js';
+import { translateStatus } from '../../../i18n/domainTranslations.js';
 
 export const WINDOW_DAYS = 14;
 const WEEKDAY_VI = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const WEEKDAY_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const ACTIVE_TIMELINE_STATUSES = new Set([
     'Đang giữ chỗ',
     'Chờ xác nhận thanh toán',
@@ -22,11 +26,14 @@ const ACTIVE_TIMELINE_STATUSES = new Set([
     'Đã check-in',
 ]);
 
-function getWeekdayVi(isoStr) {
+function getWeekdayInfo(isoStr, locale = getLocale()) {
     const parsed = parseIsoYmd(isoStr);
-    if (!parsed) return '';
+    if (!parsed) return { label: '', isWeekend: false };
     const dayIdx = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day)).getUTCDay();
-    return WEEKDAY_VI[dayIdx] || '';
+    return {
+        label: (isEnglish(locale) ? WEEKDAY_EN : WEEKDAY_VI)[dayIdx] || '',
+        isWeekend: dayIdx === 0 || dayIdx === 6,
+    };
 }
 
 function getBarToneClasses(status) {
@@ -48,17 +55,17 @@ function getBarToneClasses(status) {
     };
 }
 
-export function buildTimelineDays(startDate, todayIso) {
+export function buildTimelineDays(startDate, todayIso, locale = getLocale()) {
     const list = [];
     for (let i = 0; i < WINDOW_DAYS; i += 1) {
         const iso = addDaysIso(startDate, i);
-        const weekday = getWeekdayVi(iso);
+        const { label, isWeekend } = getWeekdayInfo(iso, locale);
         list.push({
             iso,
-            weekday,
+            weekday: label,
             ddMm: formatDdMm(iso),
             isToday: iso === todayIso,
-            isWeekend: weekday === 'T7' || weekday === 'CN',
+            isWeekend,
         });
     }
     return list;
@@ -200,11 +207,12 @@ export default function TimelineGrid({
     canCheckInOut,
     onQuickCheckIn,
 }) {
+    const { locale, tx } = useI18n();
     return (
         <div
             tabIndex={0}
             role="region"
-            aria-label="Lịch đặt phòng 14 ngày"
+            aria-label={tx('Lịch đặt phòng 14 ngày', '14-day room timeline')}
             className="bg-surface border border-hairline rounded-card overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
             <div className="min-w-[864px] md:min-w-[1120px]">
@@ -212,10 +220,10 @@ export default function TimelineGrid({
                 <div className="flex items-stretch bg-surface-recessed border-b border-hairline">
                     <div className="w-[136px] sm:w-[175px] md:w-[210px] shrink-0 sticky left-0 z-20 bg-surface-recessed border-r border-hairline shadow-[6px_0_10px_-6px_rgba(24,24,27,0.1)] px-2.5 sm:px-3.5 py-2.5 flex items-center justify-between gap-1.5">
                         <span className="font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted truncate">
-                            Phòng ({roomCount})
+                            {tx('Phòng ({n})', 'Rooms ({n})', { n: roomCount })}
                         </span>
                         <span className="hidden sm:inline font-mono text-[10px] uppercase text-on-surface-subtle">
-                            14 ngày
+                            {tx('14 ngày', '14 days')}
                         </span>
                     </div>
 
@@ -291,8 +299,8 @@ export default function TimelineGrid({
                                                     key={day.iso}
                                                     type="button"
                                                     onClick={() => onQuickCheckIn?.(room.id)}
-                                                    title={`Mở Walk-in cho Phòng ${room.id} (${day.ddMm})`}
-                                                    aria-label={`Mở đặt phòng Walk-in cho Phòng ${room.id} ngày ${formatDateVi(day.iso)}`}
+                                                    title={tx('Mở Walk-in cho Phòng {id} ({date})', 'Open walk-in for Room {id} ({date})', { id: room.id, date: day.ddMm })}
+                                                    aria-label={tx('Mở đặt phòng Walk-in cho Phòng {id} ngày {date}', 'Open walk-in booking for Room {id} on {date}', { id: room.id, date: formatDateVi(day.iso) })}
                                                     className={`${cellBg} group relative w-full h-full flex items-center justify-center hover:bg-primary-soft/50 transition-colors duration-150 cursor-pointer focus-visible:z-10`}
                                                 >
                                                     <Plus
@@ -340,7 +348,7 @@ export default function TimelineGrid({
                                                     type="button"
                                                     onClick={() => onSelectBooking(booking.id)}
                                                     aria-pressed={isSelected}
-                                                    title={`${booking.customerName} (${booking.id}) · ${formatDateVi(booking.checkIn)} → ${formatDateVi(booking.checkOut)} · ${booking.status}`}
+                                                    title={`${booking.customerName} (${booking.id}) · ${formatDateVi(booking.checkIn)} → ${formatDateVi(booking.checkOut)} · ${translateStatus(booking.status, locale)}`}
                                                     style={{
                                                         left: `calc(${(startIdx / WINDOW_DAYS) * 100}% + 3px)`,
                                                         width: `calc(${((endIdx - startIdx) / WINDOW_DAYS) * 100}% - 6px)`,
@@ -363,7 +371,7 @@ export default function TimelineGrid({
                                                         className={`w-1.5 h-1.5 rounded-full shrink-0 ${tone.dot}`}
                                                     />
                                                     <span className="font-label text-[12px] leading-[16px] font-medium truncate">
-                                                        {booking.customerName || 'Khách'} ·{' '}
+                                                        {booking.customerName || tx('Khách', 'Guest')} ·{' '}
                                                         <span className="font-mono text-[11px] opacity-80">
                                                             {booking.id}
                                                         </span>
