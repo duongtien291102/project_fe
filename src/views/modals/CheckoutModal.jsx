@@ -10,6 +10,8 @@ import {
 } from '../../components/ui/index.js';
 import { PrintableInvoice } from './checkout/PrintableInvoice.jsx';
 import { CheckoutPaymentSection } from './checkout/CheckoutPaymentSection.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
+import { translatePaymentMethod } from '../../i18n/domainTranslations.js';
 
 export default function CheckoutModal({
     isOpen = true,
@@ -19,6 +21,7 @@ export default function CheckoutModal({
     onClose,
     onFinalizeCheckout,
 }) {
+    const { locale, tx } = useI18n();
     const [method, setMethod] = useState('VietQR');
     const [cashGiven, setCashGiven] = useState('');
     const [minibarInput, setMinibarInput] = useState(() => {
@@ -69,10 +72,16 @@ export default function CheckoutModal({
         : 0;
     const isNoDeposit = depositPaid === 0 && pendingVietQrAmount === 0;
     const depositLabel = isNoDeposit
-        ? 'Đã đặt cọc trước đó (Không đặt cọc)'
+        ? tx('Đã đặt cọc trước đó (Không đặt cọc)', 'Prior deposit (None)')
         : depositPaid > 0
-            ? `Đã đặt cọc trước đó (${booking?.depositMethod || 'Đã thu'})`
-            : `Đã đặt cọc trước đó (${booking?.depositMethod || 'VietQR'} · Chờ xác nhận)`;
+            ? tx(
+                  `Đã đặt cọc trước đó (${booking?.depositMethod || 'Đã thu'})`,
+                  `Prior deposit (${translatePaymentMethod(booking?.depositMethod || 'Đã thu', locale)})`
+              )
+            : tx(
+                  `Đã đặt cọc trước đó (${booking?.depositMethod || 'VietQR'} · Chờ xác nhận)`,
+                  `Prior deposit (${translatePaymentMethod(booking?.depositMethod || 'VietQR', locale)} · Pending)`
+              );
     const remaining = Math.max(0, grandTotal - depositPaid);
     const isFullyPaid = remaining <= 0;
 
@@ -89,7 +98,7 @@ export default function CheckoutModal({
 
     const qrContent = `QUYET TOAN ${booking?.id || 'BILL'}`;
     const qrUrl = !isFullyPaid ? generateVietQRUrl(remaining, qrContent) : null;
-    const settlementDate = new Date().toLocaleDateString('vi-VN');
+    const settlementDate = new Date().toLocaleDateString(locale === 'en' ? 'en-US' : 'vi-VN');
 
     const handleSelectMethod = (nextMethod) => {
         setMethod(nextMethod);
@@ -125,7 +134,7 @@ export default function CheckoutModal({
                 disabled={isSubmitting}
                 className="w-full sm:w-auto"
             >
-                Đóng
+                {tx('Đóng', 'Close')}
             </Button>
 
             <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2.5">
@@ -137,7 +146,7 @@ export default function CheckoutModal({
                     disabled={isSubmitting}
                     className="w-full sm:w-auto"
                 >
-                    In hóa đơn
+                    {tx('In hóa đơn', 'Print invoice')}
                 </Button>
                 <Button
                     variant="primary"
@@ -149,8 +158,8 @@ export default function CheckoutModal({
                     className="w-full sm:w-auto"
                 >
                     {isFullyPaid
-                        ? 'Hoàn tất trả phòng'
-                        : 'Xác nhận đã thu đủ tiền & Hoàn tất trả phòng'}
+                        ? tx('Hoàn tất trả phòng', 'Complete check-out')
+                        : tx('Xác nhận đã thu đủ tiền & Hoàn tất trả phòng', 'Confirm payment & Check out')}
                 </Button>
             </div>
         </div>
@@ -163,8 +172,8 @@ export default function CheckoutModal({
             closeOnBackdrop={!isSubmitting}
             closeOnEsc={!isSubmitting}
             size="xl"
-            title="Phiếu quyết toán trả phòng & thu ngân"
-            subtitle={`${booking ? booking.id : 'HD-BILL'} · PHÒNG ${room.id}`}
+            title={tx('Phiếu quyết toán trả phòng & thu ngân', 'Check-out Settlement & Billing')}
+            subtitle={`${booking ? booking.id : 'HD-BILL'} · ${tx('PHÒNG', 'ROOM')} ${room.id}`}
             headerBadge={<StatusPill status={room.status || 'Đang thuê'} size="sm" />}
             className="bg-surface!"
             bodyClassName="bg-surface"
@@ -173,22 +182,28 @@ export default function CheckoutModal({
             <div className="flex flex-col gap-5">
                 {/* Minibar & Surcharge Input (non-printable) */}
                 <section
-                    aria-label="Phí Minibar và phụ thu phát sinh"
+                    aria-label={tx('Phí Minibar và phụ thu phát sinh', 'Minibar and extra charges')}
                     className="no-print bg-canvas border border-hairline rounded-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4"
                 >
                     <div className="flex-1 max-w-md">
                         <FormField
-                            label="Phí Minibar / Phụ thu phát sinh (VNĐ)"
+                            label={tx('Phí Minibar / Phụ thu phát sinh (VNĐ)', 'Minibar / Extra Charges (VND)')}
                             mono
                             error={
                                 hasInvalidMinibar
-                                    ? 'Vui lòng nhập số tiền hợp lệ không âm.'
+                                    ? tx('Vui lòng nhập số tiền hợp lệ không âm.', 'Please enter a valid non-negative amount.')
                                     : undefined
                             }
                             helperText={
                                 minibar > 0
-                                    ? `Đang cộng thêm ${formatVND(minibar)} vào hóa đơn quyết toán và mã VietQR.`
-                                    : 'Nhập 0 hoặc để trống nếu khách không sử dụng dịch vụ phát sinh.'
+                                    ? tx(
+                                          `Đang cộng thêm ${formatVND(minibar)} vào hóa đơn quyết toán và mã VietQR.`,
+                                          `Adding ${formatVND(minibar)} to the settlement invoice and VietQR code.`
+                                      )
+                                    : tx(
+                                          'Nhập 0 hoặc để trống nếu khách không sử dụng dịch vụ phát sinh.',
+                                          'Enter 0 or leave blank if there are no extra charges.'
+                                      )
                             }
                         >
                             <FormInput
@@ -204,7 +219,7 @@ export default function CheckoutModal({
                     </div>
                     <div className="flex flex-col sm:items-end gap-0.5 shrink-0">
                         <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                            Tổng sau phụ thu
+                            {tx('Tổng sau phụ thu', 'Total with extras')}
                         </span>
                         <span className="font-mono text-[18px] leading-[24px] font-semibold text-on-surface tabular-nums">
                             {formatVND(grandTotal)}
