@@ -5,8 +5,9 @@ import {
     CaretRight,
     WarningCircle,
 } from '@phosphor-icons/react';
-import { WEEKDAY_LABELS, formatDateVi, pad2 } from '../../../utils/dateUtils.js';
+import { formatDateVi, getWeekdayLabels, pad2 } from '../../../utils/dateUtils.js';
 import { useDetailRoomCalendar } from './useDetailRoomCalendar.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export function DetailRoomCalendar({
     roomId,
@@ -17,6 +18,8 @@ export function DetailRoomCalendar({
     onSelectRange,
     onAvailabilityChange,
 }) {
+    const { locale, tx } = useI18n();
+    const weekdayLabels = getWeekdayLabels(locale);
     const {
         effectiveMinDate,
         viewMonth,
@@ -51,21 +54,21 @@ export function DetailRoomCalendar({
                     type="button"
                     onClick={handlePrevMonth}
                     disabled={isAtMinMonth}
-                    aria-label="Tháng trước"
+                    aria-label={tx('Tháng trước', 'Previous month')}
                     className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 rounded-control border border-hairline bg-surface text-label-md text-on-surface hover:bg-surface-recessed disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
                     <CaretLeft size={16} weight="bold" aria-hidden="true" />
-                    <span className="hidden sm:inline">Tháng trước</span>
+                    <span className="hidden sm:inline">{tx('Tháng trước', 'Previous')}</span>
                 </button>
 
                 <div className="flex items-center gap-2 min-w-0">
                     <CalendarBlank size={16} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
                     <span className="font-headline text-[15px] leading-[20px] font-semibold text-on-surface tabular-nums whitespace-nowrap">
-                        {`Tháng ${pad2(viewMonth.month)} / ${viewMonth.year}`}
+                        {tx('Tháng {m} / {y}', '{m}/{y}', { m: pad2(viewMonth.month), y: viewMonth.year })}
                     </span>
                     {isLoading && (
                         <span className="hidden sm:inline font-mono text-mono-xs text-on-surface-subtle">
-                            Đang tải...
+                            {tx('Đang tải...', 'Loading...')}
                         </span>
                     )}
                 </div>
@@ -73,17 +76,17 @@ export function DetailRoomCalendar({
                 <button
                     type="button"
                     onClick={handleNextMonth}
-                    aria-label="Tháng sau"
+                    aria-label={tx('Tháng sau', 'Next month')}
                     className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 rounded-control border border-hairline bg-surface text-label-md text-on-surface hover:bg-surface-recessed cursor-pointer transition-colors"
                 >
-                    <span className="hidden sm:inline">Tháng sau</span>
+                    <span className="hidden sm:inline">{tx('Tháng sau', 'Next')}</span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                 </button>
             </div>
 
-            {/* 7-column Weekday Header (T2 -> CN) */}
+            {/* 7-column Weekday Header */}
             <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center">
-                {WEEKDAY_LABELS.map((label) => (
+                {weekdayLabels.map((label) => (
                     <div
                         key={label}
                         className="py-1 font-mono text-mono-xs uppercase text-on-surface-subtle"
@@ -145,29 +148,29 @@ export function DetailRoomCalendar({
                     }
 
                     const cellTitle = isConflictBooked
-                        ? 'Xung đột: Ngày đã kín lịch'
+                        ? tx('Xung đột: Ngày đã kín lịch', 'Conflict: Date already booked')
                         : isConflictHeld
-                            ? 'Xung đột: Ngày đang có khách giữ chỗ chờ VietQR'
+                            ? tx('Xung đột: Ngày đang có khách giữ chỗ chờ VietQR', 'Conflict: Date held awaiting VietQR')
                             : isBooked
                                 ? canPickAsCheckout
-                                    ? 'Đã kín đêm này (có thể chọn làm ngày trả phòng)'
-                                    : 'Đã kín lịch'
+                                    ? tx('Đã kín đêm này (có thể chọn làm ngày trả phòng)', 'Booked tonight (can be check-out)')
+                                    : tx('Đã kín lịch', 'Booked')
                                 : isHeld
                                     ? canPickAsCheckout
-                                        ? 'Đang giữ chỗ chờ VietQR (có thể chọn làm ngày trả phòng)'
-                                        : 'Đang giữ chỗ chờ VietQR'
+                                        ? tx('Đang giữ chỗ chờ VietQR (có thể chọn làm ngày trả phòng)', 'Held awaiting VietQR (can be check-out)')
+                                        : tx('Đang giữ chỗ chờ VietQR', 'Held awaiting VietQR')
                                     : isPast
-                                        ? 'Ngày đã qua'
+                                        ? tx('Ngày đã qua', 'Past date')
                                         : formatDateVi(iso);
 
                     const ariaSuffix = isConflictBooked
-                        ? ' - Trùng lịch đã đặt'
+                        ? tx(' - Trùng lịch đã đặt', ' - Booked conflict')
                         : isConflictHeld
-                            ? ' - Trùng lịch đang giữ chỗ'
+                            ? tx(' - Trùng lịch đang giữ chỗ', ' - Held conflict')
                             : isBooked
-                                ? ' - Đã đặt'
+                                ? tx(' - Đã đặt', ' - Booked')
                                 : isHeld
-                                    ? ' - Đang giữ chỗ'
+                                    ? tx(' - Đang giữ chỗ', ' - Held')
                                     : '';
 
                     return (
@@ -179,7 +182,7 @@ export function DetailRoomCalendar({
                             title={cellTitle}
                             data-conflict={isConflictBooked ? 'booked' : isConflictHeld ? 'held' : undefined}
                             data-status={isConflict ? 'conflict' : isBooked ? 'booked' : isHeld ? 'held' : isPast ? 'past' : 'available'}
-                            aria-label={`Ngày ${formatDateVi(iso)}${ariaSuffix}`}
+                            aria-label={`${tx('Ngày', 'Date')} ${formatDateVi(iso)}${ariaSuffix}`}
                             aria-pressed={isSelectedEndpoint || isSelectedMiddle}
                             className={[
                                 'min-h-[44px] py-1 px-0.5 rounded-control border font-mono text-[12px] leading-none tabular-nums flex flex-col items-center justify-center gap-0.5 transition-colors duration-150',
@@ -201,14 +204,14 @@ export function DetailRoomCalendar({
                                         />
                                     </span>
                                     <span className="text-[8.5px] sm:text-[9px] leading-none tracking-[-0.02em] font-label font-semibold text-status-occupied-text whitespace-nowrap">
-                                        {isConflictHeld ? 'Giữ chỗ' : 'Trùng'}
+                                        {isConflictHeld ? tx('Giữ chỗ', 'Held') : tx('Trùng', 'Clash')}
                                     </span>
                                 </>
                             ) : isBooked && !isPast ? (
                                 <>
                                     <span className="line-through leading-none">{day}</span>
                                     <span className="text-[8.5px] sm:text-[9px] leading-none font-label font-medium text-status-occupied-text whitespace-nowrap">
-                                        Kín
+                                        {tx('Kín', 'Full')}
                                     </span>
                                 </>
                             ) : isHeld && !isPast ? (
@@ -221,7 +224,7 @@ export function DetailRoomCalendar({
                                         <span className="leading-none">{day}</span>
                                     </span>
                                     <span className="text-[8.5px] sm:text-[9px] leading-none tracking-[-0.02em] font-label font-semibold text-status-pending-text whitespace-nowrap">
-                                        Giữ chỗ
+                                        {tx('Giữ chỗ', 'Held')}
                                     </span>
                                 </>
                             ) : (
@@ -235,7 +238,10 @@ export function DetailRoomCalendar({
             {/* Interactive Prompt / Validation Feedback */}
             {pendingStart && !warningMsg && (
                 <p className="font-body text-[12px] leading-[16px] text-primary">
-                    {`Đang chọn nhận phòng ${formatDateVi(pendingStart)} — chạm vào ngày trả phòng tiếp theo.`}
+                    {tx(
+                        `Đang chọn nhận phòng ${formatDateVi(pendingStart)} — chạm vào ngày trả phòng tiếp theo.`,
+                        `Selected check-in ${formatDateVi(pendingStart)} — tap your check-out date.`
+                    )}
                 </p>
             )}
             {warningMsg && (
@@ -258,25 +264,25 @@ export function DetailRoomCalendar({
             <div className="pt-2 border-t border-hairline flex flex-wrap items-center gap-x-4 gap-y-1.5 font-label text-[11px] leading-[14px] text-on-surface-muted">
                 <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-[4px] bg-surface border border-hairline shrink-0" aria-hidden="true" />
-                    <span>Còn trống</span>
+                    <span>{tx('Còn trống', 'Available')}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-[4px] bg-status-pending-bg border border-status-pending-dot shrink-0" aria-hidden="true" />
-                    <span>Đang giữ chỗ</span>
+                    <span>{tx('Đang giữ chỗ', 'Held')}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-[4px] bg-status-occupied-bg/75 border border-status-occupied-dot/40 shrink-0" aria-hidden="true" />
-                    <span>Đã đặt</span>
+                    <span>{tx('Đã đặt', 'Booked')}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-[4px] bg-primary shrink-0" aria-hidden="true" />
-                    <span>Đang chọn</span>
+                    <span>{tx('Đang chọn', 'Selected')}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-[4px] bg-status-occupied-bg border-2 border-status-occupied-dot flex items-center justify-center shrink-0" aria-hidden="true">
                         <WarningCircle size={8} weight="fill" className="text-status-occupied-dot" />
                     </span>
-                    <span>Trùng lịch</span>
+                    <span>{tx('Trùng lịch', 'Conflict')}</span>
                 </span>
             </div>
         </div>
