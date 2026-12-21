@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { X } from '@phosphor-icons/react';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 import {
     captureOriginFocus,
     enforceFocusInside,
@@ -44,6 +45,7 @@ export function ModalShell({
     ...rest
 }) {
     const modalId = useId();
+    const { tx } = useI18n();
     const titleId = useId();
     const subtitleId = useId();
     const shouldReduceMotion = useReducedMotion();
@@ -290,7 +292,7 @@ export function ModalShell({
                                     <button
                                         type="button"
                                         onClick={() => onCloseRef.current?.()}
-                                        aria-label="Đóng"
+                                        aria-label={tx('Đóng', 'Close')}
                                         className="w-[44px] h-[44px] [@media(max-height:500px)]:w-[36px] [@media(max-height:500px)]:h-[36px] rounded-control border border-hairline bg-[#FFFFFF] text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface flex items-center justify-center shrink-0 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                     >
                                         <X size={18} weight="regular" aria-hidden="true" />
