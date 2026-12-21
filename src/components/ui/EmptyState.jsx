@@ -1,10 +1,11 @@
 import React from 'react';
 import { Tray } from '@phosphor-icons/react';
 import Button from './Button.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export function EmptyState({
     icon: Icon = Tray,
-    title = 'Không có dữ liệu',
+    title,
     description,
     actionLabel,
     onAction,
@@ -14,6 +15,8 @@ export function EmptyState({
     compact = false,
     className = '',
 }) {
+    const { tx } = useI18n();
+    const resolvedTitle = title ?? tx('Không có dữ liệu', 'No data available');
     return (
         <div
             className={[
@@ -31,7 +34,7 @@ export function EmptyState({
             </div>
 
             <h3 className="font-headline text-[16px] leading-[22px] font-semibold text-on-surface text-balance">
-                {title}
+                {resolvedTitle}
             </h3>
 
             {description && (
