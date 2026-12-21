@@ -7,6 +7,8 @@ import React from 'react';
 import { List } from '@phosphor-icons/react';
 import NotificationsDropdown from './NotificationsDropdown.jsx';
 import RoleSwitcher, { resolveActiveStaffState } from './RoleSwitcher.jsx';
+import { LanguageSwitcher } from '../../components/ui/index.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function AdminTopbarView({
     title,
@@ -26,6 +28,7 @@ export default function AdminTopbarView({
     onNotificationClick,
     onMarkAllNotificationsRead,
 }) {
+    const { dateLocaleTag, tx } = useI18n();
     const {
         canSwitchRoles,
         isSimulatingRole,
@@ -42,7 +45,7 @@ export default function AdminTopbarView({
     });
 
     const syncTimeText = lastSyncedAt
-        ? lastSyncedAt.toLocaleTimeString('vi-VN', {
+        ? lastSyncedAt.toLocaleTimeString(dateLocaleTag, {
               hour: '2-digit',
               minute: '2-digit',
               second: '2-digit',
@@ -56,8 +59,12 @@ export default function AdminTopbarView({
                 <button
                     type="button"
                     onClick={onToggleSidebar}
-                    title={isSimulatingRole ? `Mở menu quản trị (Đang mô phỏng: ${displayName})` : 'Mở menu quản trị'}
-                    aria-label="Mở menu quản trị"
+                    title={
+                        isSimulatingRole
+                            ? tx('Mở menu quản trị (Đang mô phỏng: {name})', 'Open admin menu (Previewing: {name})', { name: displayName })
+                            : tx('Mở menu quản trị', 'Open admin menu')
+                    }
+                    aria-label={tx('Mở menu quản trị', 'Open admin menu')}
                     className="relative xl:hidden w-10 h-10 min-h-[40px] min-w-[40px] rounded-control border border-hairline bg-surface hover:bg-surface-recessed flex items-center justify-center text-on-surface transition-colors duration-150 shrink-0 cursor-pointer"
                 >
                     <List size={20} weight="regular" aria-hidden="true" />
@@ -79,14 +86,18 @@ export default function AdminTopbarView({
 
             {/* Phải: Realtime Status + Thẻ nhân sự + Mô phỏng vai trò (Desktop) + Chuông SSE */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                <LanguageSwitcher size="sm" showIcon={false} className="hidden sm:inline-flex" />
+
                 {/* Chỉ báo đồng bộ Realtime SSE (không nút bấm thủ công) */}
                 <div
                     role="status"
                     aria-live="polite"
                     title={
                         isRealtimeConnected
-                            ? `Đang cập nhật trực tuyến${syncTimeText ? ` • Cập nhật lúc ${syncTimeText}` : ''}`
-                            : 'Đang tự động kết nối lại và đồng bộ dữ liệu'
+                            ? tx('Đang cập nhật trực tuyến{time}', 'Live updates active{time}', {
+                                  time: syncTimeText ? ` • ${tx('Cập nhật lúc', 'Updated at')} ${syncTimeText}` : '',
+                              })
+                            : tx('Đang tự động kết nối lại và đồng bộ dữ liệu', 'Automatically reconnecting and syncing data')
                     }
                     className={[
                         'h-9 sm:h-10 px-2.5 sm:px-3 rounded-full border inline-flex items-center gap-1.5 sm:gap-2 select-none transition-colors duration-150 shrink-0',
@@ -105,11 +116,11 @@ export default function AdminTopbarView({
                     />
                     <span className="font-mono text-mono-xs font-semibold whitespace-nowrap">
                         {isRealtimeConnected ? (
-                            'Trực tuyến'
+                            tx('Trực tuyến', 'Live')
                         ) : (
                             <>
-                                <span className="sm:hidden">Kết nối lại</span>
-                                <span className="hidden sm:inline">Đang kết nối lại...</span>
+                                <span className="sm:hidden">{tx('Kết nối lại', 'Syncing')}</span>
+                                <span className="hidden sm:inline">{tx('Đang kết nối lại...', 'Reconnecting...')}</span>
                             </>
                         )}
                     </span>
@@ -121,8 +132,12 @@ export default function AdminTopbarView({
                     onClick={() => onNavigateTab && onNavigateTab('users-management')}
                     title={
                         isSimulatingRole
-                            ? `Đang mô phỏng ${displayName} (${displayRoleName}) · Tài khoản thật: ${realUserName}`
-                            : 'Bấm để mở trang Danh sách Quản Trị Viên & Nhân Sự'
+                            ? tx('Đang mô phỏng {name} ({role}) · Tài khoản thật: {real}', 'Previewing {name} ({role}) · Signed in as: {real}', {
+                                  name: displayName,
+                                  role: displayRoleName,
+                                  real: realUserName,
+                              })
+                            : tx('Bấm để mở trang Danh sách Quản Trị Viên & Nhân Sự', 'Open Administrators & Staff directory')
                     }
                     className={[
                         'hidden lg:inline-flex items-center gap-2 h-10 px-2 pr-3 rounded-control border transition-colors duration-150 cursor-pointer text-left shrink-0',
@@ -148,7 +163,7 @@ export default function AdminTopbarView({
                             </span>
                             {isSimulatingRole && (
                                 <span className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded-full bg-status-pending-bg border border-status-pending-dot/40 text-status-pending-text font-mono text-[9px] leading-none font-semibold whitespace-nowrap shrink-0">
-                                    Đang mô phỏng
+                                    {tx('Đang mô phỏng', 'Preview')}
                                 </span>
                             )}
                         </span>
