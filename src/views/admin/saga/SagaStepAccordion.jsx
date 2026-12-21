@@ -15,12 +15,35 @@ import {
     StatusPill,
 } from '../../../components/ui/index.js';
 import { formatDateVi } from '../../../utils/dateUtils.js';
+import { sanitizeEntityIdForDisplay } from '../../../utils/displayLabels.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 import {
-    SAGA_STATUS_LABELS_VI,
-    SAGA_STEP_ACTION_LABELS_VI,
-    SAGA_TYPE_LABELS_VI,
-    sanitizeEntityIdForDisplay,
-} from '../../../utils/displayLabels.js';
+    translateSagaStatus,
+    translateSagaStepAction,
+    translateSagaType,
+} from '../../../i18n/domainTranslations.js';
+import { tr } from '../../../i18n/localeStore.js';
+
+const STEP_LABELS_EN = {
+    LOCK_INVENTORY: 'Lock room nights',
+    CREATE_BOOKING: 'Create booking record',
+    INITIALIZE_PAYMENT: 'Initialize VietQR payment',
+    SYNC_ROOM_STATUS: 'Sync today room status',
+    VALIDATE_HOLD: 'Validate VietQR hold',
+    CONFIRM_PAYMENT_TX: 'Create pending VietQR transaction',
+    CONFIRM_LOCKS: 'Confirm night locks',
+    UPDATE_BOOKING_STATUS: 'Move booking to pending check-in',
+    CONFIRM_PAYMENT: 'Confirm deposit payment',
+    COMPENSATE_PAYMENT: 'Compensate: cancel pending payment',
+    CANCEL_BOOKING_RECORD: 'Compensate: cancel or expire booking',
+    RELEASE_LOCKS: 'Compensate: release night locks',
+    ACQUIRE_ROOM_NIGHTS: 'Lock room nights',
+    INIT_PAYMENT: 'Initialize VietQR payment',
+    SYNC_AND_NOTIFY: 'Sync status & send notifications',
+    COMPENSATE_BOOKING: 'Compensate: mark booking failed/cancelled',
+    COMPENSATE_ROOM_NIGHTS: 'Compensate: release locked nights',
+    RELEASE_ROOM_NIGHTS: 'Release room night locks',
+};
 
 const STEP_LABELS_VI = {
     LOCK_INVENTORY: 'Khóa lịch đêm phòng',
@@ -84,20 +107,15 @@ function formatDuration(startValue, endValue) {
     return `${(diffMs / 1000).toFixed(2)} s`;
 }
 
-function getSagaStatusToneProps(status) {
-    if (status === 'COMPENSATING') {
-        return { tone: 'pending', label: SAGA_STATUS_LABELS_VI.COMPENSATING };
-    }
-    if (status === 'COMPENSATED') {
-        return { tone: 'pending', label: SAGA_STATUS_LABELS_VI.COMPENSATED };
+function getSagaStatusToneProps(status, locale) {
+    const label = translateSagaStatus(status, locale) || tr('Đang xử lý', 'Processing', null, locale);
+    if (status === 'COMPENSATING' || status === 'COMPENSATED') {
+        return { tone: 'pending', label };
     }
     if (status === 'STARTED') {
-        return { tone: 'info', label: SAGA_STATUS_LABELS_VI.STARTED };
+        return { tone: 'info', label };
     }
-    if (SAGA_STATUS_LABELS_VI[status]) {
-        return { status, label: SAGA_STATUS_LABELS_VI[status] };
-    }
-    return { status, label: 'Đang xử lý' };
+    return { status, label };
 }
 
 function getStepStatusTone(stepStatus) {
@@ -117,8 +135,12 @@ export default function SagaStepAccordion({
     onToggleExpand,
     onResetFilters,
 }) {
+    const { locale, isEn, tx } = useI18n();
+    const resolveStepLabel = (key, fallback) =>
+        (isEn ? STEP_LABELS_EN[key] : STEP_LABELS_VI[key]) || fallback || '---';
+
     return (
-        <section aria-label="Lịch sử thực thi Saga" className="flex flex-col gap-3">
+        <section aria-label={tx('Lịch sử thực thi Saga', 'Saga execution history')} className="flex flex-col gap-3">
             {isLoading && sagasCount === 0 ? (
                 <div className="flex flex-col gap-3" aria-busy="true">
                     {[0, 1, 2].map((idx) => (
@@ -138,13 +160,13 @@ export default function SagaStepAccordion({
                 <div className="bg-surface border border-hairline rounded-card p-4">
                     <EmptyState
                         icon={GitBranch}
-                        title="Chưa có bản ghi Saga phù hợp"
+                        title={tx('Chưa có bản ghi Saga phù hợp', 'No matching saga records')}
                         description={
                             hasActiveFilter
-                                ? 'Không có lượt Saga nào khớp từ khóa tìm kiếm hoặc trạng thái đang lọc.'
-                                : 'Hệ thống chưa ghi nhận phiên điều phối giao dịch nào. Bạn có thể chọn phòng và bấm "Mô phỏng hoàn tác giao dịch" để kiểm tra.'
+                                ? tx('Không có lượt Saga nào khớp từ khóa tìm kiếm hoặc trạng thái đang lọc.', 'No saga executions match your search or status filter.')
+                                : tx('Hệ thống chưa ghi nhận phiên điều phối giao dịch nào. Bạn có thể chọn phòng và bấm "Mô phỏng hoàn tác giao dịch" để kiểm tra.', 'No orchestration runs recorded yet. Select a room and click "Simulate rollback" to test.')
                         }
-                        actionLabel={hasActiveFilter ? 'Đặt lại bộ lọc' : undefined}
+                        actionLabel={hasActiveFilter ? tx('Đặt lại bộ lọc', 'Reset filters') : undefined}
                         onAction={hasActiveFilter ? onResetFilters : undefined}
                     />
                 </div>
@@ -153,13 +175,13 @@ export default function SagaStepAccordion({
                     const sagaKey = getSagaKey(saga, idx);
                     const isOpen = expandedIds.has(sagaKey);
                     const steps = Array.isArray(saga.steps) ? saga.steps : [];
-                    const statusProps = getSagaStatusToneProps(saga.status);
+                    const statusProps = getSagaStatusToneProps(saga.status, locale);
                     const durationText = formatDuration(saga.createdAt, saga.updatedAt);
                     const safeSagaId = sanitizeEntityIdForDisplay(saga.id || saga.sagaId) || '---';
                     const safeBookingId = sanitizeEntityIdForDisplay(saga.bookingId) || '---';
-                    const sagaTypeLabel = SAGA_TYPE_LABELS_VI[saga.sagaType] || saga.sagaType || '';
-                    const sagaStatusLabel = SAGA_STATUS_LABELS_VI[saga.status] || 'Đang xử lý';
-                    const currentStepLabel = STEP_LABELS_VI[saga.currentStep] || '---';
+                    const sagaTypeLabel = translateSagaType(saga.sagaType, locale) || saga.sagaType || '';
+                    const sagaStatusLabel = translateSagaStatus(saga.status, locale) || tx('Đang xử lý', 'Processing');
+                    const currentStepLabel = resolveStepLabel(saga.currentStep, '---');
 
                     return (
                         <details
@@ -202,13 +224,13 @@ export default function SagaStepAccordion({
 
                                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-mono-xs text-on-surface-muted tabular-nums">
                                                 <span>
-                                                    Đơn:{' '}
+                                                    {tx('Đơn:', 'Booking:')}{' '}
                                                     <strong className="text-on-surface">
                                                         {safeBookingId}
                                                     </strong>
                                                 </span>
                                                 <span>
-                                                    Phòng{' '}
+                                                    {tx('Phòng', 'Room')}{' '}
                                                     <strong className="text-on-surface">
                                                         {saga.roomId || '---'}
                                                     </strong>
@@ -238,12 +260,12 @@ export default function SagaStepAccordion({
                                     {/* Timing & Step Count */}
                                     <div className="flex flex-wrap items-center gap-2.5 pl-7 lg:pl-0 shrink-0">
                                         <span className="px-2.5 py-1 rounded-full bg-canvas border border-hairline font-mono text-[11px] font-medium text-on-surface-muted tabular-nums">
-                                            {steps.length} bước
+                                            {tx('{n} bước', '{n} steps', { n: steps.length })}
                                         </span>
                                         <div className="text-left lg:text-right font-mono text-mono-xs text-on-surface-subtle tabular-nums">
                                             <div>{formatDateTime(saga.createdAt)}</div>
                                             <div className="text-[11px] text-on-surface-muted">
-                                                Thời gian xử lý: {durationText}
+                                                {tx('Thời gian xử lý:', 'Duration:')} {durationText}
                                             </div>
                                         </div>
                                     </div>
@@ -266,7 +288,7 @@ export default function SagaStepAccordion({
                                         />
                                         <div className="font-body text-body-sm">
                                             <strong className="font-semibold">
-                                                Nguyên nhân kích hoạt bù trừ:{' '}
+                                                {tx('Nguyên nhân kích hoạt bù trừ:', 'Compensation trigger:')}{' '}
                                             </strong>
                                             <span>{saga.failureReason}</span>
                                         </div>
@@ -276,19 +298,19 @@ export default function SagaStepAccordion({
                                 {/* Metadata Row */}
                                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] font-body text-on-surface-muted bg-surface border border-hairline rounded-control px-3.5 py-2.5">
                                     <span>
-                                        Trạng thái:{' '}
+                                        {tx('Trạng thái:', 'Status:')}{' '}
                                         <strong className="text-on-surface">
                                             {sagaStatusLabel}
                                         </strong>
                                     </span>
                                     <span>
-                                        Bước hiện tại:{' '}
+                                        {tx('Bước hiện tại:', 'Current step:')}{' '}
                                         <strong className="text-on-surface">
                                             {currentStepLabel}
                                         </strong>
                                     </span>
                                     <span>
-                                        Cập nhật:{' '}
+                                        {tx('Cập nhật:', 'Updated:')}{' '}
                                         <strong className="font-mono text-on-surface tabular-nums">
                                             {formatDateTime(saga.updatedAt)}
                                         </strong>
@@ -298,7 +320,7 @@ export default function SagaStepAccordion({
                                 {/* Steps Timeline */}
                                 {steps.length === 0 ? (
                                     <p className="font-body text-body-sm text-on-surface-muted italic">
-                                        Chưa có log chi tiết từng bước cho phiên Saga này.
+                                        {tx('Chưa có log chi tiết từng bước cho phiên Saga này.', 'No step logs recorded for this saga yet.')}
                                     </p>
                                 ) : (
                                     <ol className="relative flex flex-col gap-3 pl-5 border-l-2 border-hairline ml-2">
@@ -335,17 +357,17 @@ export default function SagaStepAccordion({
                                                                         : 'bg-status-info-bg text-status-info-text',
                                                                 ].join(' ')}
                                                             >
-                                                                {SAGA_STEP_ACTION_LABELS_VI[step.action] || 'Thực thi'}
+                                                                {translateSagaStepAction(step.action, locale) || tx('Thực thi', 'Execute')}
                                                             </span>
                                                             <span className="font-label text-[13px] font-semibold text-on-surface">
-                                                                {STEP_LABELS_VI[step.stepName] || 'Xử lý giao dịch'}
+                                                                {resolveStepLabel(step.stepName, tx('Xử lý giao dịch', 'Process transaction'))}
                                                             </span>
                                                             <StatusPill
                                                                 tone={getStepStatusTone(
                                                                     step.status
                                                                 )}
                                                                 label={
-                                                                    SAGA_STATUS_LABELS_VI[step.status] || 'Không rõ'
+                                                                    translateSagaStatus(step.status, locale) || tx('Không rõ', 'Unknown')
                                                                 }
                                                                 size="sm"
                                                             />
