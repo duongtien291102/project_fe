@@ -5,6 +5,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { CheckCircle, Info, WarningCircle, X, XCircle } from '@phosphor-icons/react';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const SPRING = { type: 'spring', stiffness: 100, damping: 20 };
 
@@ -32,6 +33,7 @@ const TOAST_VARIANTS = {
 };
 
 export default function ToastView({ toasts = [], onDismiss }) {
+    const { tx } = useI18n();
     const shouldReduceMotion = useReducedMotion();
     const [dismissedIds, setDismissedIds] = useState(() => new Set());
 
@@ -93,7 +95,7 @@ export default function ToastView({ toasts = [], onDismiss }) {
         <div
             id="toastContainer"
             role="region"
-            aria-label="Thông báo hệ thống"
+            aria-label={tx('Thông báo hệ thống', 'System notifications')}
             aria-live="polite"
             className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[60] flex flex-col gap-2.5 w-[calc(100vw-2rem)] sm:w-full sm:max-w-[380px] pointer-events-none"
         >
@@ -135,7 +137,7 @@ export default function ToastView({ toasts = [], onDismiss }) {
                             <button
                                 type="button"
                                 onClick={() => handleDismiss(toast.groupIds)}
-                                aria-label="Đóng thông báo"
+                                aria-label={tx('Đóng thông báo', 'Dismiss notification')}
                                 className="shrink-0 -mr-1.5 -mt-1 w-7 h-7 rounded-[6px] flex items-center justify-center text-on-surface-subtle hover:text-on-surface hover:bg-surface-recessed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                             >
                                 <X size={15} weight="regular" aria-hidden="true" />
