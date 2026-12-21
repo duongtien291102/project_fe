@@ -103,3 +103,74 @@ export function formatDateVi(value, fallback = '---') {
 
     return `${pad2(parsed.getDate())}/${pad2(parsed.getMonth() + 1)}/${parsed.getFullYear()}`;
 }
+
+export const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+export function monthKeyFromYearMonth(year, month) {
+    return `${year}-${pad2(month)}`;
+}
+
+export function monthKeyFromIso(isoStr) {
+    const parsed = parseIsoYmd(isoStr);
+    if (!parsed) return '';
+    return monthKeyFromYearMonth(parsed.year, parsed.month);
+}
+
+export function parseMonthKey(monthKey) {
+    const match = /^(\d{4})-(\d{2})$/.exec(monthKey || '');
+    if (!match) return null;
+    return { year: Number(match[1]), month: Number(match[2]) };
+}
+
+export function getNextMonthYearMonth(year, month) {
+    if (month === 12) return { year: year + 1, month: 1 };
+    return { year, month: month + 1 };
+}
+
+export function getPrevMonthYearMonth(year, month) {
+    if (month === 1) return { year: year - 1, month: 12 };
+    return { year, month: month - 1 };
+}
+
+export function listMonthKeysBetween(startIso, endIsoExclusive) {
+    const start = parseIsoYmd(startIso);
+    const end = parseIsoYmd(endIsoExclusive);
+    if (!start || !end || startIso >= endIsoExclusive) return [];
+    const lastNight = addDaysIso(endIsoExclusive, -1);
+    const lastParsed = parseIsoYmd(lastNight);
+    if (!lastParsed) return [];
+
+    const keys = [];
+    let cursor = { year: start.year, month: start.month };
+    let guard = 0;
+    while (
+        guard < 24 &&
+        (cursor.year < lastParsed.year ||
+            (cursor.year === lastParsed.year && cursor.month <= lastParsed.month))
+    ) {
+        keys.push(monthKeyFromYearMonth(cursor.year, cursor.month));
+        cursor = getNextMonthYearMonth(cursor.year, cursor.month);
+        guard += 1;
+    }
+    return keys;
+}
+
+export function buildMonthCalendarCells(year, month) {
+    const daysCount = getMonthDaysCount(year, month);
+    const startOffset = getMondayStartOffset(year, month);
+    const cells = [];
+
+    for (let i = 0; i < startOffset; i += 1) {
+        cells.push({ key: `empty-${i}`, empty: true });
+    }
+    for (let day = 1; day <= daysCount; day += 1) {
+        const iso = formatIsoYmd(year, month, day);
+        cells.push({
+            key: iso,
+            empty: false,
+            day,
+            iso,
+        });
+    }
+    return cells;
+}

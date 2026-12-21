@@ -1,0 +1,216 @@
+import React from 'react';
+import {
+    Bed,
+    CalendarBlank,
+    DoorOpen,
+    Users,
+    WarningCircle,
+} from '@phosphor-icons/react';
+import { formatVND } from '../../../models/TransactionModel.js';
+import {
+    FormField,
+    FormSelect,
+    RoomAvailabilityCalendar,
+} from '../../../components/ui/index.js';
+
+export function BookingGuestForm({
+    isWalkIn,
+    activeRoom,
+    roomTypeLabel,
+    availableRooms,
+    walkInRoomList,
+    onSelectWalkInRoom,
+    initialGuests,
+    customerName,
+    onCustomerNameChange,
+    customerNameError,
+    phone,
+    onPhoneChange,
+    phoneError,
+    cccd,
+    onCccdChange,
+    dob,
+    onDobChange,
+    todayStr,
+    checkIn,
+    onCheckInChange,
+    checkInError,
+    checkOut,
+    onCheckOutChange,
+    dateError,
+    calendarConflictDates,
+    onRangeConflictChange,
+    conflictInfo,
+    onSelectCalendarRange,
+}) {
+    return (
+        <>
+            {isWalkIn && (
+                <FormField
+                    label="Chọn phòng trống cho khách"
+                    required
+                    labelAction={
+                        <span className="inline-flex items-center gap-1 font-mono text-mono-xs text-primary">
+                            <DoorOpen size={14} weight="regular" aria-hidden="true" />
+                            <span>{availableRooms.length} phòng trống</span>
+                        </span>
+                    }
+                >
+                    <FormSelect
+                        value={activeRoom.id}
+                        onChange={(e) => onSelectWalkInRoom(e.target.value)}
+                    >
+                        {walkInRoomList.map((r) => (
+                            <option key={r.id} value={r.id}>
+                                {`Phòng ${r.id} - ${r.name} (${formatVND(r.price)}/đêm)${
+                                    r.status !== 'Trống' ? ` [${r.status}]` : ''
+                                }`}
+                            </option>
+                        ))}
+                    </FormSelect>
+                </FormField>
+            )}
+
+            {/* Selected Room Summary Card */}
+            <div className="bg-canvas border border-hairline rounded-card p-3.5 sm:p-4 [@media(max-height:500px)]:p-2.5 [@media(max-height:500px)]:gap-3 flex items-center gap-4">
+                {activeRoom.image ? (
+                    <img
+                        src={activeRoom.image}
+                        alt={activeRoom.name}
+                        className="w-24 h-20 [@media(max-height:500px)]:w-16 [@media(max-height:500px)]:h-14 rounded-control object-cover border border-hairline shrink-0"
+                    />
+                ) : (
+                    <div className="w-24 h-20 [@media(max-height:500px)]:w-16 [@media(max-height:500px)]:h-14 rounded-control bg-surface-recessed border border-hairline flex items-center justify-center text-on-surface-subtle shrink-0">
+                        <Bed size={24} weight="regular" aria-hidden="true" />
+                    </div>
+                )}
+                <div className="min-w-0 flex-1 flex flex-col gap-1">
+                    <span className="font-mono text-mono-xs uppercase tracking-[0.06em] text-on-surface-subtle">
+                        {`PHÒNG ${activeRoom.id}${roomTypeLabel ? ` · ${roomTypeLabel}` : ''}`}
+                    </span>
+                    <h3 className="font-headline text-[17px] leading-[22px] font-semibold text-on-surface truncate">
+                        {activeRoom.name}
+                    </h3>
+                    <p className="font-mono text-mono-md font-semibold text-primary tabular-nums">
+                        {formatVND(activeRoom.price)} / đêm
+                    </p>
+                    {initialGuests && (
+                        <p className="inline-flex items-center gap-1.5 font-mono text-mono-xs text-on-surface-muted tabular-nums">
+                            <Users size={13} weight="regular" className="text-on-surface-subtle shrink-0" aria-hidden="true" />
+                            <span>{`Số khách dự kiến: ${initialGuests} khách`}</span>
+                        </p>
+                    )}
+                </div>
+            </div>
+
+            {/* Guest & Date Inputs */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField
+                    label="Tên quý khách"
+                    required
+                    error={customerNameError}
+                    inputProps={{
+                        type: 'text',
+                        placeholder: 'Nguyễn Văn An',
+                        value: customerName,
+                        onChange: (e) => onCustomerNameChange(e.target.value),
+                        'data-autofocus': true,
+                    }}
+                />
+                <FormField
+                    label="Số điện thoại"
+                    required
+                    mono
+                    error={phoneError}
+                    inputProps={{
+                        type: 'tel',
+                        placeholder: '0901234567 hoặc +84 912 345 678',
+                        autoComplete: 'tel',
+                        value: phone,
+                        onChange: (e) => onPhoneChange(e.target.value),
+                    }}
+                />
+                <FormField
+                    label="Số CCCD / Hộ chiếu"
+                    required
+                    mono
+                    helperText="Dùng cho đăng ký tạm trú"
+                    inputProps={{
+                        type: 'text',
+                        placeholder: '079095001234',
+                        value: cccd,
+                        onChange: (e) => onCccdChange(e.target.value),
+                    }}
+                />
+                <FormField
+                    label="Ngày sinh"
+                    required
+                    mono
+                    inputProps={{
+                        type: 'date',
+                        value: dob,
+                        onChange: (e) => onDobChange(e.target.value),
+                    }}
+                />
+                <FormField
+                    label="Ngày nhận phòng (Check-in)"
+                    required
+                    mono
+                    error={checkInError}
+                    inputProps={{
+                        type: 'date',
+                        min: todayStr,
+                        value: checkIn,
+                        onChange: (e) => onCheckInChange(e.target.value),
+                    }}
+                />
+                <FormField
+                    label="Ngày trả phòng (Check-out)"
+                    required
+                    mono
+                    error={dateError}
+                    inputProps={{
+                        type: 'date',
+                        min: todayStr,
+                        value: checkOut,
+                        onChange: (e) => onCheckOutChange(e.target.value),
+                    }}
+                />
+            </div>
+
+            {/* Room Availability Calendar */}
+            <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-label text-label-md text-on-surface flex items-center gap-1.5">
+                        <CalendarBlank size={16} weight="regular" className="text-primary" aria-hidden="true" />
+                        <span>Lịch phòng trống trực quan</span>
+                    </span>
+                    <span className="font-body text-[12px] leading-[16px] text-on-surface-subtle">
+                        Chọn ngày nhận phòng và trả phòng trực tiếp trên lịch
+                    </span>
+                </div>
+                <RoomAvailabilityCalendar
+                    roomId={activeRoom.id}
+                    checkIn={checkIn}
+                    checkOut={checkOut}
+                    minDate={todayStr}
+                    onRangeConflictChange={onRangeConflictChange}
+                    onSelectRange={onSelectCalendarRange}
+                />
+                {calendarConflictDates.length > 0 && !conflictInfo && (
+                    <div
+                        role="alert"
+                        className="bg-status-occupied-bg/55 border border-status-occupied-dot/35 rounded-control p-3 flex items-start gap-2.5 text-[13px] leading-[18px] text-status-occupied-text"
+                    >
+                        <WarningCircle size={18} weight="fill" className="shrink-0 mt-0.5 text-status-occupied-dot" aria-hidden="true" />
+                        <span>
+                            Khoảng ngày đang chọn có đêm đã kín lịch (
+                            <span className="font-mono font-semibold">{calendarConflictDates.join(', ')}</span>
+                            ). Vui lòng chọn ngày trống trên lịch trước khi đặt phòng.
+                        </span>
+                    </div>
+                )}
+            </div>
+        </>
+    );
+}

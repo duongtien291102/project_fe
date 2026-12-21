@@ -7,27 +7,17 @@ import {
 } from '@phosphor-icons/react';
 import { ApiService } from '../../models/ApiService.js';
 import {
+    WEEKDAY_LABELS,
     addDaysIso,
+    buildMonthCalendarCells,
     formatDateVi,
     formatIsoYmd,
     getLocalTodayIso,
-    getMondayStartOffset,
-    getMonthDaysCount,
+    getNextMonthYearMonth,
+    getPrevMonthYearMonth,
     pad2,
     parseIsoYmd,
 } from '../../utils/dateUtils.js';
-
-const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-
-function getNextMonthYearMonth(year, month) {
-    if (month === 12) return { year: year + 1, month: 1 };
-    return { year, month: month + 1 };
-}
-
-function getPrevMonthYearMonth(year, month) {
-    if (month === 1) return { year: year - 1, month: 12 };
-    return { year, month: month - 1 };
-}
 
 export function RoomAvailabilityCalendar({
     roomId,
@@ -147,25 +137,10 @@ export function RoomAvailabilityCalendar({
         onRangeConflictChange(conflicts);
     }, [roomId, calendarState, checkIn, checkOut, onRangeConflictChange]);
 
-    const calendarCells = useMemo(() => {
-        const daysCount = getMonthDaysCount(viewMonth.year, viewMonth.month);
-        const startOffset = getMondayStartOffset(viewMonth.year, viewMonth.month);
-        const cells = [];
-
-        for (let i = 0; i < startOffset; i += 1) {
-            cells.push({ key: `empty-${i}`, empty: true });
-        }
-        for (let day = 1; day <= daysCount; day += 1) {
-            const iso = formatIsoYmd(viewMonth.year, viewMonth.month, day);
-            cells.push({
-                key: iso,
-                empty: false,
-                day,
-                iso,
-            });
-        }
-        return cells;
-    }, [viewMonth.year, viewMonth.month]);
+    const calendarCells = useMemo(
+        () => buildMonthCalendarCells(viewMonth.year, viewMonth.month),
+        [viewMonth.year, viewMonth.month]
+    );
 
     const minParsed = parseIsoYmd(effectiveMinDate);
     const isAtMinMonth =
@@ -187,24 +162,8 @@ export function RoomAvailabilityCalendar({
 
         const isBooked = bookedSet.has(iso);
 
-        // Chọn ngày nhận phòng (hoặc chọn lại từ đầu)
-        if (!pendingStart) {
-            if (isBooked) {
-                setWarningMsg('Ngày này đã kín lịch, không thể chọn làm ngày nhận phòng.');
-                return;
-            }
-            setPendingStart(iso);
-            setWarningMsg('');
-            setInfoMsg(
-                heldSet.has(iso)
-                    ? 'Ngày nhận phòng đang có giữ chỗ tạm thời chờ VietQR.'
-                    : ''
-            );
-            return;
-        }
-
-        // Clicking on or before pendingStart restarts check-in selection
-        if (iso <= pendingStart) {
+        // Chọn ngày nhận phòng (hoặc chọn lại từ đầu khi bấm vào/trước pendingStart)
+        if (!pendingStart || iso <= pendingStart) {
             if (isBooked) {
                 setWarningMsg('Ngày này đã kín lịch, không thể chọn làm ngày nhận phòng.');
                 return;
