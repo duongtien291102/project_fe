@@ -16,6 +16,9 @@ import ManualTxModal from './ManualTxModal.jsx';
 import StaffModal from './StaffModal.jsx';
 import NewRoleModal from './NewRoleModal.jsx';
 import ChangeRoomModal from './ChangeRoomModal.jsx';
+import CancelBookingModal from './CancelBookingModal.jsx';
+import RescheduleBookingModal from './RescheduleBookingModal.jsx';
+import NoShowModal from './NoShowModal.jsx';
 
 export default function ModalsView({
     activeModal,
@@ -39,6 +42,12 @@ export default function ModalsView({
     onSaveStaff,
     onCreateRole,
     onConfirmChangeRoom,
+    onOpenCancelModal,
+    onConfirmCancelWithPolicy,
+    onOpenRescheduleModal,
+    onConfirmReschedule,
+    onConfirmNoShow,
+    onReturnToMyBookings,
     bookings,
     bookingsError = false,
     onRetryBookings,
@@ -155,6 +164,8 @@ export default function ModalsView({
                     onRetry={onRetryBookings}
                     onClose={onCloseModal}
                     onCancelCustomerBooking={onCancelCustomerBooking}
+                    onRequestCancelPolicy={b => onOpenCancelModal?.(b, { isStaff: false, returnTo: 'myBookings' })}
+                    onRequestReschedule={b => onOpenRescheduleModal?.(b, { isStaff: false, returnTo: 'myBookings' })}
                     onResumeQrPayment={onResumeQrPayment}
                 />
             )}
@@ -196,6 +207,40 @@ export default function ModalsView({
                     bookings={bookings}
                     onClose={onCloseModal}
                     onConfirmChangeRoom={onConfirmChangeRoom}
+                />
+            )}
+
+            {activeModal === 'cancelBooking' && (
+                <CancelBookingModal
+                    isOpen
+                    booking={modalData?.booking}
+                    isStaff={Boolean(modalData?.isStaff)}
+                    canOverrideFee={Boolean(checkPermission?.('approve_refund') || isSysAdminUser)}
+                    returnTo={modalData?.returnTo || null}
+                    onClose={(returnTo) => returnTo === 'myBookings' ? onReturnToMyBookings?.() : onCloseModal?.()}
+                    onConfirmCancel={onConfirmCancelWithPolicy}
+                />
+            )}
+
+            {activeModal === 'rescheduleBooking' && (
+                <RescheduleBookingModal
+                    isOpen
+                    booking={modalData?.booking}
+                    rooms={rooms}
+                    isStaff={Boolean(modalData?.isStaff)}
+                    returnTo={modalData?.returnTo || null}
+                    onClose={(returnTo) => returnTo === 'myBookings' ? onReturnToMyBookings?.() : onCloseModal?.()}
+                    onConfirmReschedule={onConfirmReschedule}
+                />
+            )}
+
+            {activeModal === 'noShow' && (
+                <NoShowModal
+                    isOpen
+                    booking={modalData?.booking}
+                    canOverrideFee={Boolean(checkPermission?.('approve_refund') || isSysAdminUser)}
+                    onClose={onCloseModal}
+                    onConfirmNoShow={onConfirmNoShow}
                 />
             )}
         </>
