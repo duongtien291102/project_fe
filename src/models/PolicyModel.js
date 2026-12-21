@@ -5,6 +5,7 @@
  */
 
 import { HOTEL_BANK_CONFIG } from './TransactionModel.js';
+import { getLocale, isEnglish } from '../i18n/localeStore.js';
 
 const LEGAL_POLICIES = {
     'cccd-policy': {
@@ -262,12 +263,273 @@ const LEGAL_POLICIES = {
     },
 };
 
+const LEGAL_POLICIES_EN = {
+    'cccd-policy': {
+        slug: 'cccd-policy',
+        iconKey: 'cccd',
+        title: 'ID / Passport Stay Policy',
+        docCode: 'GH-CCCD-01',
+        effectiveLabel: 'Effective 2026',
+        updatedAt: '01/2026',
+        summary:
+            'Complete guidance on guest identity verification, uploading front and back chip-ID photos online prior to arrival, and check-in document verification at Grand Hotel & Resorts.',
+        highlights: [
+            { label: 'Accepted IDs', value: 'Chip ID (CCCD) / Passport' },
+            { label: 'Check-in & Out', value: '14:00 check-in · 12:00 check-out' },
+            { label: 'Online ID Photos', value: '2 sides · JPG/PNG/WEBP ≤ 2MB' },
+        ],
+        sections: [
+            {
+                id: 'yeu-cau-dinh-danh',
+                number: '01',
+                title: 'Mandatory Identification Requirements',
+                description:
+                    'Under applicable temporary residence and hospitality regulations, all guests staying at Grand Hotel & Resorts must present a valid, unexpired identity document.',
+                bullets: [
+                    'Vietnamese citizens aged 14 and older: present a chip-based Citizen ID (CCCD), ID card, or verified Level 2 VNeID electronic identity.',
+                    'International guests: present an original valid Passport with a valid visa/entry stamp (or visa exemption proof as applicable).',
+                    'Children under 14 accompanied by a guardian: present a birth certificate or passport and stay with an authorized adult.',
+                ],
+            },
+            {
+                id: 'quy-trinh-truc-tuyen',
+                number: '02',
+                title: 'Online Two-Sided ID Verification Process',
+                description:
+                    'Guests may complete their ID profile online in advance to shorten lobby check-in time and receive room keys right upon arrival.',
+                bullets: [
+                    'Sign in to your account, open the ID Profile section, and upload clear front and back images of your Citizen ID.',
+                    'Supported formats: JPG, PNG, or WEBP up to 2MB per photo; avoid glare, blur, or cropped corners.',
+                    'Ensure your full name, ID number, issue date, and issuing authority match your original document for rapid front-desk verification.',
+                ],
+            },
+            {
+                id: 'nhan-tra-phong',
+                number: '03',
+                title: 'Check-in/Check-out Hours & Accompanying Guests',
+                description:
+                    'Registering the count and identity of every staying guest ensures property security, insurance compliance, and proper room entitlements.',
+                bullets: [
+                    'Standard check-in starts at 14:00 and check-out is before 12:00 noon the following day.',
+                    'Early check-in or late check-out is available based on real-time room availability and may incur applicable surcharges.',
+                    'All accompanying adult guests (including extra guests) must register their ID/Passport at the front desk before entering the rooms.',
+                ],
+            },
+            {
+                id: 'ho-tro-tai-quay',
+                number: '04',
+                title: '24/7 Front Desk Support & Exceptions',
+                description:
+                    'Our front desk team operates 24/7 to assist walk-in guests or travelers who have not uploaded ID images before arrival.',
+                bullets: [
+                    'Walk-in guests may present an original CCCD/Passport or Level 2 VNeID for immediate on-site registration.',
+                    'If documents are lost or awaiting re-issue, please provide valid confirmation from competent authorities to arrange stay eligibility.',
+                    'The hotel reserves the right to decline room handover if guest details do not match valid documents or registration requirements are unmet.',
+                ],
+            },
+        ],
+        faqs: [
+            {
+                question: 'If I already uploaded my ID online, do I still need the original document?',
+                answer:
+                    'Yes, please carry your original CCCD/Passport or have Level 2 VNeID ready so our front desk can verify it swiftly upon arrival or during administrative checks.',
+            },
+            {
+                question: 'Do all family members or friends staying with me need to register?',
+                answer:
+                    'Yes. By residence law, every overnight guest in the room must complete identity registration with the front desk before receiving room keys.',
+            },
+            {
+                question: 'Can I update or delete my uploaded ID images after my stay?',
+                answer:
+                    'You can update them directly in your ID Profile on the website or contact support at (+84) 1900 8888 99 to request deletion under our privacy policy.',
+            },
+        ],
+    },
+    'vietqr-napas': {
+        slug: 'vietqr-napas',
+        iconKey: 'vietqr',
+        title: 'VietQR NAPAS Payment Gateway',
+        docCode: 'GH-PAY-02',
+        effectiveLabel: 'Effective 2026',
+        updatedAt: '01/2026',
+        summary:
+            '24/7 bank transfer payment via VietQR NAPAS to the official MB Bank corporate account of Grand Hotel & Resorts with 0% card surcharge and direct finance reconciliation.',
+        highlights: [
+            { label: 'Beneficiary Bank', value: `MB Bank (${HOTEL_BANK_CONFIG.bankId})` },
+            { label: 'Account Number', value: HOTEL_BANK_CONFIG.accountNo },
+            { label: 'Fee & Availability', value: '0% surcharge · 24/7' },
+        ],
+        bankTransferInfo: {
+            bankName: 'MB Bank (Military Commercial Joint Stock Bank)',
+            bankId: HOTEL_BANK_CONFIG.bankId,
+            accountNo: HOTEL_BANK_CONFIG.accountNo,
+            accountName: HOTEL_BANK_CONFIG.accountName,
+            syntaxExample: 'DAT COC <BOOKING CODE>',
+        },
+        sections: [
+            {
+                id: 'tai-khoan-thu-huong',
+                number: '01',
+                title: 'Official Beneficiary Bank Account',
+                description:
+                    'Grand Hotel & Resorts uses only the corporate account below to accept room deposits and full payments via VietQR NAPAS 24/7.',
+                bullets: [
+                    `Bank: MB Bank (Military Commercial Joint Stock Bank) — Bank Code: ${HOTEL_BANK_CONFIG.bankId}.`,
+                    `Account Number: ${HOTEL_BANK_CONFIG.accountNo} — Account Holder: ${HOTEL_BANK_CONFIG.accountName}.`,
+                    'Please verify the exact account holder name in your banking app before confirming; the hotel never collects funds through personal accounts.',
+                ],
+            },
+            {
+                id: 'dat-coc-giu-cho',
+                number: '02',
+                title: 'Deposits & Short-Term Room Hold',
+                description:
+                    'When submitting an online reservation, the system generates a dynamic VietQR code pre-filled with the exact amount and booking reference.',
+                bullets: [
+                    'Flexible payment options: pay a 50% deposit or 100% of the stay upfront with 0% card surcharge.',
+                    'New bookings are temporarily held during the countdown shown on the VietQR modal to prevent double-booking.',
+                    'Scan the dynamic QR code directly in a VietQR/NAPAS 24/7 banking app to auto-fill the amount and syntax DAT COC <BOOKING CODE>.',
+                ],
+            },
+            {
+                id: 'doi-soat-xac-nhan',
+                number: '03',
+                title: 'Reconciliation & Booking Confirmation',
+                description:
+                    'Every VietQR transfer is recorded in our financial ledger and reconciled transparently before your stay is confirmed.',
+                bullets: [
+                    'After transferring in your banking app, click the confirmation button in the VietQR modal to submit your payment for verification.',
+                    'Our finance team checks actual bank statements and updates the status in real time under My Bookings.',
+                    'Electronic receipts and invoices are linked to your booking code and ready at check-out.',
+                ],
+            },
+            {
+                id: 'xu-ly-su-co',
+                number: '04',
+                title: 'Wrong Reference, Expired Holds & Refunds',
+                description:
+                    'If banking network issues or transfer-note typos occur, our finance team will perform manual reconciliation.',
+                bullets: [
+                    'If you forgot or mistyped DAT COC <BOOKING CODE>, keep your transfer receipt and contact (+84) 1900 8888 99 or concierge@grandhotel.vn.',
+                    'If your hold timer expired after your account was debited, we prioritize statement verification to restore an equivalent room or issue a refund.',
+                    'Approved refunds for eligible cancellations/changes are returned to the original source bank account after finance verification.',
+                ],
+            },
+        ],
+        faqs: [
+            {
+                question: 'Is there any surcharge for paying via VietQR NAPAS?',
+                answer:
+                    'No. Grand Hotel & Resorts charges 0% payment surcharge on all VietQR NAPAS 24/7 transfers to our official MB Bank account.',
+            },
+            {
+                question: 'Can I pay late at night or on weekends?',
+                answer:
+                    'Yes. VietQR NAPAS runs 24/7 including holidays and weekends. Your request is logged instantly and verified by the on-duty team.',
+            },
+            {
+                question: 'What if I accidentally close the QR modal before completing payment?',
+                answer:
+                    'While the room hold is still active, open My Bookings in the navigation bar to reopen the exact VietQR payment modal.',
+            },
+        ],
+    },
+    'privacy-policy': {
+        slug: 'privacy-policy',
+        iconKey: 'privacy',
+        title: 'Privacy Policy',
+        docCode: 'GH-PRV-03',
+        effectiveLabel: 'Effective 2026',
+        updatedAt: '01/2026',
+        summary:
+            'Our commitment to safeguarding personal data, securely storing encrypted ID images internally, and using information strictly for hospitality operations at Grand Hotel & Resorts.',
+        highlights: [
+            { label: 'Scope of Use', value: 'Internal hospitality operations' },
+            { label: 'Access Control', value: 'Role-based access & Audit logs' },
+            { label: 'Guest Rights', value: 'View, update & request deletion' },
+        ],
+        sections: [
+            {
+                id: 'du-lieu-thu-thap',
+                number: '01',
+                title: 'Personal & Identity Data Collected',
+                description:
+                    'We collect only the minimum information required for reservations, temporary residence registration, and payment reconciliation.',
+                bullets: [
+                    'Basic contact information: full name, phone number, email address, date of birth, gender, nationality, and address.',
+                    'Identity verification data: CCCD/Passport number, issue date, issuing place, and front/back ID photos voluntarily uploaded to your profile.',
+                    'Reservation & transaction data: check-in/out dates, room type, add-on services, and VietQR reconciliation references (never banking PINs or passwords).',
+                ],
+            },
+            {
+                id: 'muc-dich-su-dung',
+                number: '02',
+                title: 'Purpose of Use & No Commercial Sharing',
+                description:
+                    'All guest data is used solely to deliver your stay experience and comply with statutory hospitality obligations.',
+                bullets: [
+                    'Processing reservations, verifying check-in/check-out identity, providing add-on services, and issuing invoices.',
+                    'Fulfilling mandatory temporary residence reporting to competent authorities under Vietnamese law.',
+                    'We strictly do not sell, trade, or share personal details or ID images with third parties for advertising or commercial use.',
+                ],
+            },
+            {
+                id: 'luu-tru-bao-mat',
+                number: '03',
+                title: 'Encrypted Storage, RBAC & Access Monitoring',
+                description:
+                    'We enforce technical and operational safeguards to prevent unauthorized access or leakage of sensitive identity records.',
+                bullets: [
+                    'Personal information and ID photos are encrypted and stored internally within the hotel security infrastructure.',
+                    'Strict role-based access control ensures only authorized front-desk staff or duty managers can inspect IDs during check-in.',
+                    'Every access to sensitive records in the admin portal is captured in internal audit logs for continuous governance.',
+                ],
+            },
+            {
+                id: 'quyen-khach-hang',
+                number: '04',
+                title: 'Access, Correction & Deletion Rights',
+                description:
+                    'Guests retain full control over their personal profile throughout their relationship with Grand Hotel & Resorts.',
+                bullets: [
+                    'Access & correction: review, edit details, or replace/remove uploaded ID images directly in your ID Profile.',
+                    'Deletion requests: email concierge@grandhotel.vn or call (+84) 1900 8888 99 to request removal after mandatory retention periods end.',
+                    'Privacy or suspected unauthorized-access inquiries receive priority response within 24 hours.',
+                ],
+            },
+        ],
+        faqs: [
+            {
+                question: 'Which hotel staff members can view my ID photos?',
+                answer:
+                    'Only authorized personnel directly handling check-in verification (receptionists, duty managers, administrators), and every view is logged.',
+            },
+            {
+                question: 'Does the hotel store my bank card details or banking password?',
+                answer:
+                    'No. All VietQR NAPAS transfers occur directly inside your banking app; we only record booking codes, amounts, and reconciliation status.',
+            },
+            {
+                question: 'Who should I contact to request data deletion or submit a privacy concern?',
+                answer:
+                    'Email concierge@grandhotel.vn or call (+84) 1900 8888 99 with your booking code or registered phone number for prompt verification.',
+            },
+        ],
+    },
+};
+
 export const LEGAL_POLICY_LIST = Object.values(LEGAL_POLICIES);
 
-export function getPolicyBySlug(slug) {
+export function getLegalPolicyList(locale = getLocale()) {
+    return Object.values(isEnglish(locale) ? LEGAL_POLICIES_EN : LEGAL_POLICIES);
+}
+
+export function getPolicyBySlug(slug, locale = getLocale()) {
     if (!slug || typeof slug !== 'string') return null;
     const normalized = slug.trim();
-    return Object.prototype.hasOwnProperty.call(LEGAL_POLICIES, normalized)
-        ? LEGAL_POLICIES[normalized]
+    const source = isEnglish(locale) ? LEGAL_POLICIES_EN : LEGAL_POLICIES;
+    return Object.prototype.hasOwnProperty.call(source, normalized)
+        ? source[normalized]
         : null;
 }
