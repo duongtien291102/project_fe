@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * VIEW: AdminSidebarView
- * ============================================================================
  * Thanh sidebar điều hướng cho khu vực quản trị Admin (Unified Light Mode).
  * Chỉ hiển thị các chức năng/menu mà vai trò hiện tại được cấp quyền (RBAC).
  */

@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * VIEW: DashboardView
- * ============================================================================
  * Hiển thị Dashboard Doanh Thu 3 Năm (Architectural Light Mode - Density 8),
  * Biểu đồ Chart.js, Bảng ma trận đối soát 12 tháng & Xuất Excel (.xlsx).
  */
@@ -351,7 +348,7 @@ export default function DashboardView({
             });
         }
 
-        // 2. Architectural Doughnut Chart
+        // Biểu đồ tỷ trọng (Doughnut)
         if (chartDonutRef.current) {
             if (chartDonutInstance.current) {
                 chartDonutInstance.current.destroy();

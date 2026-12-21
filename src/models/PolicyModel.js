@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * MODEL: PolicyModel
- * ============================================================================
  * Dữ liệu chuẩn cho 3 trang Quy định & Pháp lý (Quy định lưu trú CCCD,
  * Cổng thanh toán VietQR NAPAS, Chính sách bảo mật).
  * Chỉ chứa dữ liệu thuần và hàm tra cứu — không import React hay icon UI.

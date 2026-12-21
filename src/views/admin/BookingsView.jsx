@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * VIEW: BookingsView
- * ============================================================================
  * Danh sách toàn bộ đơn đặt phòng, tiền cọc và nút xem chi tiết ảnh CCCD.
  * Hỗ trợ phân trang 10 đơn/màn hình & Lazy loading chỉ nạp dữ liệu người dùng nhìn thấy.
  */

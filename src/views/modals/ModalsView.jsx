@@ -1,8 +1,5 @@
 /**
- * ============================================================================
- * VIEW: ModalsView
- * ============================================================================
- * Thin dispatcher cho toàn bộ 12 hộp thoại tương tác của hệ thống.
+ * Thin dispatcher cho toàn bộ 13 hộp thoại tương tác của hệ thống.
  */
 
 import React from 'react';

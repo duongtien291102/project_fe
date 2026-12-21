@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * CONTROLLER: useHotelController
- * ============================================================================
  * Điều phối toàn bộ trạng thái dữ liệu (Models), logic nghiệp vụ khách sạn 5 sao,
  * và cung cấp dữ liệu + hành động cho các tầng hiển thị (Views).
  */
@@ -192,9 +189,7 @@ function getCleanLandingUrl() {
 }
 
 export function useHotelController() {
-    // -------------------------------------------------------------
     // Global Models State (100% Real Data from Backend & MongoDB Atlas)
-    // -------------------------------------------------------------
     const [rooms, setRooms] = useState([]);
     const [availabilityRooms, setAvailabilityRooms] = useState([]);
     const [hasAvailabilityData, setHasAvailabilityData] = useState(false);
@@ -357,9 +352,7 @@ export function useHotelController() {
         }
     };
 
-    // -------------------------------------------------------------
     // Live Sync with Backend Spring Boot & MongoDB Atlas (Auth-Aware)
-    // -------------------------------------------------------------
     async function syncAtlasData(knownUser = null, tokenOverride = null, options = {}) {
         const { notifyNewBookings = false, lightSync = false, forceFollowUp = false } = options;
         if (isSyncInFlightRef.current) {
@@ -608,7 +601,9 @@ export function useHotelController() {
                 setLastSyncedAt(new Date());
             }
         } catch (err) {
-            console.warn('[useHotelController] Lỗi nạp dữ liệu từ Atlas:', err);
+            if (import.meta.env.DEV) {
+                console.warn('[useHotelController] Lỗi nạp dữ liệu từ Atlas:', err);
+            }
         } finally {
             setIsSyncing(false);
             isSyncInFlightRef.current = false;
@@ -796,9 +791,7 @@ export function useHotelController() {
         }
     }, [transactions, bookings, rooms]);
 
-    // -------------------------------------------------------------
     // UI View Navigation State: Không phải quyền user -> Vào thẳng trang quản trị
-    // -------------------------------------------------------------
     const parseRoomIdFromHash = () => {
         if (typeof window === 'undefined') return null;
         const match = /^#room\/([^/]+)$/.exec(window.location.hash || '');
@@ -1169,16 +1162,12 @@ export function useHotelController() {
         };
     }, [viewMode, currentUser?.hasAdminAccess, currentUser?.id, authToken]);
 
-    // -------------------------------------------------------------
     // Modal Interaction State
-    // -------------------------------------------------------------
     const [activeModal, setActiveModal] = useState(null);
     const [modalData, setModalData] = useState(null);
     const [pendingBookingPayment, setPendingBookingPayment] = useState(null);
 
-    // -------------------------------------------------------------
     // Search Filter State (Landing Hero)
-    // -------------------------------------------------------------
     const todayStr = formatLocalDate(new Date());
     const tomorrowStr = addDaysToIso(todayStr, 1);
     const [searchParams, setSearchParams] = useState({
@@ -1198,9 +1187,7 @@ export function useHotelController() {
     useEffect(() => { activeModalRef.current = activeModal; }, [activeModal]);
     useEffect(() => { pendingBookingPaymentRef.current = pendingBookingPayment; }, [pendingBookingPayment]);
 
-    // -------------------------------------------------------------
     // Sync auth session & active role with LocalStorage via StorageService
-    // -------------------------------------------------------------
     useEffect(() => {
         StorageService.set(STORAGE_KEYS.ACTIVE_STAFF_ID, activeStaffId ? activeStaffId : null);
     }, [activeStaffId]);
@@ -1209,9 +1196,7 @@ export function useHotelController() {
         StorageService.set(STORAGE_KEYS.LEGACY_AUTH_TOKEN, null);
     }, []);
 
-    // -------------------------------------------------------------
     // Notification Service (Toast)
-    // -------------------------------------------------------------
     const addToast = (title, message, type = 'success') => {
         const id = Date.now() + Math.random();
         setToasts(prev => [...prev, { id, title, message, type }]);
@@ -1220,9 +1205,7 @@ export function useHotelController() {
         }, 3600);
     };
 
-    // -------------------------------------------------------------
     // Permission Verification Service (RBAC)
-    // -------------------------------------------------------------
     const handleSetActiveStaffId = newStaffId => {
         if (!isSysAdminUser) {
             setActiveStaffId(currentUser?.id || '');
@@ -1247,9 +1230,7 @@ export function useHotelController() {
         return hasPermission(currentUser, rolesConfig, permKey);
     };
 
-    // -------------------------------------------------------------
     // Modal Helpers
-    // -------------------------------------------------------------
     const openModal = (name, data = null) => {
         setActiveModal(name);
         setModalData(data);
@@ -1260,9 +1241,7 @@ export function useHotelController() {
         setModalData(null);
     };
 
-    // -------------------------------------------------------------
     // Business Logic: Availability, Finance & Saga Queries
-    // -------------------------------------------------------------
     const fetchAvailability = async (params = searchParamsRef.current, options = {}) => {
         const { force = false } = options || {};
         const effective = params || searchParamsRef.current || {};
@@ -1460,9 +1439,7 @@ export function useHotelController() {
         }
     }, [viewMode, adminTab, currentUser?.hasAdminAccess, currentUser?.id, isSysAdminUser]);
 
-    // -------------------------------------------------------------
     // Business Logic: Search
-    // -------------------------------------------------------------
     const handleSearch = async () => {
         const todayStr = formatLocalDate(new Date());
         if (!searchParams.checkIn || !searchParams.checkOut || searchParams.checkIn >= searchParams.checkOut) {
@@ -1510,9 +1487,7 @@ export function useHotelController() {
         );
     };
 
-    // -------------------------------------------------------------
     // Business Logic: Authentication & Profile (100% Backend JWT Auth)
-    // -------------------------------------------------------------
     const handleLoginSuccess = async ({ username, password }) => {
         if (!username || !username.trim() || !password) {
             addToast('Lỗi đăng nhập', 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.', 'danger');
@@ -1656,9 +1631,7 @@ export function useHotelController() {
         addToast('Đã đăng xuất', 'Quý khách đã đăng xuất an toàn khỏi hệ thống.', 'info');
     };
 
-    // -------------------------------------------------------------
     // Business Logic: Booking & Payments (Saga Pattern)
-    // -------------------------------------------------------------
     const handleRegisterWaitlist = async ({ roomId, checkIn, checkOut }) => {
         if (!currentUser) {
             addToast('Yêu cầu đăng nhập', 'Vui lòng đăng nhập để đăng ký danh sách chờ.', 'info');
@@ -1936,7 +1909,9 @@ export function useHotelController() {
             try {
                 await ApiService.createTransaction(newTx);
             } catch (err) {
-                console.warn('[useHotelController] Lỗi ghi tx walk-in lên Atlas:', err);
+                if (import.meta.env.DEV) {
+                    console.warn('[useHotelController] Lỗi ghi tx walk-in lên Atlas:', err);
+                }
             }
         }
 
@@ -2147,9 +2122,7 @@ export function useHotelController() {
         return res;
     };
 
-    // -------------------------------------------------------------
     // Business Logic: Admin Front-Desk & Room Operations
-    // -------------------------------------------------------------
     const handleQuickCheckIn = roomId => {
         const targetRoom = roomId
             ? rooms.find(r => r.id === roomId)
@@ -2483,9 +2456,7 @@ export function useHotelController() {
         return res;
     };
 
-    // -------------------------------------------------------------
     // Business Logic: Financial Ledger & Manual Transactions
-    // -------------------------------------------------------------
     const handleCreateManualTx = async txPayload => {
         const resolvedBookingId =
             txPayload.bookingId && String(txPayload.bookingId).trim()
@@ -2547,9 +2518,7 @@ export function useHotelController() {
         );
     };
 
-    // -------------------------------------------------------------
     // Business Logic: Room Creation, Update & Deletion
-    // -------------------------------------------------------------
     const handleCreateRoom = async roomPayload => {
         if (rooms.some(r => r.id === roomPayload.id)) {
             addToast('Lỗi số phòng', `Phòng số ${roomPayload.id} đã tồn tại trong hệ thống.`, 'danger');
@@ -2621,9 +2590,7 @@ export function useHotelController() {
         return { ok: true };
     };
 
-    // -------------------------------------------------------------
     // Business Logic: Staff Management
-    // -------------------------------------------------------------
     const handleSaveStaff = async staffPayload => {
         const canonicalRoleId = normalizeRoleId(staffPayload.roleId);
         const matchedRole = rolesConfig.find(role => normalizeRoleId(role.id) === canonicalRoleId);
@@ -2782,9 +2749,7 @@ export function useHotelController() {
         fetchAvailability(searchParamsRef.current);
     };
 
-    // -------------------------------------------------------------
     // Business Logic: Roles & Permissions Matrix
-    // -------------------------------------------------------------
     const dirtyRolesCount = rolesConfig.filter(role => {
         const canonicalId = normalizeRoleId(role?.id);
         if (!canonicalId || canonicalId === 'ROLE_SYSADMIN') return false;
@@ -2867,7 +2832,9 @@ export function useHotelController() {
                     addToast('Đã đồng bộ', 'Ma trận quyền đã được tải mới nhất từ MongoDB Atlas.', 'info');
                 }
             } catch (err) {
-                console.error('Lỗi tải roles:', err);
+                if (import.meta.env.DEV) {
+                    console.error('Lỗi tải roles:', err);
+                }
             }
         }
     };
@@ -2935,9 +2902,7 @@ export function useHotelController() {
         }
     };
 
-    // -------------------------------------------------------------
     // Business Logic: System Reset / Sync
-    // -------------------------------------------------------------
     const handleResetDemoData = async () => {
         if (confirm('Tải lại và đồng bộ toàn bộ dữ liệu mới nhất trực tiếp từ cơ sở dữ liệu MongoDB Atlas?')) {
             await syncAtlasData(currentUserRef.current, authTokenRef.current, { notifyNewBookings: true, lightSync: false });
@@ -2987,9 +2952,7 @@ export function useHotelController() {
     }));
     const unreadNotificationsCount = enrichedNotifications.filter(n => !n.isRead).length;
 
-    // -------------------------------------------------------------
     // Admin Navigation Guard (RBAC Auto-Redirect & Hide)
-    // -------------------------------------------------------------
     const canAccessAdminTab = tabId => {
         switch (tabId) {
             case 'dashboard':

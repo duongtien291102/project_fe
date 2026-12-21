@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * VIEW: RoomsView
- * ============================================================================
  * Danh sách quản lý phòng, tìm kiếm, lọc trạng thái, check-in, check-out.
  * Hỗ trợ phân trang 10 phòng/màn hình & Lazy loading tải tiếp khi người dùng cuộn xem.
  */

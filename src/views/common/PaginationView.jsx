@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * VIEW: PaginationView
- * ============================================================================
  * Thành phần phân trang (Pagination) & Lazy Loading dùng chung:
  * - Giới hạn hiển thị theo pageSize (mặc định 10 mục / màn hình).
  * - Hỗ trợ cả 2 chế độ:

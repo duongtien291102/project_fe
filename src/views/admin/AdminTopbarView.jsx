@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * VIEW: AdminTopbarView
- * ============================================================================
  * Thanh công cụ phía trên của trang quản trị (Unified Light Mode):
  * Tiêu đề, Live Sync, thẻ nhân sự, mô phỏng vai trò (SysAdmin) & chuông SSE.
  */

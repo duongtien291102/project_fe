@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * ROOT APPLICATION VIEW: App.jsx
- * ============================================================================
  * Tuân thủ nghiêm ngặt mô hình kiến trúc MVC (Model - View - Controller).
  * App.jsx đóng vai trò kết nối bộ điều khiển useHotelController với các View hiển thị:
  * - Landing Page Views: Navbar, Hero, LandingRooms, AmenitiesBento, Footer

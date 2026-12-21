@@ -225,7 +225,7 @@ export function RoomAvailabilityCalendar({
 
         const isBooked = bookedSet.has(iso);
 
-        // Step 1: Selecting check-in date (or restarting)
+        // Chọn ngày nhận phòng (hoặc chọn lại từ đầu)
         if (!pendingStart) {
             if (isBooked) {
                 setWarningMsg('Ngày này đã kín lịch, không thể chọn làm ngày nhận phòng.');
@@ -257,7 +257,7 @@ export function RoomAvailabilityCalendar({
             return;
         }
 
-        // Step 2: Validate every stay night in [pendingStart, iso)
+        // Kiểm tra từng đêm lưu trú trong khoảng [pendingStart, iso)
         let hasBookedNight = false;
         let hasHeldNight = false;
         for (let cursor = pendingStart; cursor < iso; cursor = addDaysIso(cursor, 1)) {

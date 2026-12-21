@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * MODEL: ApiService
- * ============================================================================
  * Cầu nối giao tiếp HTTP giữa Frontend React và Backend Spring Boot + MongoDB Atlas
  */
 
@@ -26,7 +23,9 @@ function notifyUnauthorized(detail) {
         try {
             listener(detail);
         } catch (err) {
-            console.warn('[ApiService] Lỗi trong onUnauthorized listener:', err);
+            if (import.meta.env.DEV) {
+                console.warn('[ApiService] Lỗi trong onUnauthorized listener:', err);
+            }
         }
     });
 }
@@ -167,8 +166,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return json.data || [];
-        } catch (err) {
-            console.warn('[ApiService] Không thể lấy rooms từ BE:', err);
+        } catch {
             return null;
         }
     },
@@ -183,8 +181,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return json.data;
-        } catch (err) {
-            console.warn('[ApiService] Lỗi lưu room lên BE:', err);
+        } catch {
             return null;
         }
     },
@@ -209,7 +206,6 @@ export const ApiService = {
             if (err?.name === 'AbortError' || signal?.aborted) {
                 return { __aborted: true };
             }
-            console.warn('[ApiService] Không thể lấy rooms availability từ BE:', err);
             return null;
         }
     },
@@ -230,8 +226,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return json.data || null;
-        } catch (err) {
-            console.warn('[ApiService] Không thể lấy lịch phòng từ BE:', err);
+        } catch {
             return null;
         }
     },
@@ -244,8 +239,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return json.data || [];
-        } catch (err) {
-            console.warn('[ApiService] Không thể lấy bookings từ BE:', err);
+        } catch {
             return null;
         }
     },
@@ -272,8 +266,7 @@ export const ApiService = {
                 conflict: res.status === 409 ? (json.data || null) : null,
                 message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
             };
-        } catch (err) {
-            console.warn('[ApiService] Lỗi tạo booking lên BE:', err);
+        } catch {
             return {
                 ok: false,
                 status: 0,
@@ -301,8 +294,7 @@ export const ApiService = {
                 data: json.data || null,
                 message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
             };
-        } catch (err) {
-            console.warn('[ApiService] Lỗi xác nhận thanh toán booking:', err);
+        } catch {
             return {
                 ok: false,
                 status: 0,
@@ -320,8 +312,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return Array.isArray(json.data) ? json.data : [];
-        } catch (err) {
-            console.warn('[ApiService] Không thể lấy danh sách sagas từ BE:', err);
+        } catch {
             return null;
         }
     },
@@ -340,8 +331,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return Array.isArray(json.data) ? json.data : [];
-        } catch (err) {
-            console.warn('[ApiService] Không thể lấy nhật ký hoạt động từ BE:', err);
+        } catch {
             return null;
         }
     },
@@ -360,8 +350,7 @@ export const ApiService = {
                 data: json.data || null,
                 message: json.message || (res.ok ? 'Đổi phòng thành công' : `HTTP ${res.status}`)
             };
-        } catch (err) {
-            console.warn('[ApiService] Lỗi đổi phòng lên BE:', err);
+        } catch {
             return {
                 ok: false,
                 status: 0,
@@ -406,8 +395,7 @@ export const ApiService = {
                 data: json.data || null,
                 message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
             };
-        } catch (err) {
-            console.warn('[ApiService] Lỗi cập nhật status booking lên BE:', err);
+        } catch {
             return {
                 ok: false,
                 status: 0,
@@ -425,8 +413,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return json.data || [];
-        } catch (err) {
-            console.warn('[ApiService] Không thể lấy transactions từ BE:', err);
+        } catch {
             return null;
         }
     },
@@ -439,8 +426,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return json.data || null;
-        } catch (err) {
-            console.warn('[ApiService] Không thể lấy tổng hợp tài chính từ BE:', err);
+        } catch {
             return null;
         }
     },
@@ -476,7 +462,6 @@ export const ApiService = {
             if (err?.name === 'AbortError' || signal?.aborted) {
                 return { __aborted: true };
             }
-            console.warn('[ApiService] Không thể lấy transactions phân trang từ BE:', err);
             return null;
         }
     },
@@ -491,8 +476,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return json.data;
-        } catch (err) {
-            console.warn('[ApiService] Lỗi ghi transaction lên BE:', err);
+        } catch {
             return null;
         }
     },
@@ -509,8 +493,7 @@ export const ApiService = {
                 data: json.data || null,
                 message: json.message || (res.ok ? 'Thành công' : `HTTP ${res.status}`)
             };
-        } catch (err) {
-            console.warn('[ApiService] Lỗi xác nhận transaction:', err);
+        } catch {
             return {
                 ok: false,
                 data: null,
@@ -526,8 +509,7 @@ export const ApiService = {
                 headers: getAuthHeaders()
             });
             return res.ok;
-        } catch (err) {
-            console.warn('[ApiService] Lỗi xóa room:', err);
+        } catch {
             return false;
         }
     },
@@ -539,8 +521,7 @@ export const ApiService = {
                 headers: getAuthHeaders()
             });
             return res.ok;
-        } catch (err) {
-            console.warn('[ApiService] Lỗi xóa booking:', err);
+        } catch {
             return false;
         }
     },
@@ -553,8 +534,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return json.data || [];
-        } catch (err) {
-            console.warn('[ApiService] Không thể lấy roles từ BE:', err);
+        } catch {
             return null;
         }
     },
@@ -569,8 +549,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return json.data;
-        } catch (err) {
-            console.warn('[ApiService] Lỗi cập nhật role lên BE:', err);
+        } catch {
             return null;
         }
     },
@@ -587,8 +566,7 @@ export const ApiService = {
                 status: res.status,
                 message: json.message || (res.ok ? 'Đã xóa vai trò thành công' : `HTTP ${res.status}`)
             };
-        } catch (err) {
-            console.warn('[ApiService] Lỗi xóa role trên BE:', err);
+        } catch {
             return {
                 ok: false,
                 status: 0,
@@ -605,8 +583,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return json.data || [];
-        } catch (err) {
-            console.warn('[ApiService] Không thể lấy danh sách nhân viên từ BE:', err);
+        } catch {
             return null;
         }
     },
@@ -621,8 +598,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return json.data;
-        } catch (err) {
-            console.warn('[ApiService] Lỗi lưu nhân sự lên BE:', err);
+        } catch {
             return null;
         }
     },
@@ -636,8 +612,7 @@ export const ApiService = {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             return json.data;
-        } catch (err) {
-            console.warn('[ApiService] Lỗi toggle status nhân sự:', err);
+        } catch {
             return null;
         }
     },
@@ -649,8 +624,7 @@ export const ApiService = {
                 headers: getAuthHeaders()
             });
             return res.ok;
-        } catch (err) {
-            console.warn('[ApiService] Lỗi xóa nhân sự lên BE:', err);
+        } catch {
             return false;
         }
     },

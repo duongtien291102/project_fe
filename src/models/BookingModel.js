@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * MODEL: BookingModel
- * ============================================================================
  * Định nghĩa thực thể đơn đặt phòng, định danh CCCD và logic tính toán chi phí
  */
 
@@ -14,7 +11,7 @@ export const ADDON_PRICES = {
     'Lotus Spa VIP': 450000
 };
 
-// Zero-Mock: Dữ liệu khởi tạo rỗng, 100% nạp từ MongoDB Atlas
+// Khởi tạo rỗng, dữ liệu nạp từ API backend
 export const INITIAL_BOOKINGS = [];
 
 export function calculateBookingPrice({ roomPrice, checkIn, checkOut, breakfast, pickup, spa, depositPercent }) {

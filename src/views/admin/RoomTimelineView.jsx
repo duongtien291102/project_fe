@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * VIEW: RoomTimelineView
- * ============================================================================
  * Lịch đặt phòng 14 ngày dạng Gantt / Tape Chart cho lễ tân & quản lý.
  * Hiển thị nhiều đơn liên tiếp trên cùng 1 phòng, hỗ trợ thao tác nhanh
  * Check-in theo bookingId, Trả phòng, Hủy đơn và Walk-in trên ô ngày trống.

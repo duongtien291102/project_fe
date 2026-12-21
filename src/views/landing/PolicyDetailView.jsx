@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * VIEW: PolicyDetailView
- * ============================================================================
  * Trang mô tả riêng cho 3 mục "Quy định & Pháp lý" ở chân trang:
  * - Quy định lưu trú CCCD (#policy/cccd-policy)
  * - Cổng thanh toán VietQR NAPAS (#policy/vietqr-napas)

@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * UTIL: imageUploadUtils
- * ============================================================================
  * Xác thực định dạng, dung lượng ảnh CCCD và chuyển đổi sang DataURL.
  * Trả về kết quả có cấu trúc để hiển thị lỗi inline, không dùng hộp thoại trình duyệt.
  */

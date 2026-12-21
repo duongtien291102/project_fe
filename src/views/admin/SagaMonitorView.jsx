@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * VIEW: SagaMonitorView
- * ============================================================================
  * Màn hình Giám sát Saga & Giao dịch phân tán cho SysAdmin / Quản lý.
  * Hiển thị tổng quan trạng thái Saga, lịch sử từng bước thực thi (FORWARD /
  * COMPENSATE) theo dạng accordion và nút mô phỏng lỗi thanh toán để demo

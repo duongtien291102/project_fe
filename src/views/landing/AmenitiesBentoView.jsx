@@ -1,8 +1,5 @@
 /**
- * ============================================================================
- * VIEW: AmenitiesBentoView
- * ============================================================================
- * Khối tiện ích & chuẩn mực vận hành (Bento Grid đúng 4 ô)
+ * Khối tiện ích và chuẩn mực vận hành
  */
 
 import React from 'react';
@@ -12,7 +9,6 @@ export default function AmenitiesBentoView() {
     return (
         <section id="amenities" className="py-[clamp(3rem,7vw,6rem)] border-t border-hairline bg-surface">
             <div className="max-w-[1400px] mx-auto px-4 md:px-8">
-                {/* Vertically Stacked Section Header (No eyebrow, no split header) */}
                 <div className="flex flex-col gap-2.5 mb-8">
                     <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface text-balance">
                         Tiện ích &amp; Chuẩn mực vận hành
@@ -22,9 +18,7 @@ export default function AmenitiesBentoView() {
                     </p>
                 </div>
 
-                {/* Exact 4-Cell Bento Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-                    {/* Cell 1: Large Visual Tile (7 cols) */}
                     <article className="md:col-span-7 bg-surface border border-hairline rounded-card overflow-hidden flex flex-col shadow-card">
                         <img
                             src="/images/amenities-dining-spa.jpg"
@@ -43,7 +37,6 @@ export default function AmenitiesBentoView() {
                         </div>
                     </article>
 
-                    {/* Cell 2: Emerald Soft Tint Tile (5 cols) */}
                     <article className="md:col-span-5 bg-primary-soft border border-primary-border rounded-card p-6 lg:p-8 flex flex-col justify-between gap-6">
                         <div className="w-11 h-11 rounded-control bg-surface border border-primary-border flex items-center justify-center text-primary shrink-0">
                             <IdentificationCard size={22} weight="regular" aria-hidden="true" />
@@ -58,7 +51,6 @@ export default function AmenitiesBentoView() {
                         </div>
                     </article>
 
-                    {/* Cell 3: Studio White Hairline Tile (5 cols) */}
                     <article className="md:col-span-5 bg-surface border border-hairline rounded-card p-6 lg:p-8 flex flex-col justify-between gap-6 shadow-card">
                         <div className="w-11 h-11 rounded-control bg-surface-recessed border border-hairline flex items-center justify-center text-on-surface shrink-0">
                             <QrCode size={22} weight="regular" aria-hidden="true" />
@@ -75,7 +67,6 @@ export default function AmenitiesBentoView() {
                         </div>
                     </article>
 
-                    {/* Cell 4: Mineral Mist Tile (7 cols) */}
                     <article className="md:col-span-7 bg-surface-recessed border border-hairline rounded-card p-6 lg:p-8 flex flex-col justify-between gap-6">
                         <div className="w-11 h-11 rounded-control bg-surface border border-hairline flex items-center justify-center text-on-surface shrink-0">
                             <CarProfile size={22} weight="regular" aria-hidden="true" />

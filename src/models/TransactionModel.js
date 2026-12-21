@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * MODEL: TransactionModel
- * ============================================================================
  * Định nghĩa thực thể giao dịch thu chi, ngân hàng MB Bank và định dạng tiền tệ
  */
 
@@ -12,7 +9,7 @@ export const HOTEL_BANK_CONFIG = {
     template: 'compact2'
 };
 
-// Zero-Mock: Dữ liệu khởi tạo rỗng, 100% nạp từ MongoDB Atlas
+// Khởi tạo rỗng, dữ liệu nạp từ API backend
 export const INITIAL_TRANSACTIONS = [];
 
 export function formatVND(amount) {

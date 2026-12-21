@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * MODEL: UserModel
- * ============================================================================
  * Định nghĩa thực thể người dùng, nhân sự, nhóm quyền và ma trận phân quyền (RBAC)
  */
 
@@ -51,7 +48,7 @@ export const PERMISSION_GROUPS = [
     }
 ];
 
-// Zero-Mock: Dữ liệu vai trò và nhân sự khởi tạo rỗng, 100% nạp từ MongoDB Atlas
+// Khởi tạo rỗng, dữ liệu vai trò và nhân sự nạp từ API backend
 export const INITIAL_ROLES = [];
 
 export const INITIAL_STAFF_USERS = [];

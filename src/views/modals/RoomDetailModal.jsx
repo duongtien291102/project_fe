@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * MODAL: RoomDetailModal
- * ============================================================================
  * Hộp thoại hiển thị chi tiết phòng nghỉ 5 sao, thông số kiến trúc,
  * tiện nghi, lịch trống trực tiếp theo phòng và chính sách đặt cọc VietQR.
  */

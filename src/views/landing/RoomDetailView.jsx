@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * VIEW: RoomDetailView
- * ============================================================================
  * Trang chi tiết phòng nghỉ: hiển thị đầy đủ thông tin kiến trúc, tiện nghi,
  * dịch vụ đi kèm, lịch trống trực tiếp theo tháng và dự toán chi phí trước khi
  * khách bấm "Bắt đầu đặt phòng".
@@ -619,7 +616,7 @@ function DetailRoomCalendar({
         const isBooked = bookedSet.has(iso);
         const isHeld = !isBooked && heldSet.has(iso);
 
-        // Step 1: Selecting check-in date (or restarting)
+        // Chọn ngày nhận phòng (hoặc chọn lại từ đầu)
         if (!pendingStart || iso <= pendingStart) {
             if (isBooked) {
                 setWarningMsg('Ngày này đã kín lịch, không thể chọn làm ngày nhận phòng.');
@@ -639,7 +636,7 @@ function DetailRoomCalendar({
             return;
         }
 
-        // Step 2: Validate every stay night in [pendingStart, iso)
+        // Kiểm tra từng đêm lưu trú trong khoảng [pendingStart, iso)
         let hasBookedNight = false;
         let hasHeldNight = false;
         for (let cursor = pendingStart; cursor < iso; cursor = addDaysIso(cursor, 1)) {

@@ -1,8 +1,5 @@
 /**
- * ============================================================================
- * MODEL: RevenueModel
- * ============================================================================
- * Phân tích và thống kê tài chính khách sạn 100% THỜI GIAN THỰC TỪ DATABASE (Zero-Mock).
+ * Tính toán thống kê tài chính khách sạn từ dữ liệu giao dịch và đơn đặt phòng.
  * Tất cả chỉ số doanh thu, tiền cọc, số đêm, ADR, RevPAR, công suất phòng (Occupancy)
  * được tính toán trực tiếp từ các giao dịch (Transactions) và đơn đặt phòng (Bookings) trong MongoDB Atlas.
  */

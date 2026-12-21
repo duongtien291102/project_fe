@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * MODEL: RoomModel
- * ============================================================================
  * Định nghĩa thực thể phòng, trạng thái và dữ liệu danh mục phòng nghỉ 5 sao
  */
 
@@ -13,7 +10,7 @@ export const ROOM_STATUS = {
     MAINTENANCE: 'Bảo trì'
 };
 
-// Zero-Mock: Dữ liệu khởi tạo rỗng, 100% nạp từ MongoDB Atlas
+// Khởi tạo rỗng, dữ liệu nạp từ API backend
 export const INITIAL_ROOMS = [];
 
 export function createRoomInstance({ id, name, type, price, image, beds, view, size, maxGuests }) {

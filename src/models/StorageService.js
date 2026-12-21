@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * MODEL: StorageService
- * ============================================================================
  * Lớp dịch vụ quản lý đọc/ghi dữ liệu vào LocalStorage an toàn
  */
 
@@ -28,7 +25,9 @@ export const StorageService = {
             const raw = localStorage.getItem(key);
             return raw ? JSON.parse(raw) : defaultValue;
         } catch (err) {
-            console.error(`[StorageService] Lỗi đọc key '${key}':`, err);
+            if (import.meta.env.DEV) {
+                console.error(`[StorageService] Lỗi đọc key '${key}':`, err);
+            }
             return defaultValue;
         }
     },
@@ -41,7 +40,9 @@ export const StorageService = {
                 localStorage.setItem(key, JSON.stringify(value));
             }
         } catch (err) {
-            console.error(`[StorageService] Lỗi ghi key '${key}':`, err);
+            if (import.meta.env.DEV) {
+                console.error(`[StorageService] Lỗi ghi key '${key}':`, err);
+            }
         }
     },
 
@@ -49,7 +50,9 @@ export const StorageService = {
         try {
             localStorage.clear();
         } catch (err) {
-            console.error('[StorageService] Lỗi xóa toàn bộ dữ liệu:', err);
+            if (import.meta.env.DEV) {
+                console.error('[StorageService] Lỗi xóa toàn bộ dữ liệu:', err);
+            }
         }
     }
 };
