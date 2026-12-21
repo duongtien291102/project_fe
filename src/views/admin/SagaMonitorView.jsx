@@ -14,6 +14,7 @@ import {
 import { Button, ConfirmDialog } from '../../components/ui/index.js';
 import SagaKpiStrip from './saga/SagaKpiStrip.jsx';
 import SagaStepAccordion, { getSagaKey, parseInstantMs } from './saga/SagaStepAccordion.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function SagaMonitorView({
     sagas = [],
@@ -23,6 +24,7 @@ export default function SagaMonitorView({
     onRefresh,
     onSimulateRollback,
 }) {
+    const { tx } = useI18n();
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedRoomId, setSelectedRoomId] = useState('');
@@ -160,8 +162,8 @@ export default function SagaMonitorView({
                         />
                         <input
                             type="text"
-                            aria-label="Tìm kiếm Saga"
-                            placeholder="Tìm mã SAGA-*, BK-*, số phòng..."
+                            aria-label={tx('Tìm kiếm Saga', 'Search sagas')}
+                            placeholder={tx('Tìm mã SAGA-*, BK-*, số phòng...', 'Search SAGA-*, BK-*, room...')}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="min-h-[44px] w-full rounded-control border border-hairline bg-surface pl-10 pr-3.5 font-body text-body-sm text-on-surface placeholder:text-on-surface-subtle focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
@@ -169,20 +171,20 @@ export default function SagaMonitorView({
                     </div>
 
                     <select
-                        aria-label="Lọc theo trạng thái Saga"
+                        aria-label={tx('Lọc theo trạng thái Saga', 'Filter by saga status')}
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
                         className="min-h-[44px] w-full sm:w-auto sm:min-w-[240px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
-                        <option value="ALL">Tất cả trạng thái ({counts.total})</option>
+                        <option value="ALL">{tx('Tất cả trạng thái ({n})', 'All statuses ({n})', { n: counts.total })}</option>
                         <option value="COMPLETED">
-                            Hoàn tất ({counts.completed})
+                            {tx('Hoàn tất ({n})', 'Completed ({n})', { n: counts.completed })}
                         </option>
                         <option value="AWAITING_PAYMENT">
-                            Chờ thanh toán ({counts.awaitingPayment})
+                            {tx('Chờ thanh toán ({n})', 'Awaiting Payment ({n})', { n: counts.awaitingPayment })}
                         </option>
                         <option value="COMPENSATED">
-                            Đã hoàn tác / Thất bại ({counts.compensatedOrFailed})
+                            {tx('Đã hoàn tác / Thất bại ({n})', 'Compensated / Failed ({n})', { n: counts.compensatedOrFailed })}
                         </option>
                     </select>
 
@@ -194,22 +196,22 @@ export default function SagaMonitorView({
                         onClick={() => onRefresh?.()}
                         className="w-full sm:w-auto"
                     >
-                        Làm mới
+                        {tx('Làm mới', 'Refresh')}
                     </Button>
                 </div>
 
                 {showDemoControls && (
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-3 border-t border-hairline">
                         <select
-                            aria-label="Chọn phòng để mô phỏng hoàn tác giao dịch"
+                            aria-label={tx('Chọn phòng để mô phỏng hoàn tác giao dịch', 'Select room for rollback simulation')}
                             value={selectedRoomId}
                             onChange={(e) => setSelectedRoomId(e.target.value)}
                             className="min-h-[44px] w-full sm:w-auto sm:min-w-[240px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                         >
-                            <option value="">-- Chọn phòng để mô phỏng --</option>
+                            <option value="">{tx('-- Chọn phòng để mô phỏng --', '-- Select room to simulate --')}</option>
                             {rooms.map((r) => (
                                 <option key={r.id} value={r.id}>
-                                    Phòng {r.id} · {r.name}
+                                    {tx('Phòng {id}', 'Room {id}', { id: r.id })} · {r.name}
                                 </option>
                             ))}
                         </select>
@@ -229,12 +231,12 @@ export default function SagaMonitorView({
                             onClick={handleRequestRollbackDemo}
                             title={
                                 selectedRoomForDemo
-                                    ? `Mô phỏng lỗi thanh toán cho Phòng ${selectedRoomForDemo.id} để kiểm tra cơ chế hoàn tác`
-                                    : 'Vui lòng chọn một phòng trước khi chạy mô phỏng'
+                                    ? tx('Mô phỏng lỗi thanh toán cho Phòng {id} để kiểm tra cơ chế hoàn tác', 'Simulate payment failure on Room {id} to test compensation', { id: selectedRoomForDemo.id })
+                                    : tx('Vui lòng chọn một phòng trước khi chạy mô phỏng', 'Select a room before running simulation')
                             }
                             className="w-full sm:w-auto"
                         >
-                            Mô phỏng hoàn tác giao dịch
+                            {tx('Mô phỏng hoàn tác giao dịch', 'Simulate rollback')}
                         </Button>
                     </div>
                 )}
@@ -257,14 +259,18 @@ export default function SagaMonitorView({
                 onConfirm={handleRunRollbackDemo}
                 tone="danger"
                 isLoading={isSimulating}
-                title="Xác nhận mô phỏng hoàn tác giao dịch?"
+                title={tx('Xác nhận mô phỏng hoàn tác giao dịch?', 'Run rollback simulation?')}
                 description={
                     selectedRoomForDemo
-                        ? `Hệ thống sẽ tạo một đơn thử nghiệm trên Phòng ${selectedRoomForDemo.id} (${selectedRoomForDemo.name}) sau 30 ngày và giả lập lỗi thanh toán để kiểm tra quy trình tự động hoàn tác. Lịch sử điều phối sẽ ghi nhận phiên mô phỏng này.`
+                        ? tx(
+                              'Hệ thống sẽ tạo một đơn thử nghiệm trên Phòng {id} ({name}) sau 30 ngày và giả lập lỗi thanh toán để kiểm tra quy trình tự động hoàn tác. Lịch sử điều phối sẽ ghi nhận phiên mô phỏng này.',
+                              'This creates a test booking on Room {id} ({name}) 30 days out and simulates a payment failure to verify automatic compensation. This run will appear in saga history.',
+                              { id: selectedRoomForDemo.id, name: selectedRoomForDemo.name }
+                          )
                         : undefined
                 }
-                confirmLabel="Chạy mô phỏng"
-                cancelLabel="Hủy bỏ"
+                confirmLabel={tx('Chạy mô phỏng', 'Run simulation')}
+                cancelLabel={tx('Hủy bỏ', 'Cancel')}
             />
         </div>
     );
