@@ -3,6 +3,7 @@ import { ArrowRight, CalendarBlank, WarningCircle } from '@phosphor-icons/react'
 import { formatVND } from '../../../models/TransactionModel.js';
 import { formatDateVi } from '../../../utils/dateUtils.js';
 import { Button } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export function BookingConflictBanner({
     conflictRef,
@@ -15,6 +16,7 @@ export function BookingConflictBanner({
     onApplyNextAvailableDate,
     onPickAlternativeRoom,
 }) {
+    const { tx } = useI18n();
     if (!conflictInfo) return null;
 
     return (
@@ -32,7 +34,7 @@ export function BookingConflictBanner({
                 />
                 <div className="min-w-0 flex-1">
                     <h4 className="font-headline text-[15px] leading-[20px] font-semibold text-status-occupied-text">
-                        Trùng lịch đặt phòng
+                        {tx('Trùng lịch đặt phòng', 'Booking date conflict')}
                     </h4>
                     <p className="font-body text-body-sm text-on-surface mt-0.5">
                         {conflictInfo.message}
@@ -44,7 +46,7 @@ export function BookingConflictBanner({
                 conflictInfo.conflictingDates.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-label text-[12px] leading-[16px] text-on-surface-muted mr-1">
-                            Các đêm bị trùng:
+                            {tx('Các đêm bị trùng:', 'Conflicting nights:')}
                         </span>
                         {conflictInfo.conflictingDates.map((dt) => (
                             <span
@@ -65,7 +67,10 @@ export function BookingConflictBanner({
                         leftIcon={<CalendarBlank size={15} weight="regular" aria-hidden="true" />}
                         onClick={onApplyNextAvailableDate}
                     >
-                        {`Đổi sang ngày trống gần nhất (${formatDateVi(conflictInfo.nextAvailableDate)})`}
+                        {tx(
+                            `Đổi sang ngày trống gần nhất (${formatDateVi(conflictInfo.nextAvailableDate)})`,
+                            `Switch to next open date (${formatDateVi(conflictInfo.nextAvailableDate)})`
+                        )}
                     </Button>
                 )}
                 {!isWalkIn && onRegisterWaitlist && conflictInfo.waitlistEligible !== false && (
@@ -76,10 +81,10 @@ export function BookingConflictBanner({
                         onClick={onJoinWaitlist}
                     >
                         {waitlistRegistered
-                            ? 'Đã đăng ký danh sách chờ (Ưu tiên 10 phút)'
+                            ? tx('Đã đăng ký danh sách chờ (Ưu tiên 10 phút)', 'Added to waitlist (10-min priority)')
                             : waitlistSubmitting
-                                ? 'Đang đăng ký...'
-                                : 'Thông báo khi có phòng (Waitlist)'}
+                                ? tx('Đang đăng ký...', 'Joining...')
+                                : tx('Thông báo khi có phòng (Waitlist)', 'Notify me when available (Waitlist)')}
                     </Button>
                 )}
             </div>
@@ -88,7 +93,7 @@ export function BookingConflictBanner({
                 conflictInfo.alternativeRooms.length > 0 && (
                     <div className="flex flex-col gap-2 pt-2 border-t border-status-occupied-dot/20">
                         <span className="font-label text-[12px] leading-[16px] text-on-surface-muted">
-                            Hoặc chọn phòng còn trống cùng khoảng ngày:
+                            {tx('Hoặc chọn phòng còn trống cùng khoảng ngày:', 'Or pick an available room for the same dates:')}
                         </span>
                         <div className="flex flex-col gap-2">
                             {conflictInfo.alternativeRooms.slice(0, 3).map((alt) => (
@@ -98,13 +103,13 @@ export function BookingConflictBanner({
                                 >
                                     <div className="min-w-0 flex-1">
                                         <span className="font-mono text-mono-xs uppercase text-on-surface-subtle block">
-                                            {`PHÒNG ${alt.id}${alt.type ? ` · ${alt.type}` : ''}`}
+                                            {`${tx('PHÒNG', 'ROOM')} ${alt.id}${alt.type ? ` · ${alt.type}` : ''}`}
                                         </span>
                                         <div className="font-body text-body-sm font-medium text-on-surface truncate">
                                             {alt.name}
                                         </div>
                                         <span className="font-mono text-mono-xs text-primary font-semibold tabular-nums">
-                                            {`${formatVND(alt.price)} / đêm`}
+                                            {`${formatVND(alt.price)} / ${tx('đêm', 'night')}`}
                                         </span>
                                     </div>
                                     <Button
@@ -113,7 +118,7 @@ export function BookingConflictBanner({
                                         rightIcon={<ArrowRight size={14} weight="bold" aria-hidden="true" />}
                                         onClick={() => onPickAlternativeRoom(alt)}
                                     >
-                                        Chọn phòng này
+                                        {tx('Chọn phòng này', 'Select room')}
                                     </Button>
                                 </div>
                             ))}
