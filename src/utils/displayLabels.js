@@ -4,6 +4,12 @@
  */
 
 import { normalizeRoleId } from '../models/UserModel.js';
+import { getLocale, isEnglish } from '../i18n/localeStore.js';
+import {
+    AUDIT_ACTION_LABELS_EN,
+    ROLE_LABELS_EN,
+    translateRoleNameEn,
+} from '../i18n/domainTranslations.js';
 
 export const ROLE_LABELS_VI = {
     ROLE_SYSADMIN: 'Quản trị hệ thống',
@@ -34,6 +40,10 @@ export const AUDIT_ACTION_LABELS_VI = {
     CREATE_ROLE: 'Tạo vai trò mới',
     UPDATE_ROLE_PERMISSIONS: 'Cập nhật phân quyền',
     DELETE_ROLE: 'Xóa vai trò',
+    UPDATE_CUSTOMER_CRM: 'Cập nhật thông tin CSKH',
+    UPDATE_CUSTOMER_TIER: 'Điều chỉnh hạng khách hàng',
+    ADD_CUSTOMER_NOTE: 'Thêm ghi chú CSKH',
+    DELETE_CUSTOMER_NOTE: 'Xóa ghi chú CSKH',
 };
 
 export const SAGA_STATUS_LABELS_VI = {
@@ -72,9 +82,14 @@ export function sanitizeEntityIdForDisplay(value) {
     return trimmed;
 }
 
-export function getRoleDisplayName(roleIdOrName, rolesConfig = []) {
+export function getRoleDisplayName(roleIdOrName, rolesConfig = [], locale = getLocale()) {
+    const en = isEnglish(locale);
     const raw = String(roleIdOrName || '').trim();
-    if (!raw) return 'Nhân sự';
+    if (!raw) return en ? 'Staff' : 'Nhân sự';
+
+    if (en) {
+        return translateRoleNameEn(raw, rolesConfig);
+    }
 
     const canonicalId = normalizeRoleId(raw);
     if (Array.isArray(rolesConfig) && canonicalId) {
@@ -100,11 +115,15 @@ export function getRoleDisplayName(roleIdOrName, rolesConfig = []) {
     return raw;
 }
 
-export function getAuditActionLabel(action) {
+export function getAuditActionLabel(action, locale = getLocale()) {
+    const en = isEnglish(locale);
     const raw = String(action || '').trim();
-    if (!raw) return 'Thao tác hệ thống';
+    if (!raw) return en ? 'System action' : 'Thao tác hệ thống';
     const upper = raw.toUpperCase();
-    if (AUDIT_ACTION_LABELS_VI[upper]) {
+    if (en && AUDIT_ACTION_LABELS_EN[upper]) {
+        return AUDIT_ACTION_LABELS_EN[upper];
+    }
+    if (!en && AUDIT_ACTION_LABELS_VI[upper]) {
         return AUDIT_ACTION_LABELS_VI[upper];
     }
     return raw
@@ -113,16 +132,31 @@ export function getAuditActionLabel(action) {
         .replace(/^\w/, (ch) => ch.toUpperCase());
 }
 
-export function sanitizeTechnicalCopy(text, rolesConfig = []) {
+export function sanitizeTechnicalCopy(text, rolesConfig = [], locale = getLocale()) {
     if (!text) return '';
     let result = String(text);
-    // Thay thế các mã vai trò kỹ thuật ROLE_* thành tên tiếng Việt
+    // Thay thế các mã vai trò kỹ thuật ROLE_* thành tên hiển thị
     result = result.replace(/\bROLE_[A-Z0-9_]+\b/g, (token) =>
-        getRoleDisplayName(token, rolesConfig)
+        isEnglish(locale)
+            ? ROLE_LABELS_EN[normalizeRoleId(token)] || getRoleDisplayName(token, rolesConfig, locale)
+            : getRoleDisplayName(token, rolesConfig, locale)
     );
     // Bỏ mã định danh 24 ký tự hex thô nằm trong ngoặc đơn
     result = result.replace(/\s*\([a-fA-F0-9]{24}\)/g, '');
     // Thay thế mã định danh 24 ký tự hex đứng độc lập
     result = result.replace(/\b[a-fA-F0-9]{24}\b/g, '');
     return result.replace(/\s{2,}/g, ' ').replace(/\s+([,.;:!?])/g, '$1').trim();
+}
+
+export function getCustomerGreetingPrefix(user, locale = getLocale()) {
+    if (isEnglish(locale)) {
+        return user?.isReturningLogin ? 'Welcome back,' : 'Hello,';
+    }
+    return user?.isReturningLogin ? 'Chào mừng trở lại,' : 'Xin chào,';
+}
+
+export function formatCustomerGreeting(user, locale = getLocale()) {
+    const name = String(user?.name || user?.fullName || user?.username || '').trim();
+    const prefix = getCustomerGreetingPrefix(user, locale);
+    return name ? `${prefix} ${name}` : prefix.replace(/,$/, '');
 }
