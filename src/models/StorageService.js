@@ -6,7 +6,8 @@ export const STORAGE_KEYS = {
     LEGACY_USER: 'grand_hotel_current_user_db_v1',
     LEGACY_AUTH_TOKEN: 'grand_hotel_auth_token_v1',
     ACTIVE_STAFF_ID: 'grand_hotel_active_staff_id_db_v1',
-    READ_NOTIFICATIONS: 'grand_hotel_read_notifications_v1'
+    READ_NOTIFICATIONS: 'grand_hotel_read_notifications_v1',
+    LANGUAGE: 'grand_hotel_language_v1'
 };
 
 export const SESSION_STORAGE_KEYS = {
