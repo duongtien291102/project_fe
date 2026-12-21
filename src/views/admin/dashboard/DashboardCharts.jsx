@@ -6,6 +6,12 @@ import React, { useEffect, useRef } from 'react';
 import Chart from 'chart.js/auto';
 import { ChartPieSlice } from '@phosphor-icons/react';
 import { formatVND } from '../../../models/TransactionModel.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
+import {
+    formatCompactVnd,
+    translatePaymentMethod,
+    translateRoomType,
+} from '../../../i18n/domainTranslations.js';
 
 const FONT_SANS = '"Geist Variable", "Geist", "Be Vietnam Pro", system-ui, sans-serif';
 const FONT_MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
@@ -37,13 +43,15 @@ export default function DashboardCharts({
     financialSummary = null,
     historicalRevenue = { monthly: [] },
 }) {
+    const { locale, isEn, dateLocaleTag, tx } = useI18n();
     const chartTrendRef = useRef(null);
     const chartDonutRef = useRef(null);
     const chartTrendInstance = useRef(null);
     const chartDonutInstance = useRef(null);
 
     useEffect(() => {
-        const monthNames = targetMonths.map((m) => `T${m}`);
+        const monthShortEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const monthNames = targetMonths.map((m) => (isEn ? monthShortEn[m - 1] || `M${m}` : `T${m}`));
 
         // 1. Multi-Year Revenue Line Chart
         if (chartTrendRef.current) {
@@ -60,7 +68,7 @@ export default function DashboardCharts({
                     return item ? Number((item.total / 1000000).toFixed(2)) : 0;
                 });
                 return {
-                    label: `${y} (Triệu ₫)`,
+                    label: `${y} (${isEn ? 'M VND' : 'Triệu ₫'})`,
                     data: seriesData,
                     borderColor: style.stroke,
                     backgroundColor: style.fill,
@@ -105,10 +113,10 @@ export default function DashboardCharts({
                             titleFont: { family: FONT_SANS, size: 12, weight: '600' },
                             bodyFont: { family: FONT_MONO, size: 12 },
                             callbacks: {
-                                label: (ctx) =>
-                                    `${ctx.dataset.label}: ${Number(ctx.raw).toLocaleString('vi-VN')} Tr ₫ (${Math.round(
-                                        Number(ctx.raw) * 1000000
-                                    ).toLocaleString('vi-VN')} ₫)`,
+                                label: (ctx) => {
+                                    const rawVnd = Math.round(Number(ctx.raw) * 1000000);
+                                    return `${ctx.dataset.label}: ${formatCompactVnd(rawVnd, locale)} (${rawVnd.toLocaleString(dateLocaleTag)} ₫)`;
+                                },
                             },
                         },
                     },
@@ -118,7 +126,7 @@ export default function DashboardCharts({
                             border: { display: false },
                             ticks: {
                                 color: '#71717A',
-                                callback: (v) => `${Number(v).toLocaleString('vi-VN')} Tr`,
+                                callback: (v) => `${Number(v).toLocaleString(dateLocaleTag)} ${isEn ? 'M' : 'Tr'}`,
                                 font: { family: FONT_MONO, size: 11 },
                             },
                             grid: { color: '#E4E4E7' },
@@ -151,7 +159,8 @@ export default function DashboardCharts({
                 const roomTypeCounts = {};
                 (bookings || []).forEach((b) => {
                     const r = (rooms || []).find((rm) => rm.id === b.roomId);
-                    const type = r ? r.type || r.name : b.roomName || 'Hạng phòng khác';
+                    const rawType = r ? r.type || r.name : b.roomName || tx('Hạng phòng khác', 'Other room type');
+                    const type = translateRoomType(rawType, locale);
                     roomTypeCounts[type] = (roomTypeCounts[type] || 0) + 1;
                 });
                 dLabels = Object.keys(roomTypeCounts);
@@ -165,9 +174,9 @@ export default function DashboardCharts({
                 const otherAmt = Number(channels['Khác']?.totalAmount ?? financialSummary.otherChannelTotal ?? 0);
                 const entries = [
                     ['VietQR', vietQrAmt],
-                    ['Tiền mặt', cashAmt],
-                    ['Thẻ POS / Tín dụng', cardAmt],
-                    ['Khác', otherAmt],
+                    [tx('Tiền mặt', 'Cash'), cashAmt],
+                    [tx('Thẻ POS / Tín dụng', 'POS / Credit Card'), cardAmt],
+                    [tx('Khác', 'Other'), otherAmt],
                 ].filter(([, val]) => val > 0);
                 dLabels = entries.map(([label]) => label);
                 dData = entries.map(([, val]) => val);
@@ -175,7 +184,7 @@ export default function DashboardCharts({
             } else {
                 const methodAmounts = {};
                 confirmedTransactions.forEach((t) => {
-                    const m = t.method || 'VietQR';
+                    const m = translatePaymentMethod(t.method || 'VietQR', locale);
                     methodAmounts[m] = (methodAmounts[m] || 0) + (Number(t.amount) || 0);
                 });
                 dLabels = Object.keys(methodAmounts);
@@ -185,7 +194,7 @@ export default function DashboardCharts({
 
             let dColors = dLabels.map((_, idx) => DONUT_PALETTE[idx % DONUT_PALETTE.length]);
             if (!hasDonutData) {
-                dLabels = ['Chưa có dữ liệu'];
+                dLabels = [tx('Chưa có dữ liệu', 'No data')];
                 dData = [1];
                 dColors = ['#E4E4E7'];
             }
@@ -230,11 +239,11 @@ export default function DashboardCharts({
                             bodyFont: { family: FONT_MONO, size: 12 },
                             callbacks: {
                                 label: (ctx) => {
-                                    if (!hasDonutData) return 'Chưa có dữ liệu thực tế';
+                                    if (!hasDonutData) return tx('Chưa có dữ liệu thực tế', 'No actual data yet');
                                     const sum = ctx.dataset.data.reduce((a, b) => a + b, 0);
                                     const pct = sum > 0 ? Math.round((ctx.raw / sum) * 100) : 0;
                                     if (donutMode === 'room') {
-                                        return `${ctx.label}: ${ctx.raw} đơn (${pct}%)`;
+                                        return `${ctx.label}: ${ctx.raw} ${tx('đơn', 'bookings')} (${pct}%)`;
                                     }
                                     return `${ctx.label}: ${formatVND(ctx.raw)} (${pct}%)`;
                                 },
@@ -255,7 +264,7 @@ export default function DashboardCharts({
                 chartDonutInstance.current = null;
             }
         };
-    }, [yearFilter, periodFilter, roomTypeFilter, donutMode, financialSummary, historicalRevenue, bookings, rooms, transactions]);
+    }, [yearFilter, periodFilter, roomTypeFilter, donutMode, financialSummary, historicalRevenue, bookings, rooms, transactions, locale, isEn, dateLocaleTag]);
 
     return (
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -263,18 +272,21 @@ export default function DashboardCharts({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 className="font-headline text-[17px] leading-[24px] font-semibold text-on-surface">
-                            Xu hướng doanh thu {yearSpanCount} năm ({yearRangeLabel})
+                            {tx('Xu hướng doanh thu {count} năm ({range})', '{count}-year revenue trend ({range})', {
+                                count: yearSpanCount,
+                                range: yearRangeLabel,
+                            })}
                         </h3>
                         <p className="font-body text-[13px] text-on-surface-muted mt-0.5">
-                            So sánh đối soát 12 tháng theo đường chuẩn kiến trúc
+                            {tx('So sánh đối soát 12 tháng theo đường chuẩn kiến trúc', '12-month comparative trend')}
                         </p>
                     </div>
                     <span className="font-mono text-mono-xs text-on-surface-subtle">
-                        Đơn vị: Triệu VNĐ
+                        {tx('Đơn vị: Triệu VNĐ', 'Unit: Million VND')}
                     </span>
                 </div>
                 <div className="h-[280px] sm:h-[320px] relative">
-                    <canvas ref={chartTrendRef} aria-label={`Biểu đồ xu hướng doanh thu ${yearSpanCount} năm`} />
+                    <canvas ref={chartTrendRef} aria-label={tx('Biểu đồ xu hướng doanh thu {count} năm', '{count}-year revenue trend chart', { count: yearSpanCount })} />
                 </div>
             </div>
 
@@ -288,21 +300,21 @@ export default function DashboardCharts({
                             aria-hidden="true"
                         />
                         <h3 className="font-headline text-[17px] leading-[24px] font-semibold text-on-surface truncate">
-                            Cơ cấu tỷ trọng
+                            {tx('Cơ cấu tỷ trọng', 'Revenue share')}
                         </h3>
                     </div>
                     <select
                         value={donutMode}
                         onChange={(e) => onDonutModeChange?.(e.target.value)}
-                        aria-label="Chọn chế độ biểu đồ tròn"
+                        aria-label={tx('Chọn chế độ biểu đồ tròn', 'Select donut chart mode')}
                         className="min-h-[36px] rounded-control border border-hairline bg-surface px-2.5 font-label text-[12px] text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
-                        <option value="room">Theo hạng phòng</option>
-                        <option value="payment">Theo kênh thanh toán</option>
+                        <option value="room">{tx('Theo hạng phòng', 'By room type')}</option>
+                        <option value="payment">{tx('Theo kênh thanh toán', 'By payment channel')}</option>
                     </select>
                 </div>
                 <div className="h-[280px] sm:h-[320px] relative flex items-center justify-center">
-                    <canvas ref={chartDonutRef} aria-label="Biểu đồ cơ cấu doanh thu" />
+                    <canvas ref={chartDonutRef} aria-label={tx('Biểu đồ cơ cấu doanh thu', 'Revenue breakdown chart')} />
                 </div>
             </div>
         </section>
