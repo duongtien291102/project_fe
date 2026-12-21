@@ -10,6 +10,7 @@ import PaginationView from '../common/PaginationView.jsx';
 import LedgerKpiStrip, { computeLedgerKpi, isCardMethod } from './ledger/LedgerKpiStrip.jsx';
 import LedgerDesktopTable from './ledger/LedgerDesktopTable.jsx';
 import LedgerMobileCards from './ledger/LedgerMobileCards.jsx';
+import RefundRequestsPanel from './ledger/RefundRequestsPanel.jsx';
 import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const PAGE_SIZE = 15;
@@ -26,8 +27,16 @@ export default function LedgerView({
     checkPermission,
     onOpenManualTxModal,
     onConfirmTransaction,
+    refundRequests = [],
+    isLoadingRefunds = false,
+    refundsError = false,
+    onRefreshRefunds,
+    onApproveRefund,
+    onCompleteRefund,
+    onRejectRefund,
 }) {
     const { tx } = useI18n();
+    const [activeSection, setActiveSection] = useState('transactions'); // 'transactions' | 'refunds'
     const [searchVal, setSearchVal] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const [methodFilter, setMethodFilter] = useState('ALL');
@@ -50,6 +59,10 @@ export default function LedgerView({
     const canConfirmPayment = checkPermission
         ? checkPermission('manage_finances') || checkPermission('room_checkin_checkout')
         : true;
+    const canApproveRefund = Boolean(checkPermission?.('approve_refund'));
+    const canProcessRefund = Boolean(checkPermission?.('process_refund') || checkPermission?.('manage_finances'));
+    const openRefundCount = financialSummary?.pendingRefundCount
+        ?? refundRequests.filter((r) => r.status === 'PENDING_APPROVAL' || r.status === 'APPROVED').length;
 
     // Debounce từ khóa tìm kiếm 250ms & quay về trang 1 khi thay đổi
     useEffect(() => {
@@ -245,6 +258,52 @@ export default function LedgerView({
                 onFilterPending={() => handleStatusChange('Chờ xác nhận')}
             />
 
+            {/* Segmented Section Switcher */}
+            <div className="inline-flex w-fit items-center gap-1 p-1 rounded-control bg-surface-recessed border border-hairline">
+                <button
+                    type="button"
+                    onClick={() => setActiveSection('transactions')}
+                    className={`min-h-[38px] px-4 rounded-[6px] font-label text-label-md transition-colors cursor-pointer ${
+                        activeSection === 'transactions'
+                            ? 'bg-surface text-on-surface shadow-sm'
+                            : 'text-on-surface-muted hover:text-on-surface'
+                    }`}
+                >
+                    {tx('Sổ quỹ thu chi', 'Transactions Ledger')}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => { setActiveSection('refunds'); onRefreshRefunds?.(); }}
+                    className={`min-h-[38px] px-4 rounded-[6px] font-label text-label-md inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                        activeSection === 'refunds'
+                            ? 'bg-surface text-on-surface shadow-sm'
+                            : 'text-on-surface-muted hover:text-on-surface'
+                    }`}
+                >
+                    <span>{tx('Yêu cầu hoàn tiền', 'Refund Requests')}</span>
+                    {openRefundCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-status-occupied-bg text-status-occupied-text font-mono text-[11px] font-semibold tabular-nums">
+                            {openRefundCount}
+                        </span>
+                    )}
+                </button>
+            </div>
+
+            {activeSection === 'refunds' ? (
+                <RefundRequestsPanel
+                    refundRequests={refundRequests}
+                    isLoading={isLoadingRefunds}
+                    error={refundsError}
+                    canApproveRefund={canApproveRefund}
+                    canProcessRefund={canProcessRefund}
+                    onRefresh={onRefreshRefunds}
+                    onApproveRefund={onApproveRefund}
+                    onCompleteRefund={onCompleteRefund}
+                    onRejectRefund={onRejectRefund}
+                />
+            ) : (
+            <>
+
             {/* Filter & Action Bar */}
             <div className="bg-surface border border-hairline rounded-card p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 flex-1 min-w-0">
@@ -333,6 +392,8 @@ export default function LedgerView({
                     />
                 </div>
             </div>
+            </>
+            )}
         </div>
     );
 }
