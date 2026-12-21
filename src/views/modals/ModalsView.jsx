@@ -9,6 +9,7 @@ import BookingModal from './BookingModal.jsx';
 import QrPaymentModal from './QrPaymentModal.jsx';
 import MyBookingsModal from './MyBookingsModal.jsx';
 import AdminCccdViewModal from './AdminCccdViewModal.jsx';
+import CustomerDetailModal from './CustomerDetailModal.jsx';
 import NewRoomModal from './NewRoomModal.jsx';
 import CheckoutModal from './CheckoutModal.jsx';
 import ManualTxModal from './ManualTxModal.jsx';
@@ -44,6 +45,10 @@ export default function ModalsView({
     transactions = [],
     rooms,
     rolesConfig,
+    checkPermission,
+    isSysAdminUser = false,
+    addToast,
+    onCustomerUpdated,
     initialCheckIn,
     initialCheckOut,
     initialGuests,
@@ -79,6 +84,19 @@ export default function ModalsView({
                     bookings={bookings}
                     currentUser={currentUser}
                     onClose={onCloseModal}
+                />
+            )}
+
+            {activeModal === 'customerDetail' && (
+                <CustomerDetailModal
+                    isOpen
+                    customerId={modalData?.customerId || null}
+                    checkPermission={checkPermission}
+                    isSysAdminUser={isSysAdminUser}
+                    currentUser={currentUser}
+                    onClose={onCloseModal}
+                    onCustomerUpdated={onCustomerUpdated}
+                    addToast={addToast}
                 />
             )}
 
