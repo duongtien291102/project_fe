@@ -26,6 +26,7 @@ export const ADMIN_TAB_TITLES = {
     'dashboard': 'Dashboard',
     'rooms-management': 'Quản Lý Danh Sách & Trạng Thái Phòng',
     'bookings-management': 'Quản Lý Đơn Đặt Phòng & Định Danh CCCD Khách Lưu Trú',
+    'customers-management': 'Quản Lý Khách Hàng & Chăm Sóc Khách Hàng (CSKH)',
     'saga-monitor': 'Giám Sát Saga & Giao Dịch Phân Tán',
     'financial-ledger': 'Sổ Quỹ Thu Chi & Giao Dịch Tiền Tệ (VietQR, Tiền Mặt, Thẻ)',
     'users-management': 'Quản Trị Viên & Danh Sách Nhân Sự Nội Bộ',
@@ -90,6 +91,10 @@ export function normalizeAuthUser(authData) {
     const isStaffOrAdmin = roles.some(r => r && r !== 'ROLE_USER');
     const resolvedRoleId = normalizeRoleId(authData.roleId) || (roles.includes('ROLE_SYSADMIN') ? 'ROLE_SYSADMIN' : (roles[0] || 'ROLE_USER'));
     const displayName = authData.name || authData.fullName || authData.username || '';
+    const loginCount = Number(authData.loginCount ?? 0) || 0;
+    const isReturningLogin = typeof authData.returningLogin === 'boolean'
+        ? authData.returningLogin
+        : loginCount > 1;
     return {
         id: authData.id,
         staffId: isStaffOrAdmin ? authData.id : null,
@@ -110,6 +115,13 @@ export function normalizeAuthUser(authData) {
         profileVersion: typeof authData.profileVersion === 'number'
             ? authData.profileVersion
             : (Number(authData.profileVersion ?? 0) || 0),
+        loginCount,
+        isReturningLogin,
+        customerProfileId: authData.customerProfileId || null,
+        loyaltyTier: authData.loyaltyTier || 'NEW',
+        loyaltyDiscountPercent: Number(authData.loyaltyDiscountPercent ?? 0) || 0,
+        completedStays: Number(authData.completedStays ?? 0) || 0,
+        totalSpent: Number(authData.totalSpent ?? 0) || 0,
         avatar: authData.avatar || getAvatarInitials(displayName, 'U'),
         role: isStaffOrAdmin ? 'staff' : 'customer',
         roleId: resolvedRoleId,
