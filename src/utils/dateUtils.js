@@ -104,7 +104,14 @@ export function formatDateVi(value, fallback = '---') {
     return `${pad2(parsed.getDate())}/${pad2(parsed.getMonth() + 1)}/${parsed.getFullYear()}`;
 }
 
+import { getLocale, isEnglish } from '../i18n/localeStore.js';
+
 export const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+export const WEEKDAY_LABELS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export function getWeekdayLabels(locale = getLocale()) {
+    return isEnglish(locale) ? WEEKDAY_LABELS_EN : WEEKDAY_LABELS;
+}
 
 export function monthKeyFromYearMonth(year, month) {
     return `${year}-${pad2(month)}`;
