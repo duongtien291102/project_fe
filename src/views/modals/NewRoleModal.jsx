@@ -8,6 +8,7 @@ import {
     FormTextarea,
     ModalShell,
 } from '../../components/ui/index.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const PRESET_COLORS = [
     '#0F5132',
@@ -19,6 +20,7 @@ const PRESET_COLORS = [
 ];
 
 export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
+    const { tx } = useI18n();
     const formId = useId();
     const colorInputId = useId();
     const [name, setName] = useState('');
@@ -48,10 +50,10 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
         const canonicalId = normalizeRoleId(id);
 
         if (!trimmedName) {
-            nextErrors.name = 'Vui lòng nhập tên vai trò chức danh.';
+            nextErrors.name = tx('Vui lòng nhập tên vai trò chức danh.', 'Please enter a role title.');
         }
         if (!canonicalId) {
-            nextErrors.id = 'Vui lòng nhập mã vai trò hợp lệ (chữ cái không dấu hoặc số).';
+            nextErrors.id = tx('Vui lòng nhập mã vai trò hợp lệ (chữ cái không dấu hoặc số).', 'Please enter a valid role code (ASCII letters or digits).');
         }
 
         if (Object.keys(nextErrors).length > 0) {
@@ -83,7 +85,7 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                 disabled={isSubmitting}
                 className="w-full sm:w-auto"
             >
-                Hủy
+                {tx('Hủy', 'Cancel')}
             </Button>
             <Button
                 type="submit"
@@ -95,7 +97,7 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                 leftIcon={<Plus size={16} weight="bold" aria-hidden="true" />}
                 className="w-full sm:w-auto"
             >
-                Tạo vai trò
+                {tx('Tạo vai trò', 'Create role')}
             </Button>
         </div>
     );
@@ -107,8 +109,8 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
             closeOnBackdrop={!isSubmitting}
             closeOnEsc={!isSubmitting}
             size="md"
-            title="Tạo vai trò mới"
-            subtitle="PHÂN QUYỀN HỆ THỐNG · KHỞI TẠO VAI TRÒ"
+            title={tx('Tạo vai trò mới', 'Create New Role')}
+            subtitle={tx('PHÂN QUYỀN HỆ THỐNG · KHỞI TẠO VAI TRÒ', 'ACCESS CONTROL · DEFINE ROLE')}
             footer={footer}
         >
             <form
@@ -118,14 +120,14 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                 className="flex flex-col gap-4"
             >
                 <FormField
-                    label="Tên vai trò (chức danh)"
+                    label={tx('Tên vai trò (chức danh)', 'Role name (title)')}
                     required
                     error={errors.name}
                 >
                     <FormInput
                         type="text"
                         data-autofocus="true"
-                        placeholder="VD: Quản lý F&B Nhà hàng"
+                        placeholder={tx('VD: Quản lý F&B Nhà hàng', 'e.g. F&B Manager')}
                         value={name}
                         onChange={(e) => {
                             setName(e.target.value);
@@ -135,20 +137,20 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                 </FormField>
 
                 <FormField
-                    label="Mã vai trò (ID không dấu)"
+                    label={tx('Mã vai trò (ID không dấu)', 'Role code (ASCII ID)')}
                     required
                     mono
                     error={errors.id}
                     helperText={
                         normalizedPreview
-                            ? `Mã chuẩn hóa: ${normalizedPreview}`
-                            : 'Tự chuẩn hóa thành ROLE_* (chỉ gồm chữ không dấu, số, gạch dưới).'
+                            ? tx('Mã chuẩn hóa: {code}', 'Normalized code: {code}', { code: normalizedPreview })
+                            : tx('Tự chuẩn hóa thành ROLE_* (chỉ gồm chữ không dấu, số, gạch dưới).', 'Automatically formatted as ROLE_* (ASCII letters, numbers, underscores).')
                     }
                 >
                     <FormInput
                         type="text"
                         mono
-                        placeholder="VD: CONCIERGE hoặc fnb_manager"
+                        placeholder={tx('VD: CONCIERGE hoặc fnb_manager', 'e.g. CONCIERGE or fnb_manager')}
                         value={id}
                         onChange={(e) => {
                             setId(e.target.value);
@@ -162,7 +164,7 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                         htmlFor={colorInputId}
                         className="font-label text-label-md text-on-surface-muted"
                     >
-                        Màu nhận diện
+                        {tx('Màu nhận diện', 'Badge color')}
                     </label>
                     <div className="flex flex-wrap items-center gap-2.5">
                         <div className="flex items-center gap-1.5">
@@ -173,7 +175,7 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                                         key={preset}
                                         type="button"
                                         onClick={() => setColor(preset)}
-                                        aria-label={`Chọn màu ${preset}`}
+                                        aria-label={tx('Chọn màu {color}', 'Select color {color}', { color: preset })}
                                         aria-pressed={isSelected}
                                         className={[
                                             'w-8 h-8 rounded-control border transition-transform duration-150 cursor-pointer',
@@ -205,10 +207,10 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                     </div>
                 </div>
 
-                <FormField label="Mô tả nhiệm vụ">
+                <FormField label={tx('Mô tả nhiệm vụ', 'Description')}>
                     <FormTextarea
                         rows={2}
-                        placeholder="Mô tả ngắn gọn phạm vi trách nhiệm của vai trò..."
+                        placeholder={tx('Mô tả ngắn gọn phạm vi trách nhiệm của vai trò...', 'Briefly describe this role\'s responsibilities...')}
                         value={desc}
                         onChange={(e) => setDesc(e.target.value)}
                     />
@@ -217,7 +219,7 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                 <div className="rounded-control border border-hairline bg-canvas p-3 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 text-on-surface-subtle">
                         <ShieldCheck size={16} weight="regular" aria-hidden="true" />
-                        <span className="font-mono text-mono-xs uppercase">Xem trước nhãn</span>
+                        <span className="font-mono text-mono-xs uppercase">{tx('Xem trước nhãn', 'Badge preview')}</span>
                     </div>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface border border-hairline font-label text-[12px] font-medium text-on-surface max-w-[230px]">
                         <span
@@ -225,7 +227,7 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                             className="w-2 h-2 rounded-full shrink-0"
                             style={{ backgroundColor: color }}
                         />
-                        <span className="truncate">{name.trim() || 'Vai trò mới'}</span>
+                        <span className="truncate">{name.trim() || tx('Vai trò mới', 'New role')}</span>
                         <span className="font-mono text-[11px] text-on-surface-subtle shrink-0">
                             {normalizedPreview || 'ROLE_NEW'}
                         </span>
