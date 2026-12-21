@@ -7,8 +7,9 @@ import {
     QrCode,
     ShieldCheck,
 } from '@phosphor-icons/react';
-import { LEGAL_POLICY_LIST } from '../../../models/PolicyModel.js';
+import { getLegalPolicyList } from '../../../models/PolicyModel.js';
 import { Button } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 const POLICY_ICONS = {
     cccd: IdentificationCard,
@@ -29,15 +30,17 @@ export function PolicySidebar({
     onOpenCustomerProfile,
     onOpenAuthModal,
 }) {
+    const { locale, tx } = useI18n();
+    const policyList = getLegalPolicyList(locale);
     return (
         <aside className="lg:col-span-4 lg:sticky lg:top-[88px] flex flex-col gap-5">
             {/* Policy Navigation Card */}
             <div className="bg-surface border border-hairline rounded-card p-5 shadow-card flex flex-col gap-3">
                 <h2 className="font-mono text-mono-xs uppercase tracking-[0.12em] text-on-surface-subtle">
-                    Quy định &amp; Pháp lý
+                    {tx('Quy định & Pháp lý', 'Policies & Legal')}
                 </h2>
-                <nav aria-label="Danh mục quy định & pháp lý" className="flex flex-col gap-1.5">
-                    {LEGAL_POLICY_LIST.map((item) => {
+                <nav aria-label={tx('Danh mục quy định & pháp lý', 'Policies navigation')} className="flex flex-col gap-1.5">
+                    {policyList.map((item) => {
                         const ItemIcon = getPolicyIcon(item.iconKey);
                         const isActive = item.slug === policy.slug;
                         return (
@@ -72,7 +75,7 @@ export function PolicySidebar({
             {/* Page Table of Contents Card (Uses buttons to avoid breaking hash routing) */}
             <div className="bg-surface border border-hairline rounded-card p-5 shadow-card flex flex-col gap-3">
                 <h2 className="font-mono text-mono-xs uppercase tracking-[0.12em] text-on-surface-subtle">
-                    Mục lục
+                    {tx('Mục lục', 'Contents')}
                 </h2>
                 <ol className="flex flex-col gap-1 list-none p-0 m-0">
                     {policy.sections.map((section) => (
@@ -96,10 +99,13 @@ export function PolicySidebar({
             <div className="bg-surface border border-hairline rounded-card p-5 shadow-card flex flex-col gap-4">
                 <div className="flex flex-col gap-1">
                     <h2 className="font-mono text-mono-xs uppercase tracking-[0.12em] text-on-surface-subtle">
-                        Hỗ trợ &amp; Thao tác nhanh
+                        {tx('Hỗ trợ & Thao tác nhanh', 'Support & Quick Actions')}
                     </h2>
                     <p className="font-body text-body-sm text-on-surface-muted">
-                        Đội ngũ lễ tân và tài chính trực hỗ trợ 24/7.
+                        {tx(
+                            'Đội ngũ lễ tân và tài chính trực hỗ trợ 24/7.',
+                            'Our front desk and finance team are available 24/7.'
+                        )}
                     </p>
                 </div>
 
@@ -129,7 +135,7 @@ export function PolicySidebar({
                             rightIcon={<ArrowRight size={16} weight="bold" aria-hidden="true" />}
                             onClick={() => onBack?.('#rooms')}
                         >
-                            Xem phòng &amp; Đặt ngay
+                            {tx('Xem phòng & Đặt ngay', 'Browse rooms & book')}
                         </Button>
                     ) : (
                         <>
@@ -141,7 +147,7 @@ export function PolicySidebar({
                                     leftIcon={<IdentificationCard size={18} weight="regular" aria-hidden="true" />}
                                     onClick={() => onOpenCustomerProfile?.()}
                                 >
-                                    Mở hồ sơ CCCD
+                                    {tx('Mở hồ sơ CCCD', 'Open ID profile')}
                                 </Button>
                             ) : (
                                 <Button
@@ -151,7 +157,7 @@ export function PolicySidebar({
                                     leftIcon={<IdentificationCard size={18} weight="regular" aria-hidden="true" />}
                                     onClick={() => onOpenAuthModal?.()}
                                 >
-                                    Đăng nhập / Định danh
+                                    {tx('Đăng nhập / Định danh', 'Sign in / Verify ID')}
                                 </Button>
                             )}
                             <Button
@@ -160,7 +166,7 @@ export function PolicySidebar({
                                 fullWidth
                                 onClick={() => onBack?.('#rooms')}
                             >
-                                Xem bộ sưu tập phòng
+                                {tx('Xem bộ sưu tập phòng', 'View rooms & suites')}
                             </Button>
                         </>
                     )}
