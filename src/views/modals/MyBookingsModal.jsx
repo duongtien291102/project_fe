@@ -31,6 +31,8 @@ export default function MyBookingsModal({
     onRetry,
     onClose,
     onCancelCustomerBooking,
+    onRequestCancelPolicy,
+    onRequestReschedule,
     onResumeQrPayment,
 }) {
     const { locale, tx } = useI18n();
@@ -134,6 +136,15 @@ export default function MyBookingsModal({
         setSearchQuery('');
         setStatusFilter('ALL');
         setCurrentPage(1);
+    };
+
+    const handleActionCancel = (booking) => {
+        if (!booking) return;
+        if (booking.status !== 'Đang giữ chỗ' && onRequestCancelPolicy) {
+            onRequestCancelPolicy(booking);
+            return;
+        }
+        setCancelTarget(booking);
     };
 
     const handleConfirmCancelBooking = async () => {
@@ -304,7 +315,8 @@ export default function MyBookingsModal({
                                 <MyBookingsTable
                                     bookings={paginatedBookings}
                                     onResumeQrPayment={onResumeQrPayment}
-                                    onRequestCancel={setCancelTarget}
+                                    onRequestCancel={handleActionCancel}
+                                    onRequestReschedule={onRequestReschedule}
                                 />
 
                                 <div className="flex flex-col gap-3 lg:hidden">
@@ -313,7 +325,8 @@ export default function MyBookingsModal({
                                             key={b.id}
                                             booking={b}
                                             onResumeQrPayment={onResumeQrPayment}
-                                            onRequestCancel={setCancelTarget}
+                                            onRequestCancel={handleActionCancel}
+                                            onRequestReschedule={onRequestReschedule}
                                         />
                                     ))}
                                 </div>
