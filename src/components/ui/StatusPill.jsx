@@ -48,6 +48,14 @@ const STATUS_CONFIG = {
     'Đã check-in': { tone: 'occupied', label: 'Đã check-in' },
     'Đã hoàn thành': { tone: 'available', label: 'Đã hoàn thành' },
     'Đã hủy': { tone: 'occupied', label: 'Đã hủy' },
+    'Không đến': { tone: 'occupied', label: 'Không đến' },
+
+    // Refund statuses
+    'PENDING_APPROVAL': { tone: 'pending', label: 'Chờ duyệt hoàn' },
+    'APPROVED': { tone: 'info', label: 'Đã duyệt hoàn' },
+    'REJECTED': { tone: 'occupied', label: 'Từ chối hoàn' },
+    'CREDIT_HELD': { tone: 'available', label: 'Đã bảo lưu Credit' },
+    'CANCELLED': { tone: 'neutral', label: 'Đã hủy hoàn' },
 
     // Saga statuses
     'COMPLETED': { tone: 'available', label: 'Hoàn tất' },
