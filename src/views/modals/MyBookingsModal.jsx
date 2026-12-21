@@ -20,6 +20,8 @@ import {
 import { PAGE_SIZE, STATUS_FILTER_OPTIONS } from './my-bookings/bookingDisplayUtils.js';
 import { MyBookingsTable } from './my-bookings/MyBookingsTable.jsx';
 import { MyBookingCard } from './my-bookings/MyBookingCard.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
+import { translateStatus } from '../../i18n/domainTranslations.js';
 
 export default function MyBookingsModal({
     isOpen = true,
@@ -31,6 +33,7 @@ export default function MyBookingsModal({
     onCancelCustomerBooking,
     onResumeQrPayment,
 }) {
+    const { locale, tx } = useI18n();
     const [cancelTarget, setCancelTarget] = useState(null);
     const [isCancellingConfirm, setIsCancellingConfirm] = useState(false);
     const [isRetrying, setIsRetrying] = useState(false);
@@ -155,19 +158,23 @@ export default function MyBookingsModal({
                 onClose={onClose}
                 closeOnEsc={!cancelTarget}
                 size="xl"
-                title="Đơn đặt phòng của quý khách"
-                subtitle={currentUser?.name ? `KHÁCH HÀNG · ${currentUser.name}` : undefined}
+                title={tx('Đơn đặt phòng của quý khách', 'My Reservations')}
+                subtitle={
+                    currentUser?.name
+                        ? `${tx('KHÁCH HÀNG', 'GUEST')} · ${currentUser.name}`
+                        : undefined
+                }
                 headerBadge={
                     myBookings.length > 0 ? (
                         <span className="px-2.5 py-0.5 rounded-full bg-surface-recessed border border-hairline font-mono text-mono-xs text-on-surface-muted tabular-nums">
-                            {myBookings.length} đơn
+                            {tx(`${myBookings.length} đơn`, `${myBookings.length} bookings`)}
                         </span>
                     ) : null
                 }
                 footer={
                     <div className="flex justify-end">
                         <Button variant="secondary" onClick={onClose}>
-                            Đóng
+                            {tx('Đóng', 'Close')}
                         </Button>
                     </div>
                 }
@@ -175,8 +182,11 @@ export default function MyBookingsModal({
                 {error && myBookings.length === 0 ? (
                     <EmptyState
                         icon={WarningCircle}
-                        title="Không thể tải danh sách đơn đặt phòng"
-                        description="Đã xảy ra lỗi kết nối khi tải đơn đặt phòng của quý khách. Vui lòng thử lại."
+                        title={tx('Không thể tải danh sách đơn đặt phòng', 'Unable to load bookings')}
+                        description={tx(
+                            'Đã xảy ra lỗi kết nối khi tải đơn đặt phòng của quý khách. Vui lòng thử lại.',
+                            'A connection error occurred while loading your reservations. Please try again.'
+                        )}
                         action={
                             onRetry ? (
                                 <Button
@@ -186,7 +196,7 @@ export default function MyBookingsModal({
                                     leftIcon={<ArrowsClockwise size={16} weight="regular" aria-hidden="true" />}
                                     onClick={handleRetry}
                                 >
-                                    Thử lại
+                                    {tx('Thử lại', 'Retry')}
                                 </Button>
                             ) : undefined
                         }
@@ -194,9 +204,12 @@ export default function MyBookingsModal({
                 ) : myBookings.length === 0 ? (
                     <EmptyState
                         icon={CalendarBlank}
-                        title="Quý khách chưa có đơn đặt phòng nào"
-                        description="Hãy chọn hạng phòng phù hợp trong bộ sưu tập và hoàn tất đặt phòng trực tuyến."
-                        actionLabel="Xem danh sách phòng"
+                        title={tx('Quý khách chưa có đơn đặt phòng nào', 'No reservations yet')}
+                        description={tx(
+                            'Hãy chọn hạng phòng phù hợp trong bộ sưu tập và hoàn tất đặt phòng trực tuyến.',
+                            'Explore our rooms and suites to create your first online reservation.'
+                        )}
+                        actionLabel={tx('Xem danh sách phòng', 'Browse rooms')}
                         actionVariant="primary"
                         onAction={handleBrowseRooms}
                     />
@@ -209,7 +222,7 @@ export default function MyBookingsModal({
                             >
                                 <div className="flex items-center gap-2 text-status-occupied-text font-body text-body-sm">
                                     <WarningCircle size={17} weight="fill" className="shrink-0" aria-hidden="true" />
-                                    <span>Không thể cập nhật danh sách đơn đặt phòng mới nhất.</span>
+                                    <span>{tx('Không thể cập nhật danh sách đơn đặt phòng mới nhất.', 'Unable to refresh the latest bookings.')}</span>
                                 </div>
                                 {onRetry && (
                                     <Button
@@ -219,7 +232,7 @@ export default function MyBookingsModal({
                                         leftIcon={<ArrowsClockwise size={14} weight="regular" aria-hidden="true" />}
                                         onClick={handleRetry}
                                     >
-                                        Thử lại
+                                        {tx('Thử lại', 'Retry')}
                                     </Button>
                                 )}
                             </div>
@@ -238,15 +251,18 @@ export default function MyBookingsModal({
                                     type="search"
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder="Tìm theo mã đơn, phòng, tên khách, SĐT..."
-                                    aria-label="Tìm kiếm đơn đặt phòng"
+                                    placeholder={tx(
+                                        'Tìm theo mã đơn, phòng, tên khách, SĐT...',
+                                        'Search by code, room, guest name, phone...'
+                                    )}
+                                    aria-label={tx('Tìm kiếm đơn đặt phòng', 'Search bookings')}
                                     className="pl-10 pr-10"
                                 />
                                 {searchQuery && (
                                     <button
                                         type="button"
                                         onClick={() => setSearchQuery('')}
-                                        aria-label="Xóa từ khóa tìm kiếm"
+                                        aria-label={tx('Xóa từ khóa tìm kiếm', 'Clear search')}
                                         className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-[6px] flex items-center justify-center text-on-surface-subtle hover:text-on-surface hover:bg-surface-recessed transition-colors cursor-pointer"
                                     >
                                         <X size={14} weight="regular" aria-hidden="true" />
@@ -257,14 +273,14 @@ export default function MyBookingsModal({
                                 <FormSelect
                                     value={statusFilter}
                                     onChange={(e) => setStatusFilter(e.target.value)}
-                                    aria-label="Lọc theo trạng thái đơn"
+                                    aria-label={tx('Lọc theo trạng thái đơn', 'Filter by booking status')}
                                 >
                                     <option value="ALL">
-                                        {`Tất cả trạng thái (${myBookings.length})`}
+                                        {tx(`Tất cả trạng thái (${myBookings.length})`, `All statuses (${myBookings.length})`)}
                                     </option>
                                     {availableStatuses.map((status) => (
                                         <option key={status} value={status}>
-                                            {`${status} (${statusCounts.get(status) || 0})`}
+                                            {`${translateStatus(status, locale)} (${statusCounts.get(status) || 0})`}
                                         </option>
                                     ))}
                                 </FormSelect>
@@ -274,9 +290,12 @@ export default function MyBookingsModal({
                         {filteredBookings.length === 0 ? (
                             <EmptyState
                                 icon={MagnifyingGlass}
-                                title="Không tìm thấy đơn đặt phòng phù hợp"
-                                description="Thử thay đổi từ khóa tìm kiếm hoặc chọn trạng thái khác."
-                                actionLabel="Xóa bộ lọc"
+                                title={tx('Không tìm thấy đơn đặt phòng phù hợp', 'No matching reservations')}
+                                description={tx(
+                                    'Thử thay đổi từ khóa tìm kiếm hoặc chọn trạng thái khác.',
+                                    'Try adjusting your search keywords or selecting another status.'
+                                )}
+                                actionLabel={tx('Xóa bộ lọc', 'Clear filters')}
                                 actionVariant="secondary"
                                 onAction={handleResetFilters}
                             />
@@ -302,7 +321,10 @@ export default function MyBookingsModal({
                                 {/* Pagination Footer */}
                                 <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-body-sm">
                                     <span className="font-mono text-mono-xs text-on-surface-muted tabular-nums">
-                                        {`Hiển thị ${startIdx}–${endIdx} / ${filteredBookings.length} đơn`}
+                                        {tx(
+                                            `Hiển thị ${startIdx}–${endIdx} / ${filteredBookings.length} đơn`,
+                                            `Showing ${startIdx}–${endIdx} of ${filteredBookings.length}`
+                                        )}
                                     </span>
                                     {totalPages > 1 && (
                                         <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
@@ -314,10 +336,10 @@ export default function MyBookingsModal({
                                                 leftIcon={<CaretLeft size={14} weight="bold" aria-hidden="true" />}
                                                 className="min-h-[44px] sm:min-h-[36px]"
                                             >
-                                                Trang trước
+                                                {tx('Trang trước', 'Previous')}
                                             </Button>
                                             <span className="font-mono text-mono-xs text-on-surface tabular-nums whitespace-nowrap px-1">
-                                                {`Trang ${safePage} / ${totalPages}`}
+                                                {tx(`Trang ${safePage} / ${totalPages}`, `Page ${safePage} / ${totalPages}`)}
                                             </span>
                                             <Button
                                                 variant="secondary"
@@ -329,7 +351,7 @@ export default function MyBookingsModal({
                                                 rightIcon={<CaretRight size={14} weight="bold" aria-hidden="true" />}
                                                 className="min-h-[44px] sm:min-h-[36px]"
                                             >
-                                                Trang sau
+                                                {tx('Trang sau', 'Next')}
                                             </Button>
                                         </div>
                                     )}
@@ -347,16 +369,34 @@ export default function MyBookingsModal({
                 onConfirm={handleConfirmCancelBooking}
                 isLoading={isCancellingConfirm}
                 tone="danger"
-                title={isCancelTargetHold ? 'Xác nhận hủy giữ chỗ' : 'Xác nhận hủy đơn đặt phòng'}
+                title={
+                    isCancelTargetHold
+                        ? tx('Xác nhận hủy giữ chỗ', 'Confirm release of hold')
+                        : tx('Xác nhận hủy đơn đặt phòng', 'Confirm cancellation')
+                }
                 description={
                     cancelTarget
                         ? isCancelTargetHold
-                            ? `Quý khách có chắc muốn hủy giữ chỗ cho đơn ${cancelTarget.id} (Phòng ${cancelTarget.roomId} · ${cancelTarget.roomName})? Phòng sẽ được mở lại ngay lập tức cho khách khác.`
-                            : `Quý khách có chắc muốn hủy đơn ${cancelTarget.id} (Phòng ${cancelTarget.roomId} · ${cancelTarget.roomName})? Lịch phòng sẽ được mở lại ngay lập tức.`
+                            ? tx(
+                                  `Quý khách có chắc muốn hủy giữ chỗ cho đơn ${cancelTarget.id} (Phòng ${cancelTarget.roomId} · ${cancelTarget.roomName})? Phòng sẽ được mở lại ngay lập tức cho khách khác.`,
+                                  `Release the hold for booking ${cancelTarget.id} (Room ${cancelTarget.roomId} · ${cancelTarget.roomName})? The room will immediately become available again.`
+                              )
+                            : tx(
+                                  `Quý khách có chắc muốn hủy đơn ${cancelTarget.id} (Phòng ${cancelTarget.roomId} · ${cancelTarget.roomName})? Lịch phòng sẽ được mở lại ngay lập tức.`,
+                                  `Cancel booking ${cancelTarget.id} (Room ${cancelTarget.roomId} · ${cancelTarget.roomName})? The dates will immediately reopen.`
+                              )
                         : ''
                 }
-                confirmLabel={isCancelTargetHold ? 'Xác nhận hủy giữ chỗ' : 'Xác nhận hủy đơn'}
-                cancelLabel={isCancelTargetHold ? 'Tiếp tục giữ chỗ' : 'Giữ lại đơn'}
+                confirmLabel={
+                    isCancelTargetHold
+                        ? tx('Xác nhận hủy giữ chỗ', 'Release hold')
+                        : tx('Xác nhận hủy đơn', 'Cancel booking')
+                }
+                cancelLabel={
+                    isCancelTargetHold
+                        ? tx('Tiếp tục giữ chỗ', 'Keep hold')
+                        : tx('Giữ lại đơn', 'Keep booking')
+                }
             />
         </>
     );
