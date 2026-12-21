@@ -11,6 +11,7 @@ export const STATUS_FILTER_OPTIONS = [
     'Đã check-in',
     'Đã hoàn thành',
     'Đã hủy',
+    'Không đến',
     'Hết hạn giữ chỗ',
 ];
 
@@ -35,11 +36,13 @@ export function getBookingDisplayState(b, locale = getLocale()) {
     const isPendingCheckIn = b.status === 'Chờ check-in';
     const isTerminal =
         b.status === 'Đã hủy' ||
+        b.status === 'Không đến' ||
         b.status === 'Hết hạn giữ chỗ' ||
         b.status === 'Đã hoàn thành';
     const isPendingDeposit = depositAmt > paidAmt && !isTerminal;
     const isNoDeposit = depositAmt === 0 && paidAmt === 0;
     const canCancelBooking = isPendingCheckIn || isPendingPayment;
+    const canRescheduleBooking = isPendingCheckIn;
     const pendingDepositLabel = isPendingDeposit
         ? isPendingPayment
             ? `${tr('Chờ duyệt:', 'Awaiting approval:', null, locale)} ${formatVND(depositAmt)}`
@@ -63,5 +66,6 @@ export function getBookingDisplayState(b, locale = getLocale()) {
         pendingDepositToneClass,
         isNoDeposit,
         canCancelBooking,
+        canRescheduleBooking,
     };
 }
