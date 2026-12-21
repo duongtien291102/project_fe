@@ -15,7 +15,8 @@ export const SSE_AVAILABILITY_EVENTS = new Set([
     'BOOKING_EXPIRED',
     'BOOKING_DELETED',
     'ROOM_DELETED',
-    'SAGA_COMPENSATED'
+    'SAGA_COMPENSATED',
+    'REFUND_UPDATED'
 ]);
 
 export const SSE_FULL_SYNC_EVENTS = new Set([
@@ -264,6 +265,60 @@ export function mapSseEventToNotification(evt) {
         return {
             notif: null,
             toast: null
+        };
+    }
+
+    if (type === 'REFUND_UPDATED' && d.id) {
+        return {
+            notif: {
+                id: `rf-upd-${d.id}-${d.status}-${evt.eventId || Date.now()}`,
+                type,
+                title: tr('Cập nhật yêu cầu hoàn tiền', 'Refund request updated'),
+                message: tr(
+                    `Yêu cầu ${d.id} (Đơn ${d.bookingId || ''}) · ${formatVND(d.refundableAmount)} → ${d.status}`,
+                    `Refund ${d.id} (Booking ${d.bookingId || ''}) · ${formatVND(d.refundableAmount)} → ${translateStatus(d.status)}`
+                ),
+                category: 'payment',
+                targetTab: 'financial-ledger',
+                icon: 'fa-rotate-left',
+                timestamp: ts
+            },
+            toast: d.status === 'PENDING_APPROVAL'
+                ? [
+                    tr('Có yêu cầu hoàn tiền mới!', 'New refund request!'),
+                    tr(
+                        `Đơn ${d.bookingId || ''} chờ duyệt hoàn ${formatVND(d.refundableAmount)}.`,
+                        `Booking ${d.bookingId || ''} awaiting approval for ${formatVND(d.refundableAmount)}.`
+                    ),
+                    'info'
+                ]
+                : null
+        };
+    }
+
+    if (type === 'NO_SHOW_CANDIDATE_REMINDER' && d.bookingId) {
+        return {
+            notif: {
+                id: `noshow-rem-${d.bookingId}`,
+                type,
+                title: tr('Cảnh báo khách chưa check-in', 'Overdue arrival reminder'),
+                message: d.message || tr(
+                    `Đơn ${d.bookingId} (Phòng ${d.roomId || ''}) đã quá mốc nhận phòng.`,
+                    `Booking ${d.bookingId} (Room ${d.roomId || ''}) is past arrival cutoff.`
+                ),
+                category: 'booking',
+                targetTab: 'bookings-management',
+                icon: 'fa-clock',
+                timestamp: ts
+            },
+            toast: [
+                tr('Khách quá giờ check-in', 'Overdue check-in'),
+                tr(
+                    `Đơn ${d.bookingId} (Phòng ${d.roomId || ''}) cần kiểm tra / đánh dấu No-Show.`,
+                    `Booking ${d.bookingId} (Room ${d.roomId || ''}) needs check or No-Show review.`
+                ),
+                'warning'
+            ]
         };
     }
 
