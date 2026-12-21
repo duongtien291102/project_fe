@@ -16,6 +16,7 @@ import { getRoleDisplayName } from '../../utils/displayLabels.js';
 import { Button, ConfirmDialog, EmptyState } from '../../components/ui/index.js';
 import StaffTable from './staff/StaffTable.jsx';
 import StaffMobileCards from './staff/StaffMobileCards.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function StaffView({
     staffUsers = [],
@@ -28,6 +29,7 @@ export default function StaffView({
     onToggleStaffStatus,
     onDeleteStaffUser,
 }) {
+    const { locale, isEn, tx } = useI18n();
     const [searchVal, setSearchVal] = useState('');
     const [filterRoleId, setFilterRoleId] = useState('ALL');
     const [statusFilter, setStatusFilter] = useState('ALL');
@@ -55,11 +57,14 @@ export default function StaffView({
             seen.add(canonicalId);
             acc.push({
                 id: canonicalId,
-                name: role.name && !/^ROLE_/i.test(role.name) ? role.name : getRoleDisplayName(canonicalId, rolesConfig),
+                name:
+                    !isEn && role.name && !/^ROLE_/i.test(role.name)
+                        ? role.name
+                        : getRoleDisplayName(canonicalId, rolesConfig, locale),
             });
             return acc;
         }, []);
-    }, [rolesConfig]);
+    }, [rolesConfig, locale, isEn]);
 
     const filteredStaff = useMemo(() => {
         const q = searchVal.trim().toLowerCase();
@@ -134,7 +139,7 @@ export default function StaffView({
                 >
                     <div className="flex items-center gap-2.5 text-status-occupied-text font-body text-body-sm">
                         <WarningCircle size={18} weight="fill" className="shrink-0" aria-hidden="true" />
-                        <span>Không thể cập nhật danh sách nhân sự mới nhất từ máy chủ.</span>
+                        <span>{tx('Không thể cập nhật danh sách nhân sự mới nhất từ máy chủ.', 'Unable to refresh the latest staff directory from the server.')}</span>
                     </div>
                     {onRetry && (
                         <Button
@@ -144,7 +149,7 @@ export default function StaffView({
                             leftIcon={<ArrowsClockwise size={15} weight="regular" aria-hidden="true" />}
                             onClick={handleRetry}
                         >
-                            Thử lại
+                            {tx('Thử lại', 'Retry')}
                         </Button>
                     )}
                 </div>
@@ -164,8 +169,8 @@ export default function StaffView({
                             type="text"
                             value={searchVal}
                             onChange={(e) => setSearchVal(e.target.value)}
-                            placeholder="Tìm họ tên, email hoặc mã NV..."
-                            aria-label="Tìm kiếm nhân sự"
+                            placeholder={tx('Tìm họ tên, email hoặc mã NV...', 'Search name, email, or staff ID...')}
+                            aria-label={tx('Tìm kiếm nhân sự', 'Search staff')}
                             className="min-h-[44px] w-full rounded-control border border-hairline bg-surface pl-10 pr-3.5 font-body text-body-sm text-on-surface placeholder:text-on-surface-subtle focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                         />
                     </div>
@@ -173,10 +178,10 @@ export default function StaffView({
                     <select
                         value={filterRoleId}
                         onChange={(e) => setFilterRoleId(e.target.value)}
-                        aria-label="Lọc theo vai trò"
+                        aria-label={tx('Lọc theo vai trò', 'Filter by role')}
                         className="min-h-[44px] w-full sm:w-auto sm:min-w-[200px] rounded-control border border-hairline bg-surface px-3.5 font-mono text-mono-xs text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
-                        <option value="ALL">Tất cả vai trò ({staffUsers.length})</option>
+                        <option value="ALL">{tx('Tất cả vai trò ({n})', 'All roles ({n})', { n: staffUsers.length })}</option>
                         {roleOptions.map((r) => (
                             <option key={r.id} value={r.id}>
                                 {r.name}
@@ -187,16 +192,20 @@ export default function StaffView({
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        aria-label="Lọc theo trạng thái tài khoản"
+                        aria-label={tx('Lọc theo trạng thái tài khoản', 'Filter by account status')}
                         className="min-h-[44px] w-full sm:w-auto sm:min-w-[180px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
-                        <option value="ALL">Tất cả trạng thái ({staffUsers.length})</option>
-                        <option value="active">Hoạt động ({activeCount})</option>
-                        <option value="locked">Đã khóa ({lockedCount})</option>
+                        <option value="ALL">{tx('Tất cả trạng thái ({n})', 'All statuses ({n})', { n: staffUsers.length })}</option>
+                        <option value="active">{tx('Hoạt động ({n})', 'Active ({n})', { n: activeCount })}</option>
+                        <option value="locked">{tx('Đã khóa ({n})', 'Locked ({n})', { n: lockedCount })}</option>
                     </select>
 
                     <span className="inline-flex items-center self-start sm:self-auto px-3 py-1.5 rounded-full bg-surface-recessed border border-hairline font-mono text-mono-xs text-on-surface-muted tabular-nums whitespace-nowrap">
-                        {filteredStaff.length} / {staffUsers.length} nhân sự · {activeCount} hoạt động
+                        {tx('{shown} / {total} nhân sự · {active} hoạt động', '{shown} / {total} staff · {active} active', {
+                            shown: filteredStaff.length,
+                            total: staffUsers.length,
+                            active: activeCount,
+                        })}
                     </span>
                 </div>
 
@@ -208,7 +217,7 @@ export default function StaffView({
                         onClick={onOpenAddStaffModal}
                         className="w-full sm:w-auto shrink-0"
                     >
-                        Thêm nhân viên mới
+                        {tx('Thêm nhân viên mới', 'Add staff member')}
                     </Button>
                 )}
             </div>
@@ -217,8 +226,8 @@ export default function StaffView({
                 <div className="bg-surface border border-hairline rounded-card p-6">
                     <EmptyState
                         icon={WarningCircle}
-                        title="Không thể tải danh sách nhân sự"
-                        description="Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại."
+                        title={tx('Không thể tải danh sách nhân sự', 'Unable to load staff')}
+                        description={tx('Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại.', 'A server connection error occurred. Please try again.')}
                         action={
                             onRetry ? (
                                 <Button
@@ -228,7 +237,7 @@ export default function StaffView({
                                     leftIcon={<ArrowsClockwise size={16} weight="regular" aria-hidden="true" />}
                                     onClick={handleRetry}
                                 >
-                                    Thử lại
+                                    {tx('Thử lại', 'Retry')}
                                 </Button>
                             ) : undefined
                         }
@@ -239,19 +248,19 @@ export default function StaffView({
                     icon={UsersThree}
                     title={
                         hasActiveFilter
-                            ? 'Không tìm thấy nhân sự phù hợp'
-                            : 'Chưa có tài khoản nhân sự nội bộ'
+                            ? tx('Không tìm thấy nhân sự phù hợp', 'No matching staff')
+                            : tx('Chưa có tài khoản nhân sự nội bộ', 'No internal staff accounts yet')
                     }
                     description={
                         hasActiveFilter
-                            ? 'Thử thay đổi từ khóa tìm kiếm hoặc chọn lại vai trò khác.'
-                            : 'Danh sách nhân viên nội bộ hiện đang trống. Thêm tài khoản đầu tiên để phân quyền vận hành.'
+                            ? tx('Thử thay đổi từ khóa tìm kiếm hoặc chọn lại vai trò khác.', 'Try changing your search keyword or role filter.')
+                            : tx('Danh sách nhân viên nội bộ hiện đang trống. Thêm tài khoản đầu tiên để phân quyền vận hành.', 'Add your first staff account to assign operational roles.')
                     }
                     actionLabel={
                         hasActiveFilter
-                            ? 'Xóa bộ lọc'
+                            ? tx('Xóa bộ lọc', 'Clear filters')
                             : canManageStaff
-                              ? 'Thêm nhân viên mới'
+                              ? tx('Thêm nhân viên mới', 'Add staff member')
                               : undefined
                     }
                     actionVariant={hasActiveFilter ? 'secondary' : 'primary'}
@@ -307,26 +316,26 @@ export default function StaffView({
                 }
                 title={
                     confirmAction?.type === 'delete'
-                        ? 'Xóa tài khoản nhân sự?'
+                        ? tx('Xóa tài khoản nhân sự?', 'Delete staff account?')
                         : confirmAction?.isLocked
-                          ? 'Mở khóa tài khoản nhân sự?'
-                          : 'Tạm khóa tài khoản nhân sự?'
+                          ? tx('Mở khóa tài khoản nhân sự?', 'Unlock staff account?')
+                          : tx('Tạm khóa tài khoản nhân sự?', 'Lock staff account?')
                 }
                 description={
                     confirmAction?.type === 'delete'
-                        ? `Bạn có chắc chắn muốn xóa tài khoản "${confirmAction.displayName}" khỏi hệ thống? Thao tác này không thể hoàn tác.`
+                        ? tx('Bạn có chắc chắn muốn xóa tài khoản "{name}" khỏi hệ thống? Thao tác này không thể hoàn tác.', 'Are you sure you want to delete "{name}"? This action cannot be undone.', { name: confirmAction.displayName })
                         : confirmAction?.isLocked
-                          ? `Mở khóa sẽ cho phép "${confirmAction.displayName}" đăng nhập và sử dụng lại hệ thống quản trị.`
-                          : `Tạm khóa sẽ ngăn "${confirmAction?.displayName}" đăng nhập vào hệ thống cho tới khi được mở khóa lại.`
+                          ? tx('Mở khóa sẽ cho phép "{name}" đăng nhập và sử dụng lại hệ thống quản trị.', 'Unlocking will allow "{name}" to sign in to the admin portal again.', { name: confirmAction.displayName })
+                          : tx('Tạm khóa sẽ ngăn "{name}" đăng nhập vào hệ thống cho tới khi được mở khóa lại.', 'Locking will prevent "{name}" from signing in until unlocked.', { name: confirmAction?.displayName })
                 }
                 confirmLabel={
                     confirmAction?.type === 'delete'
-                        ? 'Xóa nhân sự'
+                        ? tx('Xóa nhân sự', 'Delete staff')
                         : confirmAction?.isLocked
-                          ? 'Mở khóa tài khoản'
-                          : 'Khóa tài khoản'
+                          ? tx('Mở khóa tài khoản', 'Unlock account')
+                          : tx('Khóa tài khoản', 'Lock account')
                 }
-                cancelLabel="Hủy bỏ"
+                cancelLabel={tx('Hủy bỏ', 'Cancel')}
             />
         </div>
     );
