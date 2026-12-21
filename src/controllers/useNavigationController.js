@@ -6,6 +6,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { ApiService } from '../models/ApiService.js';
 import { addDaysIso, getLocalTodayIso } from '../utils/dateUtils.js';
+import { tr } from '../i18n/localeStore.js';
 import {
     ADMIN_TAB_ORDER,
     buildAdminHash,
@@ -207,11 +208,19 @@ export function useNavigationController({
     const handleSearch = async () => {
         const currentToday = getLocalTodayIso();
         if (!searchParams.checkIn || !searchParams.checkOut || searchParams.checkIn >= searchParams.checkOut) {
-            addToast('Ngày không hợp lệ', 'Ngày trả phòng phải sau ngày nhận phòng.', 'danger');
+            addToast(
+                tr('Ngày không hợp lệ', 'Invalid dates'),
+                tr('Ngày trả phòng phải sau ngày nhận phòng.', 'Check-out date must be after check-in date.'),
+                'danger'
+            );
             return;
         }
         if (searchParams.checkIn < currentToday) {
-            addToast('Ngày không hợp lệ', 'Ngày nhận phòng không được ở trong quá khứ.', 'danger');
+            addToast(
+                tr('Ngày không hợp lệ', 'Invalid dates'),
+                tr('Ngày nhận phòng không được ở trong quá khứ.', 'Check-in date cannot be in the past.'),
+                'danger'
+            );
             return;
         }
 
@@ -222,7 +231,11 @@ export function useNavigationController({
 
         const roomSection = document.getElementById('rooms');
         if (roomSection) roomSection.scrollIntoView({ behavior: 'smooth' });
-        addToast('Tìm kiếm thành công', 'Đã cập nhật danh sách các phòng khả dụng.', 'info');
+        addToast(
+            tr('Tìm kiếm thành công', 'Search updated'),
+            tr('Đã cập nhật danh sách các phòng khả dụng.', 'Available rooms list has been updated.'),
+            'info'
+        );
     };
 
     const handleApplySuggestedDates = async (nextCheckIn, nights = 1) => {
@@ -240,8 +253,11 @@ export function useNavigationController({
         clearTimeout(availabilityDebounceRef.current);
         await fetchAvailability(nextParams, { force: true });
         addToast(
-            'Đã cập nhật ngày lưu trú',
-            `Đã chuyển sang ${nextCheckIn} – ${nextCheckOut} (${safeNights} đêm).`,
+            tr('Đã cập nhật ngày lưu trú', 'Stay dates updated'),
+            tr(
+                `Đã chuyển sang ${nextCheckIn} – ${nextCheckOut} (${safeNights} đêm).`,
+                `Switched to ${nextCheckIn} – ${nextCheckOut} (${safeNights} ${safeNights === 1 ? 'night' : 'nights'}).`
+            ),
             'info'
         );
     };
@@ -355,7 +371,11 @@ export function useNavigationController({
     const handleSetViewMode = mode => {
         if (mode === 'admin') {
             if (!hasUserAdminAccess(currentUser)) {
-                addToast('Từ chối truy cập', 'Bạn chưa được cấp quyền vào trang quản trị.', 'danger');
+                addToast(
+                    tr('Từ chối truy cập', 'Access denied'),
+                    tr('Bạn chưa được cấp quyền vào trang quản trị.', 'You do not have permission to access the admin portal.'),
+                    'danger'
+                );
                 return;
             }
             setSelectedRoomId(null);
