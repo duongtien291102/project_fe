@@ -4,11 +4,14 @@
 
 import React from 'react';
 import {
+    ArrowCounterClockwise,
     ArrowsLeftRight,
+    CalendarPlus,
     Check,
     Checks,
     ClockCountdown,
     Receipt,
+    UserMinus,
     X,
 } from '@phosphor-icons/react';
 import { Button } from '../../../components/ui/index.js';
@@ -21,6 +24,9 @@ export default function BookingRowActions({
     canCancel = false,
     onConfirmCheckIn,
     onOpenChangeRoomModal,
+    onOpenRescheduleModal,
+    onOpenNoShowModal,
+    onReinstateNoShow,
     onCancelBooking,
     onOpenCheckoutModal,
 }) {
@@ -52,12 +58,34 @@ export default function BookingRowActions({
                     {tx('Đổi phòng', 'Change room')}
                 </Button>
             )}
+            {canCheckInOut && onOpenRescheduleModal && (
+                <Button
+                    variant="secondary"
+                    size={size}
+                    leftIcon={<CalendarPlus size={15} weight="regular" aria-hidden="true" />}
+                    onClick={() => onOpenRescheduleModal(b)}
+                    title={tx('Đổi lịch', 'Reschedule')}
+                >
+                    {tx('Đổi lịch', 'Reschedule')}
+                </Button>
+            )}
+            {(canCheckInOut || canCancel) && b.status === 'Chờ check-in' && onOpenNoShowModal && (
+                <Button
+                    variant="secondary"
+                    size={size}
+                    leftIcon={<UserMinus size={15} weight="regular" aria-hidden="true" />}
+                    onClick={() => onOpenNoShowModal(b)}
+                    title={tx('Đánh dấu No-Show', 'Mark No-Show')}
+                >
+                    No-Show
+                </Button>
+            )}
             {canCancel && (
                 <Button
                     variant="danger"
                     size={size}
                     leftIcon={<X size={15} weight="bold" aria-hidden="true" />}
-                    onClick={() => onCancelBooking(b.id)}
+                    onClick={() => onCancelBooking(b)}
                     title={tx('Hủy đơn', 'Cancel booking')}
                 >
                     {tx('Hủy đơn', 'Cancel')}
@@ -90,7 +118,7 @@ export default function BookingRowActions({
                         variant="danger"
                         size={size}
                         leftIcon={<X size={15} weight="bold" aria-hidden="true" />}
-                        onClick={() => onCancelBooking(b.id)}
+                        onClick={() => onCancelBooking(b)}
                         title={tx('Hủy giữ chỗ', 'Release hold')}
                         className={isMobile ? 'flex-1' : ''}
                     >
@@ -173,14 +201,30 @@ export default function BookingRowActions({
         );
     }
 
+    if (b.status === 'Không đến' && canCheckInOut && onReinstateNoShow) {
+        return (
+            <Button
+                variant="secondary"
+                size={size}
+                leftIcon={<ArrowCounterClockwise size={15} weight="regular" aria-hidden="true" />}
+                onClick={() => onReinstateNoShow(b.id)}
+                className={isMobile ? 'flex-1' : ''}
+            >
+                {tx('Khôi phục', 'Reinstate')}
+            </Button>
+        );
+    }
+
     if (isMobile) return null;
 
     const terminalLabel =
         b.status === 'Đã hủy'
             ? tx('Đã hủy', 'Cancelled')
-            : b.status === 'Hết hạn giữ chỗ'
-                ? tx('Hết hạn giữ chỗ', 'Hold expired')
-                : tx('Đã hoàn tất', 'Completed');
+            : b.status === 'Không đến'
+                ? tx('Không đến (No-Show)', 'No-Show')
+                : b.status === 'Hết hạn giữ chỗ'
+                    ? tx('Hết hạn giữ chỗ', 'Hold expired')
+                    : tx('Đã hoàn tất', 'Completed');
 
     return (
         <span className="inline-flex items-center gap-1 font-label text-[12px] text-on-surface-subtle whitespace-nowrap">
