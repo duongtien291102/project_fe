@@ -28,6 +28,9 @@ export default function BookingsView({
     onConfirmCheckIn,
     onOpenCheckoutModal,
     onOpenChangeRoomModal,
+    onOpenRescheduleModal,
+    onOpenNoShowModal,
+    onReinstateNoShow,
     onCancelBooking,
 }) {
     const { tx } = useI18n();
@@ -66,6 +69,7 @@ export default function BookingsView({
             else if (b.status === 'Đã hoàn thành') acc.completed += 1;
             else if (b.status === 'Hết hạn giữ chỗ') acc.expiredHold += 1;
             else if (b.status === 'Đã hủy') acc.cancelled += 1;
+            else if (b.status === 'Không đến') acc.noShow += 1;
             return acc;
         },
         {
@@ -76,6 +80,7 @@ export default function BookingsView({
             completed: 0,
             expiredHold: 0,
             cancelled: 0,
+            noShow: 0,
         }
     );
 
@@ -229,6 +234,7 @@ export default function BookingsView({
                         <option value="Đã check-in">{tx('Đã check-in ({n})', 'Checked in ({n})', { n: statusCounts.checkedIn })}</option>
                         <option value="Đã hoàn thành">{tx('Đã hoàn thành ({n})', 'Completed ({n})', { n: statusCounts.completed })}</option>
                         <option value="Hết hạn giữ chỗ">{tx('Hết hạn giữ chỗ ({n})', 'Hold expired ({n})', { n: statusCounts.expiredHold })}</option>
+                        <option value="Không đến">{tx('Không đến / No-Show ({n})', 'No-Show ({n})', { n: statusCounts.noShow })}</option>
                         <option value="Đã hủy">{tx('Đã hủy ({n})', 'Cancelled ({n})', { n: statusCounts.cancelled })}</option>
                     </select>
                 </div>
@@ -282,6 +288,9 @@ export default function BookingsView({
                         onOpenCccdView={onOpenCccdView}
                         onConfirmCheckIn={onConfirmCheckIn}
                         onOpenChangeRoomModal={onOpenChangeRoomModal}
+                        onOpenRescheduleModal={onOpenRescheduleModal}
+                        onOpenNoShowModal={onOpenNoShowModal}
+                        onReinstateNoShow={onReinstateNoShow}
                         onCancelBooking={onCancelBooking}
                         onOpenCheckoutModal={onOpenCheckoutModal}
                     />
@@ -298,6 +307,9 @@ export default function BookingsView({
                         onOpenCccdView={onOpenCccdView}
                         onConfirmCheckIn={onConfirmCheckIn}
                         onOpenChangeRoomModal={onOpenChangeRoomModal}
+                        onOpenRescheduleModal={onOpenRescheduleModal}
+                        onOpenNoShowModal={onOpenNoShowModal}
+                        onReinstateNoShow={onReinstateNoShow}
                         onCancelBooking={onCancelBooking}
                         onOpenCheckoutModal={onOpenCheckoutModal}
                     />
