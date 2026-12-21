@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { hasPermission, normalizeRoleId, dedupeRoles } from '../models/UserModel.js';
 import { ApiService } from '../models/ApiService.js';
 import { buildRolesSnapshot, generateUniqueId, serializeRolePermissions } from './controllerUtils.js';
+import { tr } from '../i18n/localeStore.js';
 
 export function useAdminRbacController({
     currentUser,
@@ -53,23 +54,8 @@ export function useAdminRbacController({
         return hasPermission(currentUser, rolesConfig, permKey);
     };
 
-    const canAccessSagaMonitor = () => {
-        const effectiveStaff =
-            (isSysAdminUser && staffUsers.find(s => s.id === activeStaffId)) || currentUser;
-        if (!effectiveStaff) return false;
-        const allowedRoles = ['ROLE_SYSADMIN', 'ROLE_ADMIN', 'ROLE_MANAGER'];
-        const staffRoleId = normalizeRoleId(
-            effectiveStaff.roleId || (Array.isArray(effectiveStaff.roles) && effectiveStaff.roles[0]) || ''
-        );
-        const staffRoles = Array.isArray(effectiveStaff.roles)
-            ? effectiveStaff.roles.map(normalizeRoleId).filter(Boolean)
-            : [];
-        const hasSagaRole =
-            allowedRoles.includes(staffRoleId) ||
-            staffRoles.some(r => allowedRoles.includes(r)) ||
-            (isSysAdminUser && (!effectiveStaff.id || effectiveStaff.id === currentUser?.id));
-        return hasSagaRole || checkPermission('config_permissions');
-    };
+    // Ẩn màn hình Giám sát Saga khỏi khu vực quản trị web
+    const canAccessSagaMonitor = () => false;
 
     const retryStaff = async () => {
         const dbStaff = await ApiService.getStaff();
@@ -120,7 +106,11 @@ export function useAdminRbacController({
             if (currentUser && (currentUser.staffId === staffPayload.editId || currentUser.id === staffPayload.editId || currentUser.email === staffPayload.email)) {
                 if (staffPayload.status === 'locked') {
                     clearLocalAuthState();
-                    addToast('Tài khoản bị khóa', 'Tài khoản của bạn đã bị quản trị viên hệ thống tạm khóa.', 'danger');
+                    addToast(
+                        tr('Tài khoản bị khóa', 'Account locked'),
+                        tr('Tài khoản của bạn đã bị quản trị viên hệ thống tạm khóa.', 'Your account has been temporarily locked by a system administrator.'),
+                        'danger'
+                    );
                 } else {
                     setCurrentUser(prev => ({
                         ...prev,
@@ -149,7 +139,11 @@ export function useAdminRbacController({
             if (saved && saved.id) {
                 setStaffUsers(prev => prev.map(s => (s.id === saved.id ? saved : s)));
             }
-            addToast('Cập nhật nhân sự', `Đã cập nhật thông tin cho ${staffPayload.name}.`, 'success');
+            addToast(
+                tr('Cập nhật nhân sự', 'Staff updated'),
+                tr(`Đã cập nhật thông tin cho ${staffPayload.name}.`, `Updated details for ${staffPayload.name}.`),
+                'success'
+            );
         } else {
             const saved = await ApiService.saveStaff({
                 id: generateUniqueId('NV'),
@@ -167,11 +161,19 @@ export function useAdminRbacController({
             });
             if (saved) {
                 setStaffUsers(prev => [...prev, saved]);
-                addToast('Thêm nhân sự thành công', `Đã cấp tài khoản cho ${staffPayload.name}.`, 'success');
+                addToast(
+                    tr('Thêm nhân sự thành công', 'Staff added'),
+                    tr(`Đã cấp tài khoản cho ${staffPayload.name}.`, `Created account for ${staffPayload.name}.`),
+                    'success'
+                );
                 closeModal();
                 return { ok: true, data: saved };
             }
-            addToast('Lỗi lưu nhân sự', 'Không thể lưu thông tin nhân sự mới lên máy chủ.', 'danger');
+            addToast(
+                tr('Lỗi lưu nhân sự', 'Staff save error'),
+                tr('Không thể lưu thông tin nhân sự mới lên máy chủ.', 'Could not save new staff account.'),
+                'danger'
+            );
             return { ok: false };
         }
         closeModal();
@@ -181,7 +183,11 @@ export function useAdminRbacController({
     const handleToggleStaffStatus = async staffId => {
         const updated = await ApiService.toggleStaffStatus(staffId);
         if (!updated) {
-            addToast('Thao tác bị từ chối', 'Không thể thay đổi trạng thái tài khoản này (tài khoản Quản trị hệ thống được bảo vệ hoặc bạn chưa đủ quyền).', 'danger');
+            addToast(
+                tr('Thao tác bị từ chối', 'Action denied'),
+                tr('Không thể thay đổi trạng thái tài khoản này (tài khoản Quản trị hệ thống được bảo vệ hoặc bạn chưa đủ quyền).', 'Cannot modify this account status (SysAdmin account is protected or insufficient permissions).'),
+                'danger'
+            );
             return;
         }
         setStaffUsers(prev => prev.map(s => {
@@ -190,28 +196,48 @@ export function useAdminRbacController({
                 if (currentUser && (currentUser.staffId === staffId || currentUser.id === staffId) && newStatus === 'locked') {
                     setCurrentUser(null);
                     setViewMode('landing');
-                    addToast('Tài khoản bị khóa', 'Tài khoản của bạn đã bị quản trị viên hệ thống tạm khóa.', 'danger');
+                    addToast(
+                        tr('Tài khoản bị khóa', 'Account locked'),
+                        tr('Tài khoản của bạn đã bị quản trị viên hệ thống tạm khóa.', 'Your account has been locked by a system administrator.'),
+                        'danger'
+                    );
                 }
                 return { ...s, ...updated, status: newStatus, active: newStatus === 'active' };
             }
             return s;
         }));
-        addToast('Đổi trạng thái tài khoản', 'Trạng thái nhân sự đã được cập nhật.', 'info');
+        addToast(
+            tr('Đổi trạng thái tài khoản', 'Status updated'),
+            tr('Trạng thái nhân sự đã được cập nhật.', 'Staff account status has been updated.'),
+            'info'
+        );
     };
 
     const executeDeleteStaffUser = async staffId => {
         const ok = await ApiService.deleteStaff(staffId);
         if (!ok) {
-            addToast('Thao tác bị từ chối', 'Không thể xóa tài khoản nhân sự này (tài khoản Quản trị hệ thống được bảo vệ hoặc bạn chưa đủ quyền).', 'danger');
+            addToast(
+                tr('Thao tác bị từ chối', 'Action denied'),
+                tr('Không thể xóa tài khoản nhân sự này (tài khoản Quản trị hệ thống được bảo vệ hoặc bạn chưa đủ quyền).', 'Cannot delete this staff account (SysAdmin account is protected or insufficient permissions).'),
+                'danger'
+            );
             return { ok: false };
         }
         setStaffUsers(prev => prev.filter(s => s.id !== staffId));
         if (currentUser && (currentUser.staffId === staffId || currentUser.id === staffId)) {
             setCurrentUser(prev => ({ ...prev, role: 'customer', hasAdminAccess: false, staffId: null }));
             setViewMode('landing');
-            addToast('Quyền hạn thay đổi', 'Tài khoản của bạn đã bị thu hồi quyền quản trị.', 'warning');
+            addToast(
+                tr('Quyền hạn thay đổi', 'Permissions changed'),
+                tr('Tài khoản của bạn đã bị thu hồi quyền quản trị.', 'Admin access has been revoked from your account.'),
+                'warning'
+            );
         }
-        addToast('Đã xóa nhân sự', 'Đã gỡ bỏ tài khoản nhân sự khỏi hệ thống.', 'info');
+        addToast(
+            tr('Đã xóa nhân sự', 'Staff deleted'),
+            tr('Đã gỡ bỏ tài khoản nhân sự khỏi hệ thống.', 'Staff account removed from the system.'),
+            'info'
+        );
         return { ok: true };
     };
 
@@ -220,10 +246,10 @@ export function useAdminRbacController({
             return executeDeleteStaffUser(staffId);
         }
         openConfirmDialog({
-            title: 'Xóa tài khoản nhân sự?',
-            description: 'Bạn có chắc chắn muốn xóa tài khoản nhân sự này khỏi hệ thống? Thao tác này không thể hoàn tác.',
-            confirmLabel: 'Xóa nhân sự',
-            cancelLabel: 'Hủy bỏ',
+            title: tr('Xóa tài khoản nhân sự?', 'Delete staff account?'),
+            description: tr('Bạn có chắc chắn muốn xóa tài khoản nhân sự này khỏi hệ thống? Thao tác này không thể hoàn tác.', 'Are you sure you want to permanently delete this staff account? This cannot be undone.'),
+            confirmLabel: tr('Xóa nhân sự', 'Delete staff'),
+            cancelLabel: tr('Hủy bỏ', 'Cancel'),
             tone: 'danger',
             onConfirm: () => executeDeleteStaffUser(staffId)
         });
@@ -240,11 +266,19 @@ export function useAdminRbacController({
     const handleCreateRole = async rolePayload => {
         const normalizedId = normalizeRoleId(rolePayload.id);
         if (!normalizedId) {
-            addToast('Lỗi mã vai trò', 'Mã vai trò không hợp lệ. Vui lòng nhập chữ cái hoặc số không dấu.', 'danger');
+            addToast(
+                tr('Lỗi mã vai trò', 'Invalid role code'),
+                tr('Mã vai trò không hợp lệ. Vui lòng nhập chữ cái hoặc số không dấu.', 'Invalid role code. Use ASCII letters or digits only.'),
+                'danger'
+            );
             return { ok: false };
         }
         if (rolesConfig.some(r => normalizeRoleId(r.id) === normalizedId)) {
-            addToast('Lỗi mã vai trò', `Mã vai trò '${normalizedId}' đã tồn tại trong hệ thống.`, 'danger');
+            addToast(
+                tr('Lỗi mã vai trò', 'Duplicate role code'),
+                tr(`Mã vai trò '${normalizedId}' đã tồn tại trong hệ thống.`, `Role code '${normalizedId}' already exists.`),
+                'danger'
+            );
             return { ok: false };
         }
 
@@ -258,7 +292,11 @@ export function useAdminRbacController({
 
         const saved = await ApiService.updateRole(newRole.id, newRole);
         if (!saved) {
-            addToast('Tạo vai trò thất bại', `Không thể lưu vai trò '${rolePayload.name}' lên máy chủ.`, 'danger');
+            addToast(
+                tr('Tạo vai trò thất bại', 'Role creation failed'),
+                tr(`Không thể lưu vai trò '${rolePayload.name}' lên máy chủ.`, `Could not save role '${rolePayload.name}'.`),
+                'danger'
+            );
             return { ok: false };
         }
 
@@ -266,23 +304,35 @@ export function useAdminRbacController({
         setRolesConfig(prev => dedupeRoles([...prev, resolvedRole]));
         savedRolesSnapshotRef.current.set(resolvedRole.id, serializeRolePermissions(resolvedRole));
         closeModal();
-        addToast('Tạo vai trò mới', `Đã thêm vai trò '${resolvedRole.name}' (${resolvedRole.id}) vào ma trận quyền hạn.`, 'success');
+        addToast(
+            tr('Tạo vai trò mới', 'Role created'),
+            tr(`Đã thêm vai trò '${resolvedRole.name}' (${resolvedRole.id}) vào ma trận quyền hạn.`, `Added role '${resolvedRole.name}' (${resolvedRole.id}) to the matrix.`),
+            'success'
+        );
         return { ok: true, data: resolvedRole };
     };
 
     const handleDeleteRole = async roleId => {
         const canonicalId = normalizeRoleId(roleId);
-        if (!canonicalId) return { ok: false, message: 'Mã vai trò không hợp lệ.' };
+        if (!canonicalId) return { ok: false, message: tr('Mã vai trò không hợp lệ.', 'Invalid role code.') };
 
         const res = await ApiService.deleteRole(canonicalId);
         if (!res.ok) {
-            addToast('Không thể xóa vai trò', res.message || 'Không thể xóa vai trò này.', 'danger');
+            addToast(
+                tr('Không thể xóa vai trò', 'Cannot delete role'),
+                res.message || tr('Không thể xóa vai trò này.', 'Unable to delete this role.'),
+                'danger'
+            );
             return res;
         }
 
         setRolesConfig(prev => prev.filter(r => normalizeRoleId(r.id) !== canonicalId));
         savedRolesSnapshotRef.current.delete(canonicalId);
-        addToast('Đã xóa vai trò', res.message || `Đã xóa vai trò ${canonicalId} khỏi hệ thống.`, 'success');
+        addToast(
+            tr('Đã xóa vai trò', 'Role deleted'),
+            res.message || tr(`Đã xóa vai trò ${canonicalId} khỏi hệ thống.`, `Role ${canonicalId} removed.`),
+            'success'
+        );
         return res;
     };
 
@@ -296,10 +346,10 @@ export function useAdminRbacController({
 
     const handleResetRolesMatrix = () => {
         openConfirmDialog({
-            title: 'Khôi phục ma trận phân quyền?',
-            description: 'Bạn có chắc chắn muốn tải lại ma trận phân quyền mới nhất từ hệ thống? Các thay đổi chưa lưu sẽ bị bỏ qua.',
-            confirmLabel: 'Tải lại cấu hình',
-            cancelLabel: 'Hủy bỏ',
+            title: tr('Khôi phục ma trận phân quyền?', 'Reload permission matrix?'),
+            description: tr('Bạn có chắc chắn muốn tải lại ma trận phân quyền mới nhất từ hệ thống? Các thay đổi chưa lưu sẽ bị bỏ qua.', 'Reload the latest permission matrix from the server? Unsaved changes will be discarded.'),
+            confirmLabel: tr('Tải lại cấu hình', 'Reload matrix'),
+            cancelLabel: tr('Hủy bỏ', 'Cancel'),
             tone: 'warning',
             onConfirm: async () => {
                 try {
@@ -309,10 +359,18 @@ export function useAdminRbacController({
                         setRolesConfig(dedupedRoles);
                         setRolesError(false);
                         savedRolesSnapshotRef.current = buildRolesSnapshot(dedupedRoles);
-                        addToast('Đã đồng bộ', 'Ma trận quyền đã được tải mới nhất từ hệ thống.', 'info');
+                        addToast(
+                            tr('Đã đồng bộ', 'Synced'),
+                            tr('Ma trận quyền đã được tải mới nhất từ hệ thống.', 'Permission matrix reloaded from server.'),
+                            'info'
+                        );
                     } else {
                         setRolesError(true);
-                        addToast('Tải lại thất bại', 'Không thể tải ma trận quyền từ hệ thống. Vui lòng thử lại.', 'danger');
+                        addToast(
+                            tr('Tải lại thất bại', 'Reload failed'),
+                            tr('Không thể tải ma trận quyền từ hệ thống. Vui lòng thử lại.', 'Could not reload permission matrix. Please try again.'),
+                            'danger'
+                        );
                     }
                 } catch (err) {
                     setRolesError(true);
@@ -332,7 +390,11 @@ export function useAdminRbacController({
         });
 
         if (changedRoles.length === 0) {
-            addToast('Không có thay đổi', 'Chưa có quyền nào thay đổi cần lưu.', 'info');
+            addToast(
+                tr('Không có thay đổi', 'No changes'),
+                tr('Chưa có quyền nào thay đổi cần lưu.', 'No permission changes need saving.'),
+                'info'
+            );
             return { ok: true, updatedCount: 0 };
         }
 
@@ -360,17 +422,29 @@ export function useAdminRbacController({
             }
 
             if (failed.length === results.length) {
-                addToast('Lưu phân quyền thất bại', 'Không thể lưu các thay đổi lên máy chủ. Vui lòng thử lại.', 'danger');
+                addToast(
+                    tr('Lưu phân quyền thất bại', 'Save failed'),
+                    tr('Không thể lưu các thay đổi lên máy chủ. Vui lòng thử lại.', 'Could not save permission changes. Please try again.'),
+                    'danger'
+                );
                 return { ok: false, updatedCount: 0, failedCount: failed.length };
             }
 
             if (failed.length > 0) {
                 const failedNames = failed.map(f => f.role.name || f.role.id).join(', ');
-                addToast('Lưu một phần', `Đã lưu ${succeeded.length} vai trò. Lỗi với: ${failedNames}.`, 'warning');
+                addToast(
+                    tr('Lưu một phần', 'Partially saved'),
+                    tr(`Đã lưu ${succeeded.length} vai trò. Lỗi với: ${failedNames}.`, `Saved ${succeeded.length} roles. Failed: ${failedNames}.`),
+                    'warning'
+                );
                 return { ok: false, updatedCount: succeeded.length, failedCount: failed.length };
             }
 
-            addToast('Cấu hình thành công', `Đã lưu ${succeeded.length} vai trò thay đổi vào hệ thống.`, 'success');
+            addToast(
+                tr('Cấu hình thành công', 'Permissions saved'),
+                tr(`Đã lưu ${succeeded.length} vai trò thay đổi vào hệ thống.`, `Saved changes for ${succeeded.length} role(s).`),
+                'success'
+            );
             return { ok: true, updatedCount: succeeded.length, failedCount: 0 };
         } finally {
             setIsSavingPermissions(false);
