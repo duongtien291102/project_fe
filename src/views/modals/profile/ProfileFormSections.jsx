@@ -5,6 +5,7 @@ import {
     FormField,
     FormSelect,
 } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export function ProfileFormSections({
     name,
@@ -39,6 +40,7 @@ export function ProfileFormSections({
     fieldErrors,
     clearFieldError,
 }) {
+    const { tx } = useI18n();
     return (
         <>
             {/* Phần 1: Thông tin liên hệ */}
@@ -51,13 +53,13 @@ export function ProfileFormSections({
                         aria-hidden="true"
                     />
                     <h3 className="font-mono text-mono-xs uppercase tracking-[0.06em] text-on-surface font-semibold">
-                        01 · Cập nhật thông tin liên hệ
+                        {tx('01 · Cập nhật thông tin liên hệ', '01 · Contact Information')}
                     </h3>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
-                        label="Họ và tên"
+                        label={tx('Họ và tên', 'Full name')}
                         required
                         error={fieldErrors.name}
                         inputProps={{
@@ -70,13 +72,13 @@ export function ProfileFormSections({
                         }}
                     />
                     <FormField
-                        label="Số điện thoại"
+                        label={tx('Số điện thoại', 'Phone number')}
                         required
                         mono
                         error={fieldErrors.phone}
                         inputProps={{
                             type: 'tel',
-                            placeholder: '0901234567 hoặc +84 912 345 678',
+                            placeholder: '0901234567 / +84 912 345 678',
                             autoComplete: 'tel',
                             value: phone,
                             onChange: (e) => {
@@ -91,7 +93,7 @@ export function ProfileFormSections({
                     <FormField
                         label="Email"
                         error={fieldErrors.email}
-                        helperText="Email đăng nhập không thể thay đổi"
+                        helperText={tx('Email đăng nhập không thể thay đổi', 'Sign-in email cannot be changed')}
                         inputClassName="bg-surface-recessed text-on-surface-subtle cursor-not-allowed"
                         inputProps={{
                             type: 'email',
@@ -100,7 +102,7 @@ export function ProfileFormSections({
                         }}
                     />
                     <FormField
-                        label="Ngày sinh"
+                        label={tx('Ngày sinh', 'Date of birth')}
                         mono
                         inputProps={{
                             type: 'date',
@@ -108,23 +110,23 @@ export function ProfileFormSections({
                             onChange: (e) => onDobChange(e.target.value),
                         }}
                     />
-                    <FormField label="Giới tính">
+                    <FormField label={tx('Giới tính', 'Gender')}>
                         <FormSelect
                             value={gender}
                             onChange={(e) => onGenderChange(e.target.value)}
                         >
-                            <option value="Nam">Nam</option>
-                            <option value="Nữ">Nữ</option>
-                            <option value="Khác">Khác</option>
+                            <option value="Nam">{tx('Nam', 'Male')}</option>
+                            <option value="Nữ">{tx('Nữ', 'Female')}</option>
+                            <option value="Khác">{tx('Khác', 'Other')}</option>
                         </FormSelect>
                     </FormField>
                 </div>
 
                 <FormField
-                    label="Địa chỉ thường trú"
+                    label={tx('Địa chỉ thường trú', 'Permanent address')}
                     inputProps={{
                         type: 'text',
-                        placeholder: 'Nhập địa chỉ thường trú',
+                        placeholder: tx('Nhập địa chỉ thường trú', 'Enter address'),
                         value: address,
                         onChange: (e) => onAddressChange(e.target.value),
                     }}
@@ -141,13 +143,13 @@ export function ProfileFormSections({
                         aria-hidden="true"
                     />
                     <h3 className="font-mono text-mono-xs uppercase tracking-[0.06em] text-on-surface font-semibold">
-                        02 · Cập nhật Căn cước công dân &amp; Ảnh chụp
+                        {tx('02 · Cập nhật Căn cước công dân & Ảnh chụp', '02 · Identity Card & Photos')}
                     </h3>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <FormField
-                        label="Số CCCD / CMND (9 hoặc 12 số)"
+                        label={tx('Số CCCD / CMND (9 hoặc 12 số)', 'ID / Passport No. (9 or 12 digits)')}
                         required
                         mono
                         error={fieldErrors.cccd}
@@ -163,7 +165,7 @@ export function ProfileFormSections({
                         }}
                     />
                     <FormField
-                        label="Ngày cấp"
+                        label={tx('Ngày cấp', 'Issue date')}
                         required
                         mono
                         error={fieldErrors.cccdDate}
@@ -177,7 +179,7 @@ export function ProfileFormSections({
                         }}
                     />
                     <FormField
-                        label="Nơi cấp"
+                        label={tx('Nơi cấp', 'Place of issue')}
                         required
                         error={fieldErrors.cccdPlace}
                         inputProps={{
@@ -194,7 +196,7 @@ export function ProfileFormSections({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <CccdUploadSlot
                         id={frontSlotId}
-                        label="Ảnh CCCD Mặt trước"
+                        label={tx('Ảnh CCCD Mặt trước', 'ID Front Side')}
                         previewSrc={frontImg}
                         error={frontError}
                         inputRef={frontInputRef}
@@ -203,7 +205,7 @@ export function ProfileFormSections({
                     />
                     <CccdUploadSlot
                         id={backSlotId}
-                        label="Ảnh CCCD Mặt sau"
+                        label={tx('Ảnh CCCD Mặt sau', 'ID Back Side')}
                         previewSrc={backImg}
                         error={backError}
                         inputRef={backInputRef}
