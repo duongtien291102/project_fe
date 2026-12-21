@@ -13,6 +13,7 @@ import {
     parseIsoYmd,
     parseMonthKey,
 } from '../../../utils/dateUtils.js';
+import { tr } from '../../../i18n/localeStore.js';
 
 export function useDetailRoomCalendar({
     roomId,
@@ -286,13 +287,21 @@ export function useDetailRoomCalendar({
         // Chọn ngày nhận phòng (hoặc chọn lại từ đầu)
         if (!pendingStart || iso <= pendingStart) {
             if (isBooked) {
-                setWarningMsg('Ngày này đã kín lịch, không thể chọn làm ngày nhận phòng.');
+                setWarningMsg(
+                    tr(
+                        'Ngày này đã kín lịch, không thể chọn làm ngày nhận phòng.',
+                        'This date is booked and cannot be selected for check-in.'
+                    )
+                );
                 setInfoMsg('');
                 return;
             }
             if (isHeld) {
                 setWarningMsg(
-                    'Ngày này đang có khách giữ chỗ chờ VietQR, không thể chọn làm ngày nhận phòng.'
+                    tr(
+                        'Ngày này đang có khách giữ chỗ chờ VietQR, không thể chọn làm ngày nhận phòng.',
+                        'This date is currently held awaiting VietQR payment.'
+                    )
                 );
                 setInfoMsg('');
                 return;
@@ -318,14 +327,20 @@ export function useDetailRoomCalendar({
 
         if (hasBookedNight) {
             setWarningMsg(
-                'Khoảng ngày bạn chọn cắt ngang ngày đã kín lịch. Vui lòng chọn khoảng trống khác.'
+                tr(
+                    'Khoảng ngày bạn chọn cắt ngang ngày đã kín lịch. Vui lòng chọn khoảng trống khác.',
+                    'Your selected range overlaps booked dates. Please choose open dates.'
+                )
             );
             setInfoMsg('');
             return;
         }
         if (hasHeldNight) {
             setWarningMsg(
-                'Khoảng ngày bạn chọn có đêm đang giữ chỗ chờ VietQR. Vui lòng chọn khoảng ngày trống khác.'
+                tr(
+                    'Khoảng ngày bạn chọn có đêm đang giữ chỗ chờ VietQR. Vui lòng chọn khoảng ngày trống khác.',
+                    'Your selected range includes a held night awaiting VietQR. Please choose open dates.'
+                )
             );
             setInfoMsg('');
             return;
