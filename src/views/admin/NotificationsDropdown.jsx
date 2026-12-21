@@ -10,15 +10,18 @@ import {
     CalendarCheck,
     QrCode,
 } from '@phosphor-icons/react';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
-function formatNotificationTime(ts) {
-    if (!ts) return 'Vừa xong';
+function formatNotificationTime(ts, dateLocaleTag, tx) {
+    if (!ts) return tx('Vừa xong', 'Just now');
     const d = new Date(ts);
     if (isNaN(d.getTime())) return String(ts);
     const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
-    if (diffSec < 60 && diffSec >= 0) return 'Vừa xong';
-    if (diffSec < 3600 && diffSec >= 0) return `${Math.floor(diffSec / 60)} phút trước`;
-    return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+    if (diffSec < 60 && diffSec >= 0) return tx('Vừa xong', 'Just now');
+    if (diffSec < 3600 && diffSec >= 0) {
+        return tx('{m} phút trước', '{m}m ago', { m: Math.floor(diffSec / 60) });
+    }
+    return d.toLocaleString(dateLocaleTag, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 }
 
 export default function NotificationsDropdown({
@@ -29,6 +32,7 @@ export default function NotificationsDropdown({
     onNotificationClick,
     onMarkAllNotificationsRead,
 }) {
+    const { dateLocaleTag, tx } = useI18n();
     const shouldReduceMotion = useReducedMotion();
     const [isNotifOpen, setIsNotifOpen] = useState(false);
     const [notifFilter, setNotifFilter] = useState('all');
@@ -70,11 +74,11 @@ export default function NotificationsDropdown({
                 onClick={() => setIsNotifOpen((prev) => !prev)}
                 aria-expanded={isNotifOpen}
                 aria-haspopup="menu"
-                aria-label="Thông báo thời gian thực"
+                aria-label={tx('Thông báo thời gian thực', 'Live notifications')}
                 title={
                     isRealtimeConnected
-                        ? 'Thông báo trực tuyến'
-                        : 'Thông báo (Tự động cập nhật)'
+                        ? tx('Thông báo trực tuyến', 'Live notifications')
+                        : tx('Thông báo (Tự động cập nhật)', 'Notifications (auto-sync)')
                 }
                 className={[
                     'relative w-11 h-11 min-h-[44px] min-w-[44px] rounded-control border flex items-center justify-center transition-colors duration-150 cursor-pointer',
@@ -124,7 +128,7 @@ export default function NotificationsDropdown({
                         exit={{ opacity: 0, y: shouldReduceMotion ? 0 : -6 }}
                         transition={{ duration: 0.16 }}
                         role="region"
-                        aria-label="Danh sách thông báo"
+                        aria-label={tx('Danh sách thông báo', 'Notification list')}
                         className="absolute right-0 mt-2 w-[min(92vw,360px)] bg-surface border border-hairline rounded-card shadow-modal z-50 overflow-hidden"
                     >
                         {/* Dropdown Header */}
@@ -137,7 +141,7 @@ export default function NotificationsDropdown({
                                     aria-hidden="true"
                                 />
                                 <span className="font-label text-label-md font-semibold text-on-surface truncate">
-                                    Thông báo
+                                    {tx('Thông báo', 'Notifications')}
                                 </span>
                                 <span
                                     className={[
@@ -155,7 +159,7 @@ export default function NotificationsDropdown({
                                                 : 'bg-on-surface-subtle'
                                         }`}
                                     />
-                                    <span>{isRealtimeConnected ? 'Trực tuyến' : 'Tự động cập nhật'}</span>
+                                    <span>{isRealtimeConnected ? tx('Trực tuyến', 'Live') : tx('Tự động cập nhật', 'Auto-sync')}</span>
                                 </span>
                             </div>
 
@@ -166,7 +170,7 @@ export default function NotificationsDropdown({
                                     disabled={unreadNotificationsCount === 0}
                                     className="px-2 py-1 rounded-control font-label text-[12px] font-semibold text-primary hover:bg-primary-soft transition-colors cursor-pointer disabled:text-on-surface-subtle disabled:hover:bg-transparent disabled:cursor-default whitespace-nowrap"
                                 >
-                                    Đọc tất cả
+                                    {tx('Đọc tất cả', 'Mark all read')}
                                 </button>
                             </div>
                         </div>
@@ -183,7 +187,7 @@ export default function NotificationsDropdown({
                                         : 'text-on-surface-muted hover:bg-surface-recessed border border-transparent',
                                 ].join(' ')}
                             >
-                                Tất cả (
+                                {tx('Tất cả', 'All')} (
                                 <span className="font-mono tabular-nums">{notifications.length}</span>)
                             </button>
                             <button
@@ -196,7 +200,7 @@ export default function NotificationsDropdown({
                                         : 'text-on-surface-muted hover:bg-surface-recessed border border-transparent',
                                 ].join(' ')}
                             >
-                                Chưa đọc (
+                                {tx('Chưa đọc', 'Unread')} (
                                 <span className="font-mono tabular-nums">
                                     {unreadNotificationsCount}
                                 </span>
@@ -213,8 +217,8 @@ export default function NotificationsDropdown({
                                     </div>
                                     <p className="font-body text-body-sm text-on-surface-muted">
                                         {notifFilter === 'unread'
-                                            ? 'Không có thông báo chưa đọc.'
-                                            : 'Chưa có thông báo mới nào.'}
+                                            ? tx('Không có thông báo chưa đọc.', 'No unread notifications.')
+                                            : tx('Chưa có thông báo mới nào.', 'No notifications yet.')}
                                     </p>
                                 </div>
                             ) : (
@@ -256,13 +260,13 @@ export default function NotificationsDropdown({
                                                     {notif.message}
                                                 </span>
                                                 <span className="block font-mono text-mono-xs text-on-surface-subtle tabular-nums mt-1">
-                                                    {formatNotificationTime(notif.timestamp)}
+                                                    {formatNotificationTime(notif.timestamp, dateLocaleTag, tx)}
                                                 </span>
                                             </span>
 
                                             {!notif.isRead && (
                                                 <span
-                                                    title="Chưa đọc"
+                                                    title={tx('Chưa đọc', 'Unread')}
                                                     className="w-2 h-2 rounded-full bg-primary shrink-0 mt-2"
                                                 />
                                             )}
