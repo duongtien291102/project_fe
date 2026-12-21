@@ -15,6 +15,7 @@ import {
 import { getAvatarInitials } from '../../../utils/avatarUtils.js';
 import { Button, StatusPill } from '../../../components/ui/index.js';
 import { getSafeStaffCode, resolveStaffRole } from './StaffTable.jsx';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export default function StaffMobileCards({
     filteredStaff = [],
@@ -24,13 +25,14 @@ export default function StaffMobileCards({
     onOpenToggleConfirm,
     onOpenDeleteConfirm,
 }) {
+    const { locale, tx } = useI18n();
     return (
         <div className="md:hidden flex flex-col gap-3">
             {filteredStaff.map((s) => {
                 const sName =
-                    s.name || s.fullName || s.username || 'Nhân sự';
+                    s.name || s.fullName || s.username || tx('Nhân sự', 'Staff');
                 const safeStaffCode = getSafeStaffCode(s);
-                const { sRoleId, role } = resolveStaffRole(s, rolesConfig);
+                const { sRoleId, role } = resolveStaffRole(s, rolesConfig, locale);
                 const isLocked = s.status === 'locked' || s.active === false;
                 const isSysAdmin = sRoleId === 'ROLE_SYSADMIN';
 
@@ -111,7 +113,7 @@ export default function StaffMobileCards({
                                         aria-hidden="true"
                                         className="shrink-0"
                                     />
-                                    <span>{s.lastLogin || 'Chưa đăng nhập'}</span>
+                                    <span>{s.lastLogin || tx('Chưa đăng nhập', 'Never logged in')}</span>
                                 </span>
                             </div>
                         </div>
@@ -131,7 +133,7 @@ export default function StaffMobileCards({
                                     onClick={() => onOpenEditStaffModal(s)}
                                     className="min-h-[40px]"
                                 >
-                                    Sửa
+                                    {tx('Sửa', 'Edit')}
                                 </Button>
                                 <Button
                                     variant={isLocked ? 'secondary' : 'danger'}
@@ -156,7 +158,7 @@ export default function StaffMobileCards({
                                     }
                                     className="min-h-[40px]"
                                 >
-                                    {isLocked ? 'Mở khóa' : 'Khóa'}
+                                    {isLocked ? tx('Mở khóa', 'Unlock') : tx('Khóa', 'Lock')}
                                 </Button>
                                 <Button
                                     variant="ghost"
@@ -171,7 +173,7 @@ export default function StaffMobileCards({
                                     onClick={() => onOpenDeleteConfirm(s, sName)}
                                     className="min-h-[40px] text-status-occupied-text hover:bg-status-occupied-bg/70 hover:text-status-occupied-text"
                                 >
-                                    Xóa
+                                    {tx('Xóa', 'Delete')}
                                 </Button>
                             </div>
                         )}
