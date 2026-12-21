@@ -7,26 +7,16 @@ import {
     ArrowCounterClockwise,
     ArrowsClockwise,
     FloppyDisk,
-    FolderSimple,
-    LockSimple,
     Plus,
     ShieldCheck,
-    Trash,
     WarningCircle,
 } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
-import { getRoleDisplayName } from '../../utils/displayLabels.js';
 import { Button, ConfirmDialog, EmptyState } from '../../components/ui/index.js';
-
-const PROTECTED_SYSTEM_ROLES = new Set([
-    'ROLE_SYSADMIN',
-    'ROLE_ADMIN',
-    'ROLE_MANAGER',
-    'ROLE_RECEPTIONIST',
-    'ROLE_CASHIER',
-    'ROLE_HOUSEKEEPING',
-    'ROLE_USER',
-]);
+import PermissionsDesktopMatrix, {
+    PROTECTED_SYSTEM_ROLES,
+} from './permissions/PermissionsDesktopMatrix.jsx';
+import PermissionsMobileEditor from './permissions/PermissionsMobileEditor.jsx';
 
 export default function PermissionsView({
     rolesConfig = [],
@@ -248,309 +238,27 @@ export default function PermissionsView({
                 />
             ) : (
                 <>
-                    {/* Desktop Sticky Matrix Table */}
-                    <div className="hidden md:block bg-surface border border-hairline rounded-card overflow-hidden">
-                        <div
-                            tabIndex={0}
-                            role="region"
-                            aria-label="Ma trận phân quyền vai trò"
-                            className="overflow-x-auto"
-                        >
-                            <table
-                                id="permissionsMatrixTable"
-                                className="w-full text-left border-collapse"
-                            >
-                                <thead>
-                                    <tr className="bg-surface-recessed border-b border-hairline">
-                                        <th className="sticky left-0 z-20 bg-surface-recessed border-r border-hairline px-3.5 py-2.5 w-[232px] min-w-[216px] max-w-[250px] font-mono text-mono-xs uppercase text-on-surface-muted">
-                                            Nhóm &amp; Quyền hạn
-                                        </th>
-                                        {rolesConfig.map((r) => {
-                                            const canonicalId = normalizeRoleId(r.id);
-                                            const isSysAdmin = canonicalId === 'ROLE_SYSADMIN';
-                                            const isCustomRole =
-                                                !PROTECTED_SYSTEM_ROLES.has(canonicalId);
-                                            const roleLabel =
-                                                r.name && !/^ROLE_/i.test(r.name)
-                                                    ? r.name
-                                                    : getRoleDisplayName(r.id, rolesConfig);
-                                            return (
-                                                <th
-                                                    key={r.id}
-                                                    className="min-w-[96px] max-w-[116px] px-1.5 py-2.5 text-center align-top"
-                                                >
-                                                    <div className="flex flex-col items-center gap-1">
-                                                        <div className="flex items-center justify-center gap-1 max-w-full">
-                                                            <span
-                                                                title={roleLabel}
-                                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface border border-hairline font-label text-[11px] leading-[14px] font-semibold text-on-surface max-w-full"
-                                                            >
-                                                                <span
-                                                                    aria-hidden="true"
-                                                                    className="w-2 h-2 rounded-full shrink-0"
-                                                                    style={{
-                                                                        backgroundColor:
-                                                                            r.badgeColor ||
-                                                                            '#0F5132',
-                                                                    }}
-                                                                />
-                                                                <span className="line-clamp-2 break-words">
-                                                                    {roleLabel}
-                                                                </span>
-                                                                {isSysAdmin && (
-                                                                    <LockSimple
-                                                                        size={11}
-                                                                        weight="fill"
-                                                                        aria-label="Vai trò được bảo vệ"
-                                                                        className="text-primary shrink-0"
-                                                                    />
-                                                                )}
-                                                            </span>
-                                                            {isCustomRole && onDeleteRole && (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                        setRolePendingDelete(r)
-                                                                    }
-                                                                    title={`Xóa vai trò tùy chỉnh ${roleLabel}`}
-                                                                    aria-label={`Xóa vai trò ${roleLabel}`}
-                                                                    className="w-6 h-6 rounded-[6px] inline-flex items-center justify-center text-on-surface-subtle hover:text-status-occupied-text hover:bg-status-occupied-bg transition-colors shrink-0 cursor-pointer"
-                                                                >
-                                                                    <Trash
-                                                                        size={13}
-                                                                        weight="regular"
-                                                                        aria-hidden="true"
-                                                                    />
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                </th>
-                                            );
-                                        })}
-                                    </tr>
-                                </thead>
+                    <PermissionsDesktopMatrix
+                        rolesConfig={rolesConfig}
+                        permissionGroups={permissionGroups}
+                        onPermissionToggle={onPermissionToggle}
+                        onDeleteRole={onDeleteRole}
+                        onRequestDeleteRole={setRolePendingDelete}
+                    />
 
-                                <tbody className="divide-y divide-hairline">
-                                    {permissionGroups.map((group, gIdx) => (
-                                        <React.Fragment key={group.groupName || gIdx}>
-                                            <tr className="bg-canvas">
-                                                <td className="sticky left-0 z-10 bg-canvas border-r border-hairline px-3.5 py-2 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
-                                                    <span className="inline-flex items-center gap-2">
-                                                        <FolderSimple
-                                                            size={14}
-                                                            weight="regular"
-                                                            aria-hidden="true"
-                                                            className="text-primary shrink-0"
-                                                        />
-                                                        <span>{group.groupName}</span>
-                                                    </span>
-                                                </td>
-                                                <td
-                                                    colSpan={rolesConfig.length}
-                                                    className="bg-canvas"
-                                                />
-                                            </tr>
-
-                                            {(group.permissions || []).map((perm) => (
-                                                <tr
-                                                    key={perm.key}
-                                                    className="group hover:bg-canvas/70 transition-colors duration-150"
-                                                >
-                                                    <td className="sticky left-0 z-10 bg-surface group-hover:bg-canvas border-r border-hairline px-3.5 py-2.5 align-top transition-colors duration-150">
-                                                        <div className="font-body text-[13px] leading-[18px] font-medium text-on-surface">
-                                                            {perm.label}
-                                                        </div>
-                                                        {perm.desc && (
-                                                            <div className="font-body text-[11px] leading-[15px] text-on-surface-subtle mt-0.5">
-                                                                {perm.desc}
-                                                            </div>
-                                                        )}
-                                                    </td>
-
-                                                    {rolesConfig.map((r) => {
-                                                        const isSysAdmin =
-                                                            normalizeRoleId(r.id) ===
-                                                            'ROLE_SYSADMIN';
-                                                        const isChecked = Boolean(
-                                                            r.permissions && r.permissions[perm.key]
-                                                        );
-
-                                                        return (
-                                                            <td
-                                                                key={r.id}
-                                                                className="px-1.5 py-1.5 text-center align-middle"
-                                                            >
-                                                                <label
-                                                                    className={[
-                                                                        'min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-control transition-colors duration-150',
-                                                                        isSysAdmin
-                                                                            ? 'cursor-not-allowed'
-                                                                            : 'cursor-pointer hover:bg-primary-soft/60',
-                                                                    ].join(' ')}
-                                                                    title={
-                                                                        isSysAdmin
-                                                                            ? 'Quản trị hệ thống luôn giữ toàn quyền'
-                                                                            : `${r.name}: ${perm.label}`
-                                                                    }
-                                                                >
-                                                                    <input
-                                                                        type="checkbox"
-                                                                        checked={isChecked}
-                                                                        disabled={isSysAdmin}
-                                                                        onChange={() =>
-                                                                            onPermissionToggle(
-                                                                                r.id,
-                                                                                perm.key
-                                                                            )
-                                                                        }
-                                                                        aria-label={`${perm.label} cho vai trò ${r.name}`}
-                                                                        className="w-[18px] h-[18px] rounded-[4px] border-hairline accent-[#0F5132] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                                                                    />
-                                                                </label>
-                                                            </td>
-                                                        );
-                                                    })}
-                                                </tr>
-                                            ))}
-                                        </React.Fragment>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    {/* Mobile Role Selector + 6 Permission Group Cards */}
-                    <div className="md:hidden flex flex-col gap-4">
-                        {selectedRole && (
-                            <div className="bg-surface border border-hairline rounded-card p-3.5 flex flex-col gap-3">
-                                <label
-                                    htmlFor="mobile-rbac-role-select"
-                                    className="font-mono text-mono-xs uppercase text-on-surface-subtle"
-                                >
-                                    Chọn vai trò cấu hình
-                                </label>
-                                <select
-                                    id="mobile-rbac-role-select"
-                                    value={selectedRole.id}
-                                    onChange={(e) => setSelectedRoleId(e.target.value)}
-                                    className="min-h-[44px] w-full rounded-control border border-hairline bg-surface px-3 font-mono text-mono-xs text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                                >
-                                    {rolesConfig.map((r) => (
-                                        <option key={r.id} value={r.id}>
-                                            {r.name && !/^ROLE_/i.test(r.name) ? r.name : getRoleDisplayName(r.id, rolesConfig)}
-                                        </option>
-                                    ))}
-                                </select>
-
-                                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-hairline">
-                                    <span className="inline-flex items-center gap-1.5 font-label text-label-md text-on-surface">
-                                        <span
-                                            aria-hidden="true"
-                                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                                            style={{
-                                                backgroundColor:
-                                                    selectedRole.badgeColor || '#0F5132',
-                                            }}
-                                        />
-                                        <span>{selectedRole.name}</span>
-                                        {selectedIsSysAdmin && (
-                                            <LockSimple
-                                                size={13}
-                                                weight="fill"
-                                                aria-hidden="true"
-                                                className="text-primary"
-                                            />
-                                        )}
-                                    </span>
-
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-primary-soft text-primary border border-primary-border font-mono text-mono-xs tabular-nums">
-                                        {selectedGrantedCount} / {totalPermissions} quyền
-                                    </span>
-                                </div>
-
-                                {selectedIsSysAdmin && (
-                                    <p className="font-body text-[12px] text-on-surface-subtle">
-                                        Vai trò hệ thống này luôn giữ toàn quyền và không thể tắt quyền.
-                                    </p>
-                                )}
-
-                                {!selectedIsSystemRole && onDeleteRole && (
-                                    <Button
-                                        variant="danger"
-                                        size="sm"
-                                        leftIcon={<Trash size={15} weight="regular" aria-hidden="true" />}
-                                        onClick={() => setRolePendingDelete(selectedRole)}
-                                        className="self-start"
-                                    >
-                                        Xóa vai trò
-                                    </Button>
-                                )}
-                            </div>
-                        )}
-
-                        {selectedRole &&
-                            permissionGroups.map((group, gIdx) => (
-                                <section
-                                    key={group.groupName || gIdx}
-                                    className="bg-surface border border-hairline rounded-card overflow-hidden divide-y divide-hairline"
-                                >
-                                    <div className="px-4 py-2.5 bg-surface-recessed font-mono text-mono-xs uppercase text-on-surface-muted flex items-center gap-2">
-                                        <FolderSimple
-                                            size={14}
-                                            weight="regular"
-                                            aria-hidden="true"
-                                            className="text-primary shrink-0"
-                                        />
-                                        <span>{group.groupName}</span>
-                                    </div>
-
-                                    {(group.permissions || []).map((perm) => {
-                                        const isChecked = Boolean(
-                                            selectedRole.permissions &&
-                                                selectedRole.permissions[perm.key]
-                                        );
-
-                                        return (
-                                            <label
-                                                key={perm.key}
-                                                className={[
-                                                    'min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 transition-colors duration-150',
-                                                    selectedIsSysAdmin
-                                                        ? 'cursor-not-allowed'
-                                                        : 'cursor-pointer active:bg-canvas',
-                                                ].join(' ')}
-                                            >
-                                                <div className="min-w-0 flex-1">
-                                                    <div className="font-body text-body-sm font-medium text-on-surface">
-                                                        {perm.label}
-                                                    </div>
-                                                    {perm.desc && (
-                                                        <div className="font-body text-[12px] leading-[17px] text-on-surface-subtle mt-0.5">
-                                                            {perm.desc}
-                                                        </div>
-                                                    )}
-                                                </div>
-
-                                                <input
-                                                    type="checkbox"
-                                                    checked={isChecked}
-                                                    disabled={selectedIsSysAdmin}
-                                                    onChange={() =>
-                                                        onPermissionToggle(
-                                                            selectedRole.id,
-                                                            perm.key
-                                                        )
-                                                    }
-                                                    aria-label={`${perm.label} cho vai trò ${selectedRole.name}`}
-                                                    className="w-5 h-5 rounded-[4px] border-hairline accent-[#0F5132] shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                                                />
-                                            </label>
-                                        );
-                                    })}
-                                </section>
-                            ))}
-                    </div>
+                    <PermissionsMobileEditor
+                        rolesConfig={rolesConfig}
+                        permissionGroups={permissionGroups}
+                        selectedRole={selectedRole}
+                        selectedIsSysAdmin={selectedIsSysAdmin}
+                        selectedIsSystemRole={selectedIsSystemRole}
+                        selectedGrantedCount={selectedGrantedCount}
+                        totalPermissions={totalPermissions}
+                        onSelectRoleId={setSelectedRoleId}
+                        onPermissionToggle={onPermissionToggle}
+                        onDeleteRole={onDeleteRole}
+                        onRequestDeleteRole={setRolePendingDelete}
+                    />
                 </>
             )}
 
