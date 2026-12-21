@@ -8,6 +8,8 @@ import {
     FormSelect,
     ModalShell,
 } from '../../components/ui/index.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
+import { translateStatus } from '../../i18n/domainTranslations.js';
 
 const BOOKING_STATUS_ORDER = {
     'Đã check-in': 0,
@@ -23,6 +25,7 @@ export default function ManualTxModal({
     onClose,
     onCreateManualTx,
 }) {
+    const { locale, tx } = useI18n();
     const formId = useId();
     const [customer, setCustomer] = useState('');
     const [amount, setAmount] = useState('');
@@ -86,13 +89,13 @@ export default function ManualTxModal({
         const nextErrors = {};
 
         if (!customer.trim()) {
-            nextErrors.customer = 'Vui lòng nhập tên khách hàng.';
+            nextErrors.customer = tx('Vui lòng nhập tên khách hàng.', 'Please enter the guest name.');
         }
         if (!isValidAmount) {
-            nextErrors.amount = 'Vui lòng nhập số tiền thu nguyên dương hợp lệ lớn hơn 0.';
+            nextErrors.amount = tx('Vui lòng nhập số tiền thu nguyên dương hợp lệ lớn hơn 0.', 'Please enter a valid positive whole amount.');
         }
         if (!reason.trim()) {
-            nextErrors.reason = 'Vui lòng nhập lý do hoặc nội dung thu tiền.';
+            nextErrors.reason = tx('Vui lòng nhập lý do hoặc nội dung thu tiền.', 'Please enter a reason or description.');
         }
 
         if (Object.keys(nextErrors).length > 0) {
@@ -124,7 +127,7 @@ export default function ManualTxModal({
                 disabled={isSubmitting}
                 className="w-full sm:w-auto"
             >
-                Hủy
+                {tx('Hủy', 'Cancel')}
             </Button>
             <Button
                 type="submit"
@@ -135,7 +138,7 @@ export default function ManualTxModal({
                 leftIcon={<Receipt size={17} weight="regular" aria-hidden="true" />}
                 className="w-full sm:w-auto"
             >
-                Lưu giao dịch vào sổ quỹ
+                {tx('Lưu giao dịch vào sổ quỹ', 'Save transaction to ledger')}
             </Button>
         </div>
     );
@@ -145,8 +148,8 @@ export default function ManualTxModal({
             isOpen={isOpen}
             onClose={onClose}
             size="md"
-            title="Ghi nhận thu tiền / đặt cọc trực tiếp"
-            subtitle="SỔ QUỸ THU CHI · PHIẾU THU TẠI QUẦY"
+            title={tx('Ghi nhận thu tiền / đặt cọc trực tiếp', 'Record Direct Payment / Deposit')}
+            subtitle={tx('SỔ QUỸ THU CHI · PHIẾU THU TẠI QUẦY', 'FINANCIAL LEDGER · FRONT DESK RECEIPT')}
             footer={footer}
         >
             <form
@@ -156,34 +159,34 @@ export default function ManualTxModal({
                 className="flex flex-col gap-4"
             >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField label="Phân loại doanh thu" required>
+                    <FormField label={tx('Phân loại doanh thu', 'Revenue category')} required>
                         <FormSelect
                             value={category}
                             onChange={(e) => setCategory(e.target.value)}
                         >
-                            <option value="SERVICE">Dịch vụ / Minibar</option>
-                            <option value="ROOM">Tiền phòng / Phụ thu</option>
+                            <option value="SERVICE">{tx('Dịch vụ / Minibar', 'Service / Minibar')}</option>
+                            <option value="ROOM">{tx('Tiền phòng / Phụ thu', 'Room charge / Surcharge')}</option>
                         </FormSelect>
                     </FormField>
 
                     <FormField
-                        label="Liên kết đơn đặt phòng (tùy chọn)"
+                        label={tx('Liên kết đơn đặt phòng (tùy chọn)', 'Link booking (optional)')}
                         helperText={
                             bookingId === 'THU-LE'
-                                ? 'Mặc định ghi nhận là giao dịch thu lẻ (THU-LE).'
+                                ? tx('Mặc định ghi nhận là giao dịch thu lẻ (THU-LE).', 'Defaults to a standalone walk-in receipt (THU-LE).')
                                 : category === 'SERVICE'
-                                    ? 'Ghi nhận doanh thu dịch vụ gắn với đơn (không trừ tiền phòng còn lại).'
-                                    : 'Ghi nhận tiền phòng/phụ thu liên kết với đơn.'
+                                    ? tx('Ghi nhận doanh thu dịch vụ gắn với đơn (không trừ tiền phòng còn lại).', 'Records service revenue linked to the booking (does not deduct remaining room balance).')
+                                    : tx('Ghi nhận tiền phòng/phụ thu liên kết với đơn.', 'Records room payment or surcharge linked to the booking.')
                         }
                     >
                         <FormSelect
                             value={bookingId}
                             onChange={(e) => handleBookingChange(e.target.value)}
                         >
-                            <option value="THU-LE">Thu lẻ — Không liên kết đơn (THU-LE)</option>
+                            <option value="THU-LE">{tx('Thu lẻ — Không liên kết đơn (THU-LE)', 'Standalone — No linked booking (THU-LE)')}</option>
                             {selectableBookings.map((b) => (
                                 <option key={b.id} value={b.id}>
-                                    {`${b.id} · Phòng ${b.roomId} — ${b.customerName} (${b.status})`}
+                                    {`${b.id} · ${tx('Phòng {room}', 'Room {room}', { room: b.roomId })} — ${b.customerName} (${translateStatus(b.status, locale)})`}
                                 </option>
                             ))}
                         </FormSelect>
@@ -191,14 +194,14 @@ export default function ManualTxModal({
                 </div>
 
                 <FormField
-                    label="Tên khách hàng"
+                    label={tx('Tên khách hàng', 'Guest name')}
                     required
                     error={errors.customer}
                 >
                     <FormInput
                         type="text"
                         data-autofocus="true"
-                        placeholder="VD: Khách VIP Trịnh Thăng Bình"
+                        placeholder={tx('VD: Khách VIP Trịnh Thăng Bình', 'e.g. Alex Nguyen')}
                         value={customer}
                         onChange={(e) => {
                             setCustomer(e.target.value);
@@ -209,14 +212,14 @@ export default function ManualTxModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
-                        label="Số tiền thu (VNĐ)"
+                        label={tx('Số tiền thu (VNĐ)', 'Amount (VND)')}
                         required
                         mono
                         error={errors.amount}
                         helperText={
                             isValidAmount ? (
                                 <span>
-                                    Hiển thị:{' '}
+                                    {tx('Hiển thị:', 'Display:')}{' '}
                                     <span className="whitespace-nowrap font-mono tabular-nums">
                                         {formatVND(parsedAmount)}
                                     </span>
@@ -229,7 +232,7 @@ export default function ManualTxModal({
                             mono
                             min="1"
                             step="50000"
-                            placeholder="VD: 1500000"
+                            placeholder={tx('VD: 1500000', 'e.g. 1500000')}
                             value={amount}
                             onChange={(e) => {
                                 setAmount(e.target.value);
@@ -238,20 +241,20 @@ export default function ManualTxModal({
                         />
                     </FormField>
 
-                    <FormField label="Hình thức thanh toán" required>
+                    <FormField label={tx('Hình thức thanh toán', 'Payment method')} required>
                         <FormSelect
                             value={method}
                             onChange={(e) => setMethod(e.target.value)}
                         >
-                            <option value="VietQR">Chuyển khoản VietQR</option>
-                            <option value="Tiền mặt">Tiền mặt tại quầy</option>
-                            <option value="Thẻ tín dụng">Thẻ POS / Tín dụng</option>
+                            <option value="VietQR">{tx('Chuyển khoản VietQR', 'VietQR Bank Transfer')}</option>
+                            <option value="Tiền mặt">{tx('Tiền mặt tại quầy', 'Cash at Front Desk')}</option>
+                            <option value="Thẻ tín dụng">{tx('Thẻ POS / Tín dụng', 'POS / Credit Card')}</option>
                         </FormSelect>
                     </FormField>
                 </div>
 
                 <FormField
-                    label="Lý do / Nội dung thu"
+                    label={tx('Lý do / Nội dung thu', 'Reason / Description')}
                     required
                     error={errors.reason}
                 >
@@ -259,8 +262,8 @@ export default function ManualTxModal({
                         type="text"
                         placeholder={
                             category === 'SERVICE'
-                                ? 'VD: Minibar nước uống, giặt ủi, Spa...'
-                                : 'VD: Đặt cọc phòng 301 / Phụ thu nhận phòng sớm'
+                                ? tx('VD: Minibar nước uống, giặt ủi, Spa...', 'e.g. Minibar drinks, laundry, Spa...')
+                                : tx('VD: Đặt cọc phòng 301 / Phụ thu nhận phòng sớm', 'e.g. Room 301 deposit / Early check-in fee')
                         }
                         value={reason}
                         onChange={(e) => {
