@@ -24,6 +24,7 @@ import TimelineGrid, {
     buildTimelineRoomRows,
 } from './timeline/TimelineGrid.jsx';
 import TimelineBookingDrawer from './timeline/TimelineBookingDrawer.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function RoomTimelineView({
     rooms = [],
@@ -36,6 +37,7 @@ export default function RoomTimelineView({
     onQuickCheckIn,
     checkPermission,
 }) {
+    const { locale, tx } = useI18n();
     const todayIso = getLocalTodayIso();
     const [startDate, setStartDate] = useState(todayIso);
     const [selectedBookingId, setSelectedBookingId] = useState(null);
@@ -59,8 +61,8 @@ export default function RoomTimelineView({
     const windowEndExclusive = addDaysIso(startDate, WINDOW_DAYS);
 
     const days = useMemo(
-        () => buildTimelineDays(startDate, todayIso),
-        [startDate, todayIso]
+        () => buildTimelineDays(startDate, todayIso, locale),
+        [startDate, todayIso, locale]
     );
 
     const roomRows = useMemo(
@@ -116,7 +118,7 @@ export default function RoomTimelineView({
                 <div className="flex flex-wrap items-center gap-2">
                     <div
                         role="group"
-                        aria-label="Điều hướng khoảng ngày lịch phòng"
+                        aria-label={tx('Điều hướng khoảng ngày lịch phòng', 'Timeline date range navigation')}
                         className="inline-flex flex-wrap items-center gap-1.5"
                     >
                         <Button
@@ -125,14 +127,14 @@ export default function RoomTimelineView({
                             leftIcon={<CaretLeft size={14} weight="bold" aria-hidden="true" />}
                             onClick={() => handleShiftDays(-7)}
                         >
-                            7 ngày trước
+                            {tx('7 ngày trước', 'Prev 7 days')}
                         </Button>
                         <Button
                             variant={startDate === todayIso ? 'primary' : 'secondary'}
                             size="sm"
                             onClick={handleJumpToday}
                         >
-                            Hôm nay
+                            {tx('Hôm nay', 'Today')}
                         </Button>
                         <Button
                             variant="secondary"
@@ -140,7 +142,7 @@ export default function RoomTimelineView({
                             rightIcon={<CaretRight size={14} weight="bold" aria-hidden="true" />}
                             onClick={() => handleShiftDays(7)}
                         >
-                            7 ngày sau
+                            {tx('7 ngày sau', 'Next 7 days')}
                         </Button>
                     </div>
 
@@ -164,21 +166,21 @@ export default function RoomTimelineView({
                             className="w-3 h-3 rounded-[4px] bg-status-info-bg border border-status-info-dot/40 shrink-0"
                             aria-hidden="true"
                         />
-                        <span>Đang giữ chỗ</span>
+                        <span>{tx('Đang giữ chỗ', 'Holding')}</span>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                         <span
                             className="w-3 h-3 rounded-[4px] bg-status-pending-bg border border-status-pending-dot/40 shrink-0"
                             aria-hidden="true"
                         />
-                        <span>Chờ check-in</span>
+                        <span>{tx('Chờ check-in', 'Pending check-in')}</span>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                         <span
                             className="w-3 h-3 rounded-[4px] bg-status-occupied-bg border border-status-occupied-dot/40 shrink-0"
                             aria-hidden="true"
                         />
-                        <span>Đang thuê (Đã check-in)</span>
+                        <span>{tx('Đang thuê (Đã check-in)', 'Occupied (Checked in)')}</span>
                     </span>
                 </div>
             </div>
@@ -191,7 +193,7 @@ export default function RoomTimelineView({
                 >
                     <div className="flex items-center gap-2.5 text-status-occupied-text font-body text-body-sm">
                         <WarningCircle size={18} weight="fill" className="shrink-0" aria-hidden="true" />
-                        <span>Không thể cập nhật dữ liệu lịch phòng mới nhất.</span>
+                        <span>{tx('Không thể cập nhật dữ liệu lịch phòng mới nhất.', 'Unable to refresh the latest room timeline data.')}</span>
                     </div>
                     {onRetry && (
                         <Button
@@ -201,7 +203,7 @@ export default function RoomTimelineView({
                             leftIcon={<ArrowsClockwise size={15} weight="regular" aria-hidden="true" />}
                             onClick={handleRetry}
                         >
-                            Thử lại
+                            {tx('Thử lại', 'Retry')}
                         </Button>
                     )}
                 </div>
@@ -212,8 +214,8 @@ export default function RoomTimelineView({
                 <div className="bg-surface border border-hairline rounded-card p-4">
                     <EmptyState
                         icon={WarningCircle}
-                        title="Không thể tải lịch phòng"
-                        description="Đã xảy ra lỗi khi tải dữ liệu phòng và đơn đặt phòng từ máy chủ."
+                        title={tx('Không thể tải lịch phòng', 'Unable to load room timeline')}
+                        description={tx('Đã xảy ra lỗi khi tải dữ liệu phòng và đơn đặt phòng từ máy chủ.', 'An error occurred while loading rooms and bookings from the server.')}
                         action={
                             onRetry ? (
                                 <Button
@@ -223,7 +225,7 @@ export default function RoomTimelineView({
                                     leftIcon={<ArrowsClockwise size={16} weight="regular" aria-hidden="true" />}
                                     onClick={handleRetry}
                                 >
-                                    Thử lại
+                                    {tx('Thử lại', 'Retry')}
                                 </Button>
                             ) : undefined
                         }
@@ -233,8 +235,8 @@ export default function RoomTimelineView({
                 <div className="bg-surface border border-hairline rounded-card p-4">
                     <EmptyState
                         icon={CalendarBlank}
-                        title="Không có phòng để hiển thị"
-                        description="Thử thay đổi bộ lọc phòng hoặc thêm phòng mới để xem lịch 14 ngày."
+                        title={tx('Không có phòng để hiển thị', 'No rooms to display')}
+                        description={tx('Thử thay đổi bộ lọc phòng hoặc thêm phòng mới để xem lịch 14 ngày.', 'Try adjusting room filters or adding a room to view the 14-day timeline.')}
                     />
                 </div>
             ) : (
