@@ -9,13 +9,12 @@ import {
     ModalShell,
     StatusPill,
 } from '../../components/ui/index.js';
-
-const ROOM_TIERS = [
-    { value: 'Standard', label: 'Standard Deluxe' },
-    { value: 'Superior', label: 'Superior Ocean' },
-    { value: 'Suite', label: 'Executive Suite' },
-    { value: 'Villa', label: 'Presidential Villa' },
-];
+import {
+    ROOM_TIERS,
+    buildRoomPayload,
+    isDuplicateRoomId,
+    validateNewRoomForm,
+} from './new-room/newRoomValidation.js';
 
 export default function NewRoomModal({
     isOpen = true,
@@ -65,17 +64,7 @@ export default function NewRoomModal({
 
     const parsedPrice = parseInt(price, 10);
     const trimmedImg = img.trim();
-    const showPreview =
-        /^https?:\/\//i.test(trimmedImg) && !imgLoadError;
-
-    const isDuplicateRoomId = (rawNum) => {
-        if (isEdit) return false;
-        const normalized = String(rawNum || '').trim().toLowerCase();
-        if (!normalized) return false;
-        return existingRooms.some(
-            (r) => String(r?.id || '').trim().toLowerCase() === normalized
-        );
-    };
+    const showPreview = /^https?:\/\//i.test(trimmedImg) && !imgLoadError;
 
     const clearError = (field) => {
         if (submitError) setSubmitError('');
@@ -89,7 +78,7 @@ export default function NewRoomModal({
 
     const handleRoomNumBlur = () => {
         const trimmedNum = num.trim();
-        if (!isEdit && trimmedNum && isDuplicateRoomId(trimmedNum)) {
+        if (!isEdit && trimmedNum && isDuplicateRoomId(trimmedNum, existingRooms, isEdit)) {
             setErrors((prev) => ({
                 ...prev,
                 num: `Phòng số ${trimmedNum} đã tồn tại trong hệ thống. Vui lòng nhập số phòng khác.`,
@@ -100,39 +89,15 @@ export default function NewRoomModal({
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (isSubmitting) return;
-        const nextErrors = {};
-        const trimmedNum = num.trim();
-        const trimmedName = name.trim();
-        const parsedMaxGuests = Number(maxGuests);
-
-        if (!trimmedNum) {
-            nextErrors.num = 'Vui lòng nhập số phòng.';
-        } else if (isDuplicateRoomId(trimmedNum)) {
-            nextErrors.num = `Phòng số ${trimmedNum} đã tồn tại trong hệ thống. Vui lòng nhập số phòng khác.`;
-        }
-        if (!trimmedName) {
-            nextErrors.name = 'Vui lòng nhập tên phòng hiển thị.';
-        }
-        if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
-            nextErrors.price = 'Vui lòng nhập giá phòng hợp lệ lớn hơn 0.';
-        }
-        if (
-            maxGuests === '' ||
-            !Number.isInteger(parsedMaxGuests) ||
-            parsedMaxGuests < 1
-        ) {
-            nextErrors.maxGuests = 'Số khách tối đa phải là số nguyên từ 1 trở lên.';
-        }
-        if (trimmedImg) {
-            try {
-                const url = new URL(trimmedImg);
-                if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-                    nextErrors.img = 'URL ảnh phải bắt đầu bằng http:// hoặc https://.';
-                }
-            } catch {
-                nextErrors.img = 'Đường dẫn ảnh không hợp lệ.';
-            }
-        }
+        const { errors: nextErrors, normalized } = validateNewRoomForm({
+            num,
+            name,
+            price,
+            maxGuests,
+            img,
+            existingRooms,
+            isEdit,
+        });
 
         if (Object.keys(nextErrors).length > 0) {
             setErrors(nextErrors);
@@ -141,34 +106,25 @@ export default function NewRoomModal({
 
         setSubmitError('');
         setIsSubmitting(true);
-        const payload = {
-            id: trimmedNum,
-            name: trimmedName,
+        const payload = buildRoomPayload({
+            normalized,
             type,
-            price: parsedPrice,
-            maxGuests: parsedMaxGuests,
-            beds: beds.trim(),
-            view: view.trim(),
-            size: size.trim(),
-            image: trimmedImg,
-            ...(isEdit
-                ? {
-                      status: roomToEdit.status,
-                      currentGuest: roomToEdit.currentGuest ?? null,
-                  }
-                : {}),
-        };
+            beds,
+            view,
+            size,
+            isEdit,
+            roomToEdit,
+        });
 
         try {
             const handler = isEdit ? onUpdateRoom : onCreateRoom;
             const res = await handler?.(payload);
             if (res && res.ok === false) {
-                const msg = res.message || (isEdit ? 'Không thể cập nhật thông tin phòng.' : 'Không thể tạo phòng mới.');
+                const msg =
+                    res.message ||
+                    (isEdit ? 'Không thể cập nhật thông tin phòng.' : 'Không thể tạo phòng mới.');
                 if (/tồn tại|trùng/i.test(msg)) {
-                    setErrors((prev) => ({
-                        ...prev,
-                        num: msg,
-                    }));
+                    setErrors((prev) => ({ ...prev, num: msg }));
                 } else {
                     setSubmitError(msg);
                 }

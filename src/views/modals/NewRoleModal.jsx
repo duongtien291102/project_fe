@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { Plus, ShieldCheck } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
 import {
@@ -26,6 +26,8 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
     const [color, setColor] = useState('#0F5132');
     const [desc, setDesc] = useState('');
     const [errors, setErrors] = useState({});
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const isSubmittingRef = useRef(false);
 
     const normalizedPreview = normalizeRoleId(id);
 
@@ -38,8 +40,9 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
         });
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
+        if (isSubmitting || isSubmittingRef.current) return;
         const nextErrors = {};
         const trimmedName = name.trim();
         const canonicalId = normalizeRoleId(id);
@@ -56,12 +59,19 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
             return;
         }
 
-        onCreateRole({
-            id: canonicalId,
-            name: trimmedName,
-            badgeColor: color,
-            description: desc.trim() || trimmedName,
-        });
+        isSubmittingRef.current = true;
+        setIsSubmitting(true);
+        try {
+            await onCreateRole({
+                id: canonicalId,
+                name: trimmedName,
+                badgeColor: color,
+                description: desc.trim() || trimmedName,
+            });
+        } finally {
+            isSubmittingRef.current = false;
+            setIsSubmitting(false);
+        }
     };
 
     const footer = (
@@ -70,6 +80,7 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                 variant="secondary"
                 size="md"
                 onClick={onClose}
+                disabled={isSubmitting}
                 className="w-full sm:w-auto"
             >
                 Hủy
@@ -79,6 +90,8 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
                 form={formId}
                 variant="primary"
                 size="md"
+                loading={isSubmitting}
+                disabled={isSubmitting}
                 leftIcon={<Plus size={16} weight="bold" aria-hidden="true" />}
                 className="w-full sm:w-auto"
             >
@@ -91,8 +104,10 @@ export default function NewRoleModal({ isOpen = true, onClose, onCreateRole }) {
         <ModalShell
             isOpen={isOpen}
             onClose={onClose}
+            closeOnBackdrop={!isSubmitting}
+            closeOnEsc={!isSubmitting}
             size="md"
-            title="Tạo vai trò RBAC mới"
+            title="Tạo vai trò mới"
             subtitle="PHÂN QUYỀN HỆ THỐNG · KHỞI TẠO VAI TRÒ"
             footer={footer}
         >

@@ -6,66 +6,18 @@ import {
     WarningCircle,
 } from '@phosphor-icons/react';
 import { ApiService } from '../../models/ApiService.js';
-
-const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-
-function pad2(num) {
-    return String(num).padStart(2, '0');
-}
-
-function formatIsoYmd(year, month, day) {
-    return `${year}-${pad2(month)}-${pad2(day)}`;
-}
-
-function parseIsoYmd(isoStr) {
-    if (!isoStr || typeof isoStr !== 'string') return null;
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr.trim());
-    if (!match) return null;
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-    const check = new Date(Date.UTC(year, month - 1, day));
-    if (
-        check.getUTCFullYear() !== year ||
-        check.getUTCMonth() + 1 !== month ||
-        check.getUTCDate() !== day
-    ) {
-        return null;
-    }
-    return { year, month, day };
-}
-
-function getLocalTodayIso() {
-    const now = new Date();
-    return formatIsoYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
-}
-
-function addDaysIso(isoStr, days) {
-    const parsed = parseIsoYmd(isoStr);
-    if (!parsed) return '';
-    const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + days));
-    return formatIsoYmd(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
-}
-
-function getMonthDaysCount(year, month) {
-    return new Date(Date.UTC(year, month, 0)).getUTCDate();
-}
-
-function getMondayStartOffset(year, month) {
-    const utcDay = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
-    return (utcDay + 6) % 7;
-}
-
-function getNextMonthYearMonth(year, month) {
-    if (month === 12) return { year: year + 1, month: 1 };
-    return { year, month: month + 1 };
-}
-
-function getPrevMonthYearMonth(year, month) {
-    if (month === 1) return { year: year - 1, month: 12 };
-    return { year, month: month - 1 };
-}
+import {
+    WEEKDAY_LABELS,
+    addDaysIso,
+    buildMonthCalendarCells,
+    formatDateVi,
+    formatIsoYmd,
+    getLocalTodayIso,
+    getNextMonthYearMonth,
+    getPrevMonthYearMonth,
+    pad2,
+    parseIsoYmd,
+} from '../../utils/dateUtils.js';
 
 export function RoomAvailabilityCalendar({
     roomId,
@@ -185,25 +137,10 @@ export function RoomAvailabilityCalendar({
         onRangeConflictChange(conflicts);
     }, [roomId, calendarState, checkIn, checkOut, onRangeConflictChange]);
 
-    const calendarCells = useMemo(() => {
-        const daysCount = getMonthDaysCount(viewMonth.year, viewMonth.month);
-        const startOffset = getMondayStartOffset(viewMonth.year, viewMonth.month);
-        const cells = [];
-
-        for (let i = 0; i < startOffset; i += 1) {
-            cells.push({ key: `empty-${i}`, empty: true });
-        }
-        for (let day = 1; day <= daysCount; day += 1) {
-            const iso = formatIsoYmd(viewMonth.year, viewMonth.month, day);
-            cells.push({
-                key: iso,
-                empty: false,
-                day,
-                iso,
-            });
-        }
-        return cells;
-    }, [viewMonth.year, viewMonth.month]);
+    const calendarCells = useMemo(
+        () => buildMonthCalendarCells(viewMonth.year, viewMonth.month),
+        [viewMonth.year, viewMonth.month]
+    );
 
     const minParsed = parseIsoYmd(effectiveMinDate);
     const isAtMinMonth =
@@ -225,8 +162,8 @@ export function RoomAvailabilityCalendar({
 
         const isBooked = bookedSet.has(iso);
 
-        // Step 1: Selecting check-in date (or restarting)
-        if (!pendingStart) {
+        // Chọn ngày nhận phòng (hoặc chọn lại từ đầu khi bấm vào/trước pendingStart)
+        if (!pendingStart || iso <= pendingStart) {
             if (isBooked) {
                 setWarningMsg('Ngày này đã kín lịch, không thể chọn làm ngày nhận phòng.');
                 return;
@@ -241,23 +178,7 @@ export function RoomAvailabilityCalendar({
             return;
         }
 
-        // Clicking on or before pendingStart restarts check-in selection
-        if (iso <= pendingStart) {
-            if (isBooked) {
-                setWarningMsg('Ngày này đã kín lịch, không thể chọn làm ngày nhận phòng.');
-                return;
-            }
-            setPendingStart(iso);
-            setWarningMsg('');
-            setInfoMsg(
-                heldSet.has(iso)
-                    ? 'Ngày nhận phòng đang có giữ chỗ tạm thời chờ VietQR.'
-                    : ''
-            );
-            return;
-        }
-
-        // Step 2: Validate every stay night in [pendingStart, iso)
+        // Kiểm tra từng đêm lưu trú trong khoảng [pendingStart, iso)
         let hasBookedNight = false;
         let hasHeldNight = false;
         for (let cursor = pendingStart; cursor < iso; cursor = addDaysIso(cursor, 1)) {
@@ -398,7 +319,7 @@ export function RoomAvailabilityCalendar({
                             ? 'Đang giữ chỗ chờ VietQR'
                             : isPast
                                 ? 'Ngày đã qua'
-                                : iso;
+                                : formatDateVi(iso);
 
                     return (
                         <button
@@ -407,7 +328,7 @@ export function RoomAvailabilityCalendar({
                             disabled={isDisabled}
                             onClick={() => handleDayClick(iso)}
                             title={cellTitle}
-                            aria-label={`Ngày ${iso}${isBooked ? ' - Đã đặt' : isHeld ? ' - Đang giữ chỗ' : ''}`}
+                            aria-label={`Ngày ${formatDateVi(iso)}${isBooked ? ' - Đã đặt' : isHeld ? ' - Đang giữ chỗ' : ''}`}
                             aria-pressed={isSelectedEndpoint || isSelectedMiddle}
                             className={[
                                 'h-9 rounded-control border font-mono text-[12px] leading-[16px] tabular-nums flex items-center justify-center transition-colors duration-150',
@@ -426,7 +347,7 @@ export function RoomAvailabilityCalendar({
             {/* Interactive Prompt / Validation Feedback */}
             {pendingStart && !warningMsg && (
                 <p className="font-body text-[12px] leading-[16px] text-primary">
-                    {`Đang chọn nhận phòng ${pendingStart} — chạm vào ngày trả phòng tiếp theo.`}
+                    {`Đang chọn nhận phòng ${formatDateVi(pendingStart)} — chạm vào ngày trả phòng tiếp theo.`}
                 </p>
             )}
             {warningMsg && (

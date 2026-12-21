@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * MODEL: UserModel
- * ============================================================================
  * Định nghĩa thực thể người dùng, nhân sự, nhóm quyền và ma trận phân quyền (RBAC)
  */
 
@@ -42,19 +39,8 @@ export const PERMISSION_GROUPS = [
             { key: 'manage_staff', label: 'Thêm, sửa, khóa tài khoản nhân viên', desc: 'Gán vai trò và quản lý tài khoản nhân viên' },
             { key: 'config_permissions', label: 'Cấu hình chi tiết ma trận quyền hạn', desc: 'Bật/tắt các quyền của từng vai trò' }
         ]
-    },
-    {
-        groupName: '6. Quản Trị Hệ Thống',
-        permissions: [
-            { key: 'system_reset', label: 'Khôi phục dữ liệu gốc hệ thống', desc: 'Reset dữ liệu mẫu của khách sạn' }
-        ]
     }
 ];
-
-// Zero-Mock: Dữ liệu vai trò và nhân sự khởi tạo rỗng, 100% nạp từ MongoDB Atlas
-export const INITIAL_ROLES = [];
-
-export const INITIAL_STAFF_USERS = [];
 
 const CANONICAL_ROLE_ORDER = [
     'ROLE_SYSADMIN',
@@ -140,21 +126,4 @@ export function hasPermission(staffUser, rolesConfig, permKey) {
         return !!staffUser.effectivePermissions[permKey];
     }
     return false;
-}
-
-export function hasAdminAccess(user, staffUsers, rolesConfig) {
-    if (!user) return false;
-    if (user.role === 'customer' && !user.hasAdminAccess) return false;
-    const staff = staffUsers.find(s =>
-        (s.id === user.id || s.id === user.staffId || s.email === user.email) &&
-        s.status === 'active'
-    );
-    if (!staff) return false;
-    const normStaffRoleId = normalizeRoleId(staff.roleId);
-    const normStaffRoles = Array.isArray(staff.roles)
-        ? staff.roles.map(normalizeRoleId).filter(Boolean)
-        : [];
-    const role = rolesConfig.find(r => normalizeRoleId(r.id) === normStaffRoleId)
-        || rolesConfig.find(r => normStaffRoles.includes(normalizeRoleId(r.id)));
-    return !!(role && role.permissions && Object.values(role.permissions).some(Boolean));
 }

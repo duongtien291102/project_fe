@@ -8,6 +8,7 @@ import {
     WarningCircle,
 } from '@phosphor-icons/react';
 import { Button, ModalShell, StatusPill } from '../../components/ui/index.js';
+import { formatDateVi } from '../../utils/dateUtils.js';
 
 export default function AdminCccdViewModal({
     isOpen = true,
@@ -167,7 +168,7 @@ export default function AdminCccdViewModal({
                             Ngày sinh
                         </span>
                         <div className="font-mono text-mono-md font-medium text-on-surface tabular-nums mt-0.5">
-                            {resolvedDob || '---'}
+                            {resolvedDob ? formatDateVi(resolvedDob) : '---'}
                         </div>
                     </div>
                     <div>
@@ -175,7 +176,7 @@ export default function AdminCccdViewModal({
                             Ngày cấp
                         </span>
                         <div className="font-mono text-mono-md font-medium text-on-surface tabular-nums mt-0.5">
-                            {resolvedCccdDate || '---'}
+                            {resolvedCccdDate ? formatDateVi(resolvedCccdDate) : '---'}
                         </div>
                     </div>
                     <div>

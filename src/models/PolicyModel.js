@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * MODEL: PolicyModel
- * ============================================================================
  * Dữ liệu chuẩn cho 3 trang Quy định & Pháp lý (Quy định lưu trú CCCD,
  * Cổng thanh toán VietQR NAPAS, Chính sách bảo mật).
  * Chỉ chứa dữ liệu thuần và hàm tra cứu — không import React hay icon UI.
@@ -9,7 +6,7 @@
 
 import { HOTEL_BANK_CONFIG } from './TransactionModel.js';
 
-export const LEGAL_POLICIES = {
+const LEGAL_POLICIES = {
     'cccd-policy': {
         slug: 'cccd-policy',
         iconKey: 'cccd',
@@ -192,7 +189,7 @@ export const LEGAL_POLICIES = {
             'Cam kết bảo vệ thông tin cá nhân, lưu trữ mã hóa nội bộ đối với ảnh CCCD và chỉ sử dụng dữ liệu cho nghiệp vụ lưu trú khách sạn tại Grand Hotel & Resorts.',
         highlights: [
             { label: 'Phạm vi sử dụng', value: 'Nội bộ nghiệp vụ lưu trú' },
-            { label: 'Kiểm soát truy cập', value: 'Phân quyền RBAC & Audit Logs' },
+            { label: 'Kiểm soát truy cập', value: 'Phân quyền nội bộ & Nhật ký truy cập' },
             { label: 'Quyền khách hàng', value: 'Xem, cập nhật & yêu cầu xóa' },
         ],
         sections: [
@@ -223,13 +220,13 @@ export const LEGAL_POLICIES = {
             {
                 id: 'luu-tru-bao-mat',
                 number: '03',
-                title: 'Lưu trữ mã hóa, phân quyền RBAC & nhật ký kiểm toán',
+                title: 'Lưu trữ mã hóa, phân quyền chặt chẽ & giám sát truy cập',
                 description:
                     'Hệ thống áp dụng các lớp kiểm soát kỹ thuật và vận hành nghiêm ngặt nhằm ngăn ngừa truy cập trái phép hoặc rò rỉ thông tin định danh.',
                 bullets: [
                     'Thông tin cá nhân và ảnh CCCD được mã hóa và lưu trữ nội bộ trong hệ thống bảo mật của khách sạn.',
-                    'Áp dụng cơ chế phân quyền theo vai trò (RBAC): chỉ nhân sự lễ tân hoặc quản trị viên được cấp quyền nghiệp vụ mới được phép tra cứu thông tin khách phục vụ check-in.',
-                    'Mọi thao tác xem và xử lý nhạy cảm trên hệ thống quản trị đều được ghi vết trong Nhật ký hoạt động (Audit Logs) dành cho quản trị viên hệ thống (SysAdmin) rà soát.',
+                    'Áp dụng quy trình phân quyền nghiêm ngặt theo từng bộ phận: chỉ nhân sự lễ tân hoặc quản lý được ủy quyền mới được phép tra cứu thông tin khách phục vụ thủ tục nhận phòng.',
+                    'Mọi thao tác xem và xử lý thông tin nhạy cảm trên hệ thống quản trị đều được lưu vết trong nhật ký hoạt động nội bộ để bộ phận quản trị kiểm soát an toàn dữ liệu.',
                 ],
             },
             {
@@ -249,7 +246,7 @@ export const LEGAL_POLICIES = {
             {
                 question: 'Nhân viên khách sạn nào được phép xem ảnh CCCD của tôi?',
                 answer:
-                    'Chỉ những nhân sự được phân quyền rõ ràng trong hệ thống RBAC phục vụ trực tiếp việc xác thực nhận phòng (lễ tân, quản lý ca trực, quản trị hệ thống) mới có quyền truy cập, và mọi thao tác đều được ghi vào nhật ký kiểm toán.',
+                    'Chỉ những nhân sự được phân quyền phục vụ trực tiếp việc xác thực nhận phòng (lễ tân, quản lý ca trực, quản trị viên) mới được phép truy cập, và mọi thao tác đều được lưu vết để đảm bảo an toàn thông tin.',
             },
             {
                 question: 'Khách sạn có lưu trữ thông tin thẻ hoặc mật khẩu ứng dụng ngân hàng không?',

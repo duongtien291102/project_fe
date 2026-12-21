@@ -1,12 +1,9 @@
 /**
- * ============================================================================
- * UTIL: avatarUtils
- * ============================================================================
  * Tiện ích làm sạch tên hiển thị, lấy chữ cái đại diện (initials) bỏ ký tự
  * đặc biệt như [TEST], (...) và định dạng nhãn chọn vai trò gọn gàng.
  */
 
-export function cleanDisplayName(rawName) {
+function cleanDisplayName(rawName) {
     if (!rawName || typeof rawName !== 'string') return '';
     const stripped = rawName
         .replace(/\[[^\]]*\]/g, ' ')

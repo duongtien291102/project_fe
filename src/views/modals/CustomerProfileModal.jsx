@@ -1,166 +1,21 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
     ArrowsClockwise,
-    Camera,
     FloppyDisk,
-    IdentificationCard,
-    Trash,
-    UserCheck,
     WarningCircle,
 } from '@phosphor-icons/react';
 import {
     Button,
-    FormField,
-    FormSelect,
     ModalShell,
     StatusPill,
 } from '../../components/ui/index.js';
 import { handleImageInputChange } from './imageUploadUtils.js';
 import { validatePhone } from '../../utils/phoneUtils.js';
+import { getAvatarInitials } from '../../utils/avatarUtils.js';
+import { ProfileFormSections } from './profile/ProfileFormSections.jsx';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const CCCD_REGEX = /^(\d{9}|\d{12})$/;
-
-function cleanTokens(value) {
-    return String(value || '')
-        .trim()
-        .split(/\s+/)
-        .map((token) => token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
-        .filter(Boolean);
-}
-
-function getFirstAlnumChar(value) {
-    const tokens = cleanTokens(value);
-    if (tokens.length === 0) return 'U';
-    return tokens[0].charAt(0).toUpperCase();
-}
-
-function getInitials(user, fallbackName) {
-    const candidates = [
-        fallbackName,
-        user?.name,
-        user?.fullName,
-        user?.avatar,
-        user?.username,
-    ];
-    for (const candidate of candidates) {
-        const tokens = cleanTokens(candidate);
-        if (tokens.length >= 2) {
-            return `${tokens[0].charAt(0)}${tokens[tokens.length - 1].charAt(0)}`.toUpperCase();
-        }
-        if (tokens.length === 1) {
-            return tokens[0].slice(0, 2).toUpperCase();
-        }
-    }
-    return 'U';
-}
-
-function ProfileCccdUploadBox({
-    id,
-    label,
-    previewSrc,
-    error,
-    inputRef,
-    onFileChange,
-    onRemove,
-}) {
-    const triggerSelect = () => {
-        inputRef.current?.click();
-    };
-
-    const handleKeyDown = (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            triggerSelect();
-        }
-    };
-
-    return (
-        <div className="flex flex-col gap-1.5">
-            <input
-                ref={inputRef}
-                id={id}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="sr-only"
-                onChange={onFileChange}
-            />
-
-            {previewSrc ? (
-                <div className="border border-hairline bg-surface rounded-control p-2.5 flex flex-col gap-2.5">
-                    <div className="relative overflow-hidden rounded-[8px] border border-hairline bg-surface-recessed">
-                        <img
-                            src={previewSrc}
-                            alt={label}
-                            className="w-full h-36 object-cover block"
-                        />
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="font-label text-[12px] leading-[16px] text-on-surface truncate">
-                            {label}
-                        </span>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                                type="button"
-                                onClick={triggerSelect}
-                                className="min-h-[32px] px-2.5 rounded-[8px] border border-hairline bg-surface hover:bg-surface-recessed text-on-surface font-label text-[12px] inline-flex items-center gap-1 transition-colors cursor-pointer"
-                            >
-                                <ArrowsClockwise size={14} weight="regular" aria-hidden="true" />
-                                <span>Đổi ảnh</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={onRemove}
-                                aria-label={`Xóa ${label}`}
-                                className="min-h-[32px] px-2 rounded-[8px] border border-hairline bg-surface hover:bg-status-occupied-bg text-status-occupied-text font-label text-[12px] inline-flex items-center gap-1 transition-colors cursor-pointer"
-                            >
-                                <Trash size={14} weight="regular" aria-hidden="true" />
-                                <span>Xóa</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            ) : (
-                <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={triggerSelect}
-                    onKeyDown={handleKeyDown}
-                    aria-describedby={error ? `${id}-error` : undefined}
-                    className={[
-                        'border border-dashed rounded-control p-5 min-h-[156px] flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer transition-colors duration-150',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
-                        error
-                            ? 'border-status-occupied-dot bg-status-occupied-bg/30 hover:bg-status-occupied-bg/40'
-                            : 'border-primary-border bg-primary-soft/40 hover:bg-primary-soft/75',
-                    ].join(' ')}
-                >
-                    <Camera size={24} weight="regular" className="text-primary" aria-hidden="true" />
-                    <span className="font-label text-label-md text-on-surface">{label}</span>
-                    <span className="font-mono text-mono-xs text-on-surface-subtle">
-                        JPG / PNG / WEBP &le; 2MB
-                    </span>
-                </div>
-            )}
-
-            {error && (
-                <p
-                    id={`${id}-error`}
-                    role="alert"
-                    className="font-body text-[13px] leading-[18px] text-status-occupied-text flex items-start gap-1.5"
-                >
-                    <WarningCircle
-                        size={15}
-                        weight="fill"
-                        className="shrink-0 mt-[1.5px]"
-                        aria-hidden="true"
-                    />
-                    <span>{error}</span>
-                </p>
-            )}
-        </div>
-    );
-}
 
 export default function CustomerProfileModal({
     isOpen = true,
@@ -278,7 +133,10 @@ export default function CustomerProfileModal({
 
     if (!currentUser) return null;
 
-    const initials = getInitials(currentUser, name);
+    const initials = getAvatarInitials(
+        name || currentUser?.name || currentUser?.fullName || currentUser?.avatar || currentUser?.username,
+        'U'
+    );
     const isValidCccdNumber = CCCD_REGEX.test(String(cccd || '').trim());
     const hasBothCccdImages = Boolean(String(frontImg || '').trim() && String(backImg || '').trim());
     const hasVerifiedCccd = isValidCccdNumber && hasBothCccdImages;
@@ -361,7 +219,7 @@ export default function CustomerProfileModal({
                 cccdPlace: cleanCccdPlace,
                 cccdFront: frontImg,
                 cccdBack: backImg,
-                avatar: getFirstAlnumChar(cleanName),
+                avatar: getAvatarInitials(cleanName, 'U'),
                 profileVersion: formProfileVersion,
             });
             if (res && !res.ok && res.status === 409) {
@@ -496,183 +354,45 @@ export default function CustomerProfileModal({
                     disabled={isRefreshingProfile || isSubmitting}
                     className="flex flex-col gap-6 border-0 p-0 m-0 min-w-0"
                 >
-                {/* Phần 1: Thông tin liên hệ */}
-                <section className="flex flex-col gap-4">
-                    <div className="flex items-center gap-2 pb-2 border-b border-hairline">
-                        <UserCheck
-                            size={17}
-                            weight="regular"
-                            className="text-primary shrink-0"
-                            aria-hidden="true"
-                        />
-                        <h3 className="font-mono text-mono-xs uppercase tracking-[0.06em] text-on-surface font-semibold">
-                            01 · Cập nhật thông tin liên hệ
-                        </h3>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <FormField
-                            label="Họ và tên"
-                            required
-                            error={fieldErrors.name}
-                            inputProps={{
-                                type: 'text',
-                                value: name,
-                                onChange: (e) => {
-                                    setName(e.target.value);
-                                    clearFieldError('name');
-                                },
-                            }}
-                        />
-                        <FormField
-                            label="Số điện thoại"
-                            required
-                            mono
-                            error={fieldErrors.phone}
-                            inputProps={{
-                                type: 'tel',
-                                placeholder: '0901234567 hoặc +84 912 345 678',
-                                autoComplete: 'tel',
-                                value: phone,
-                                onChange: (e) => {
-                                    setPhone(e.target.value);
-                                    clearFieldError('phone');
-                                },
-                            }}
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <FormField
-                            label="Email"
-                            error={fieldErrors.email}
-                            helperText="Email đăng nhập không thể thay đổi"
-                            inputClassName="bg-surface-recessed text-on-surface-subtle cursor-not-allowed"
-                            inputProps={{
-                                type: 'email',
-                                readOnly: true,
-                                value: email,
-                            }}
-                        />
-                        <FormField
-                            label="Ngày sinh"
-                            mono
-                            inputProps={{
-                                type: 'date',
-                                value: dob,
-                                onChange: (e) => setDob(e.target.value),
-                            }}
-                        />
-                        <FormField label="Giới tính">
-                            <FormSelect
-                                value={gender}
-                                onChange={(e) => setGender(e.target.value)}
-                            >
-                                <option value="Nam">Nam</option>
-                                <option value="Nữ">Nữ</option>
-                                <option value="Khác">Khác</option>
-                            </FormSelect>
-                        </FormField>
-                    </div>
-
-                    <FormField
-                        label="Địa chỉ thường trú"
-                        inputProps={{
-                            type: 'text',
-                            placeholder: 'Nhập địa chỉ thường trú',
-                            value: address,
-                            onChange: (e) => setAddress(e.target.value),
+                    <ProfileFormSections
+                        name={name}
+                        onNameChange={setName}
+                        phone={phone}
+                        onPhoneChange={setPhone}
+                        email={email}
+                        dob={dob}
+                        onDobChange={setDob}
+                        gender={gender}
+                        onGenderChange={setGender}
+                        address={address}
+                        onAddressChange={setAddress}
+                        cccd={cccd}
+                        onCccdChange={setCccd}
+                        cccdDate={cccdDate}
+                        onCccdDateChange={setCccdDate}
+                        cccdPlace={cccdPlace}
+                        onCccdPlaceChange={setCccdPlace}
+                        frontSlotId={frontSlotId}
+                        backSlotId={backSlotId}
+                        frontInputRef={frontInputRef}
+                        backInputRef={backInputRef}
+                        frontImg={frontImg}
+                        backImg={backImg}
+                        frontError={frontError}
+                        backError={backError}
+                        onFrontUpload={handleFrontUpload}
+                        onBackUpload={handleBackUpload}
+                        onRemoveFront={() => {
+                            setFrontImg('');
+                            setFrontError('');
                         }}
+                        onRemoveBack={() => {
+                            setBackImg('');
+                            setBackError('');
+                        }}
+                        fieldErrors={fieldErrors}
+                        clearFieldError={clearFieldError}
                     />
-                </section>
-
-                {/* Phần 2: Căn cước công dân & Ảnh chụp */}
-                <section className="flex flex-col gap-4">
-                    <div className="flex items-center gap-2 pb-2 border-b border-hairline">
-                        <IdentificationCard
-                            size={17}
-                            weight="regular"
-                            className="text-primary shrink-0"
-                            aria-hidden="true"
-                        />
-                        <h3 className="font-mono text-mono-xs uppercase tracking-[0.06em] text-on-surface font-semibold">
-                            02 · Cập nhật Căn cước công dân &amp; Ảnh chụp
-                        </h3>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <FormField
-                            label="Số CCCD / CMND (9 hoặc 12 số)"
-                            required
-                            mono
-                            error={fieldErrors.cccd}
-                            inputClassName="font-semibold tracking-[0.04em]"
-                            inputProps={{
-                                type: 'text',
-                                maxLength: 15,
-                                value: cccd,
-                                onChange: (e) => {
-                                    setCccd(e.target.value);
-                                    clearFieldError('cccd');
-                                },
-                            }}
-                        />
-                        <FormField
-                            label="Ngày cấp"
-                            required
-                            mono
-                            error={fieldErrors.cccdDate}
-                            inputProps={{
-                                type: 'date',
-                                value: cccdDate,
-                                onChange: (e) => {
-                                    setCccdDate(e.target.value);
-                                    clearFieldError('cccdDate');
-                                },
-                            }}
-                        />
-                        <FormField
-                            label="Nơi cấp"
-                            required
-                            error={fieldErrors.cccdPlace}
-                            inputProps={{
-                                type: 'text',
-                                value: cccdPlace,
-                                onChange: (e) => {
-                                    setCccdPlace(e.target.value);
-                                    clearFieldError('cccdPlace');
-                                },
-                            }}
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <ProfileCccdUploadBox
-                            id={frontSlotId}
-                            label="Ảnh CCCD Mặt trước"
-                            previewSrc={frontImg}
-                            error={frontError}
-                            inputRef={frontInputRef}
-                            onFileChange={handleFrontUpload}
-                            onRemove={() => {
-                                setFrontImg('');
-                                setFrontError('');
-                            }}
-                        />
-                        <ProfileCccdUploadBox
-                            id={backSlotId}
-                            label="Ảnh CCCD Mặt sau"
-                            previewSrc={backImg}
-                            error={backError}
-                            inputRef={backInputRef}
-                            onFileChange={handleBackUpload}
-                            onRemove={() => {
-                                setBackImg('');
-                                setBackError('');
-                            }}
-                        />
-                    </div>
-                </section>
                 </fieldset>
             </form>
         </ModalShell>

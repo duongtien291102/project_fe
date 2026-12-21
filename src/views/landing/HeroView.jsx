@@ -1,32 +1,16 @@
 /**
- * ============================================================================
- * VIEW: HeroView
- * ============================================================================
  * Khối giới thiệu 5 sao bố cục bất đối xứng 55/45 và thẻ tìm kiếm phòng trống
  */
 
 import React, { useEffect, useId, useState } from 'react';
 import { MagnifyingGlass, WarningCircle } from '@phosphor-icons/react';
 import { Button } from '../../components/ui/index.js';
-
-function parseIsoYmd(isoStr) {
-    if (!isoStr || typeof isoStr !== 'string') return null;
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr.trim());
-    if (!match) return null;
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-    const check = new Date(Date.UTC(year, month - 1, day));
-    if (
-        check.getUTCFullYear() !== year ||
-        check.getUTCMonth() + 1 !== month ||
-        check.getUTCDate() !== day
-    ) {
-        return null;
-    }
-    return { year, month, day };
-}
+import {
+    addDaysIso,
+    formatDateVi,
+    getLocalTodayIso,
+    parseIsoYmd,
+} from '../../utils/dateUtils.js';
 
 function isValidIsoYmd(isoStr) {
     return Boolean(parseIsoYmd(isoStr));
@@ -45,20 +29,7 @@ export default function HeroView({
     const guestsId = `${baseId}-guests`;
     const errorId = `${baseId}-date-error`;
 
-    const todayIso = (() => {
-        const now = new Date();
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, '0');
-        const d = String(now.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
-    })();
-
-    const addDaysIso = (isoStr, days) => {
-        const parsed = parseIsoYmd(isoStr);
-        if (!parsed) return '';
-        const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + days));
-        return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
-    };
+    const todayIso = getLocalTodayIso();
 
     const [draftCheckIn, setDraftCheckIn] = useState(searchParams.checkIn || '');
     const [draftCheckOut, setDraftCheckOut] = useState(searchParams.checkOut || '');
@@ -75,7 +46,7 @@ export default function HeroView({
             return 'Vui lòng chọn ngày nhận phòng hợp lệ.';
         }
         if (inVal < todayIso) {
-            return `Ngày nhận phòng không được ở trong quá khứ (tối thiểu từ ${todayIso}).`;
+            return `Ngày nhận phòng không được ở trong quá khứ (tối thiểu từ ${formatDateVi(todayIso)}).`;
         }
         if (!outVal || !isValidIsoYmd(outVal)) {
             return 'Vui lòng chọn ngày trả phòng hợp lệ.';
@@ -306,7 +277,9 @@ export default function HeroView({
                         <img
                             src="/images/hero-resort-ocean.jpg"
                             alt="Khu nghỉ dưỡng Grand Hotel & Resorts hướng vịnh biển"
-                            fetchpriority="high"
+                            ref={(el) => {
+                                if (el) el.setAttribute('fetchpriority', 'high');
+                            }}
                             className="w-full h-full aspect-[4/5] lg:aspect-auto min-h-[340px] lg:max-h-[76dvh] object-cover"
                         />
                     </div>

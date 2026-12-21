@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowsLeftRight, WarningCircle } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
+import { formatDateVi } from '../../utils/dateUtils.js';
 import {
     Button,
     FormField,
@@ -104,7 +105,7 @@ export default function ChangeRoomModal({
     const availableCount = candidateRooms.filter(r => r.status === 'Trống').length;
     const fieldHelperText =
         availableCount > 0
-            ? `Có ${availableCount} phòng Trống khả dụng và không trùng lịch (${booking.checkIn || '---'} → ${booking.checkOut || '---'}).${
+            ? `Có ${availableCount} phòng Trống khả dụng và không trùng lịch (${formatDateVi(booking.checkIn)} → ${formatDateVi(booking.checkOut)}).${
                   selectedRoom && selectedRoom.status !== 'Trống'
                       ? ` Lưu ý: Phòng ${selectedRoom.id} hiện ở trạng thái "${selectedRoom.status}".`
                       : ''
@@ -179,7 +180,7 @@ export default function ChangeRoomModal({
                         Phòng {booking.roomId} — {booking.roomName || currentRoom?.name || ''}
                     </p>
                     <p className="font-mono text-mono-xs text-on-surface-muted tabular-nums">
-                        {booking.checkIn} → {booking.checkOut} ({nights} đêm)
+                        {formatDateVi(booking.checkIn)} → {formatDateVi(booking.checkOut)} ({nights} đêm)
                         {booking.guestCount ? ` · ${booking.guestCount} khách` : ''}
                     </p>
                 </div>

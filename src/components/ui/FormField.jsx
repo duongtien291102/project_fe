@@ -1,7 +1,7 @@
 import React, { useId } from 'react';
 import { WarningCircle } from '@phosphor-icons/react';
 
-export function getFieldControlClasses({ error = false, mono = false, className = '' } = {}) {
+function getFieldControlClasses({ error = false, mono = false, className = '' } = {}) {
     return [
         'min-h-[44px] w-full rounded-control bg-surface border px-3.5 py-2.5 text-on-surface placeholder:text-on-surface-subtle',
         'transition-[border-color,box-shadow] duration-150 ease-state-change',

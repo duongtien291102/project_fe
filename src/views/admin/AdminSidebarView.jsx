@@ -1,7 +1,4 @@
 /**
- * ============================================================================
- * VIEW: AdminSidebarView
- * ============================================================================
  * Thanh sidebar điều hướng cho khu vực quản trị Admin (Unified Light Mode).
  * Chỉ hiển thị các chức năng/menu mà vai trò hiện tại được cấp quyền (RBAC).
  */
@@ -22,9 +19,10 @@ import {
     UsersThree,
     X,
 } from '@phosphor-icons/react';
-import { normalizeRoleId } from '../../models/UserModel.js';
-import { formatCompactRoleOption, getAvatarInitials } from '../../utils/avatarUtils.js';
+import { getAvatarInitials } from '../../utils/avatarUtils.js';
+import { getRoleDisplayName } from '../../utils/displayLabels.js';
 import { BrandMark } from '../../components/ui/index.js';
+import RoleSwitcher, { resolveActiveStaffState } from './RoleSwitcher.jsx';
 
 const DRAWER_SPRING = { type: 'spring', stiffness: 260, damping: 28 };
 
@@ -35,7 +33,7 @@ const NAV_ITEMS = [
     { id: 'saga-monitor', label: 'Giám sát Saga', Icon: GitBranch, perm: 'config_permissions' },
     { id: 'financial-ledger', label: 'Sổ quỹ & VietQR', Icon: Receipt, perm: 'manage_finances' },
     { id: 'users-management', label: 'Nhân sự nội bộ', Icon: UsersThree, perm: 'view_staff' },
-    { id: 'permissions-config', label: 'Phân quyền RBAC', Icon: ShieldCheck, perm: 'config_permissions' },
+    { id: 'permissions-config', label: 'Phân quyền vai trò', Icon: ShieldCheck, perm: 'config_permissions' },
     { id: 'audit-logs', label: 'Nhật ký hoạt động', Icon: ClockCounterClockwise, perm: null },
 ];
 
@@ -59,38 +57,28 @@ export default function AdminSidebarView({
     const shouldReduceMotion = useReducedMotion();
     const closeBtnRef = useRef(null);
 
-    const canSwitchRoles = Boolean(
-        isSysAdminUser ||
-            currentUser?.roleId === 'ROLE_SYSADMIN' ||
-            (Array.isArray(currentUser?.roles) && currentUser.roles.includes('ROLE_SYSADMIN'))
-    );
-    const activeStaff =
-        (canSwitchRoles && staffUsers.find((s) => s.id === activeStaffId)) ||
-        currentUser ||
-        staffUsers[0];
-    const activeStaffRoleId = normalizeRoleId(
-        activeStaff?.roleId || (Array.isArray(activeStaff?.roles) && activeStaff.roles[0]) || ''
-    );
-    const activeStaffRoles = Array.isArray(activeStaff?.roles)
-        ? activeStaff.roles.map(normalizeRoleId).filter(Boolean)
-        : [];
-    const activeRole = rolesConfig.find(
-        (role) =>
-            normalizeRoleId(role.id) === activeStaffRoleId ||
-            activeStaffRoles.includes(normalizeRoleId(role.id))
-    );
-    const isSimulatingRole = Boolean(
-        canSwitchRoles &&
-            activeStaff &&
-            currentUser &&
-            activeStaff.id &&
-            currentUser.id &&
-            activeStaff.id !== currentUser.id
-    );
+    const {
+        canSwitchRoles,
+        activeStaff,
+        activeStaffRoleId,
+        activeStaffRoles,
+        activeRole,
+        isSimulatingRole,
+    } = resolveActiveStaffState({
+        staffUsers,
+        rolesConfig,
+        activeStaffId,
+        currentUser,
+        isSysAdminUser,
+    });
+
     const drawerStaffName =
         activeStaff?.name || activeStaff?.fullName || activeStaff?.username || 'Quản Trị Viên';
     const drawerRoleName =
-        activeRole?.name || activeStaff?.roleName || activeStaffRoleId || 'Quản Trị Viên';
+        activeRole?.name ||
+        activeStaff?.roleName ||
+        getRoleDisplayName(activeStaffRoleId, rolesConfig) ||
+        'Quản trị viên';
     const drawerInitials = getAvatarInitials(drawerStaffName, 'QT');
 
     const SAGA_ALLOWED_ROLES = new Set(['ROLE_SYSADMIN', 'ROLE_ADMIN', 'ROLE_MANAGER']);
@@ -199,84 +187,18 @@ export default function AdminSidebarView({
                 </div>
 
                 {isMobile && canSwitchRoles && staffUsers.length > 0 && onSwitchActiveStaff && (
-                    <div className="px-3.5 py-3 border-b border-hairline bg-canvas/80 flex flex-col gap-2.5">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                            <span
-                                className={[
-                                    'w-8 h-8 rounded-[8px] border font-mono text-[11px] font-semibold flex items-center justify-center shrink-0',
-                                    isSimulatingRole
-                                        ? 'bg-status-pending-bg border-status-pending-dot/40 text-status-pending-text'
-                                        : 'bg-primary-soft border-primary-border text-primary',
-                                ].join(' ')}
-                            >
-                                {drawerInitials}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                    <span className="font-label text-[12px] font-semibold text-on-surface truncate">
-                                        {drawerStaffName}
-                                    </span>
-                                    {isSimulatingRole && (
-                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-status-pending-bg border border-status-pending-dot/40 text-status-pending-text font-mono text-[9px] leading-none font-semibold whitespace-nowrap shrink-0">
-                                            Đang mô phỏng
-                                        </span>
-                                    )}
-                                </div>
-                                <div className="font-mono text-[10px] text-on-surface-subtle truncate">
-                                    {drawerRoleName}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="flex flex-col gap-1">
-                            <label
-                                htmlFor="mobileActiveRoleSelector"
-                                className="font-mono text-[10px] uppercase tracking-wider text-on-surface-muted flex items-center gap-1.5"
-                            >
-                                <ShieldCheck size={13} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
-                                <span>Mô phỏng vai trò</span>
-                            </label>
-                            <select
-                                id="mobileActiveRoleSelector"
-                                aria-label="Mô phỏng vai trò"
-                                value={activeStaffId}
-                                onChange={(e) => onSwitchActiveStaff?.(e.target.value)}
-                                className={[
-                                    'h-10 w-full rounded-control border bg-surface px-2.5 pr-7 py-2 font-mono text-[11px] leading-[1.45] text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer',
-                                    isSimulatingRole ? 'border-status-pending-dot/60' : 'border-hairline',
-                                ].join(' ')}
-                            >
-                                {staffUsers.map((s) => {
-                                    const sRoleId = normalizeRoleId(
-                                        s.roleId || (Array.isArray(s.roles) && s.roles[0]) || ''
-                                    );
-                                    const sRoles = Array.isArray(s.roles)
-                                        ? s.roles.map(normalizeRoleId).filter(Boolean)
-                                        : [];
-                                    const r = rolesConfig.find(
-                                        (role) =>
-                                            normalizeRoleId(role.id) === sRoleId ||
-                                            sRoles.includes(normalizeRoleId(role.id))
-                                    );
-                                    return (
-                                        <option key={s.id} value={s.id}>
-                                            {formatCompactRoleOption(s, r)}
-                                        </option>
-                                    );
-                                })}
-                            </select>
-                        </div>
-
-                        {isSimulatingRole && currentUser?.id && (
-                            <button
-                                type="button"
-                                onClick={() => onSwitchActiveStaff?.(currentUser.id)}
-                                className="min-h-[34px] w-full px-2.5 rounded-control border border-hairline bg-surface hover:bg-surface-recessed font-label text-[12px] font-medium text-primary transition-colors cursor-pointer"
-                            >
-                                Về tài khoản SysAdmin
-                            </button>
-                        )}
-                    </div>
+                    <RoleSwitcher
+                        variant="sidebar"
+                        staffUsers={staffUsers}
+                        rolesConfig={rolesConfig}
+                        activeStaffId={activeStaffId}
+                        currentUser={currentUser}
+                        isSimulatingRole={isSimulatingRole}
+                        staffName={drawerStaffName}
+                        roleName={drawerRoleName}
+                        initials={drawerInitials}
+                        onSwitchActiveStaff={onSwitchActiveStaff}
+                    />
                 )}
 
                 <nav aria-label="Điều hướng quản trị" className="p-3.5 flex flex-col gap-1">
