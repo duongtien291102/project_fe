@@ -7,6 +7,8 @@ import { ShieldCheck } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
 import { formatCompactRoleOption, getAvatarInitials } from '../../utils/avatarUtils.js';
 import { getRoleDisplayName } from '../../utils/displayLabels.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
+import { getLocale, tr } from '../../i18n/localeStore.js';
 
 export function resolveActiveStaffState({
     staffUsers = [],
@@ -47,16 +49,17 @@ export function resolveActiveStaffState({
             activeStaff.id !== currentUser.id
     );
 
+    const loc = getLocale();
+    const en = loc === 'en';
     const realUserName =
-        currentUser?.name || currentUser?.fullName || currentUser?.username || 'Quản Trị Viên';
+        currentUser?.name || currentUser?.fullName || currentUser?.username || tr('Quản Trị Viên', 'Administrator', null, loc);
     const displayName = isSimulatingRole
         ? activeStaffName || realUserName
-        : realUserName || activeStaffName || 'Quản Trị Viên';
+        : realUserName || activeStaffName || tr('Quản Trị Viên', 'Administrator', null, loc);
     const displayRoleName =
-        activeRole?.name ||
-        (isSimulatingRole ? activeStaff?.roleName : currentUser?.roleName) ||
-        getRoleDisplayName(activeStaffRoleId, rolesConfig) ||
-        'Quản trị viên';
+        (!en ? activeRole?.name || (isSimulatingRole ? activeStaff?.roleName : currentUser?.roleName) : null) ||
+        getRoleDisplayName(activeStaffRoleId, rolesConfig, loc) ||
+        tr('Quản trị viên', 'Administrator', null, loc);
     const initials = getAvatarInitials(displayName, 'QT');
 
     return {
@@ -107,6 +110,7 @@ export default function RoleSwitcher({
     initials = 'QT',
     onSwitchActiveStaff,
 }) {
+    const { tx } = useI18n();
     if (variant === 'sidebar') {
         return (
             <div className="px-3.5 py-3 border-b border-hairline bg-canvas/80 flex flex-col gap-2.5">
@@ -128,7 +132,7 @@ export default function RoleSwitcher({
                             </span>
                             {isSimulatingRole && (
                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-status-pending-bg border border-status-pending-dot/40 text-status-pending-text font-mono text-[9px] leading-none font-semibold whitespace-nowrap shrink-0">
-                                    Đang mô phỏng
+                                    {tx('Đang mô phỏng', 'Preview')}
                                 </span>
                             )}
                         </div>
@@ -144,11 +148,11 @@ export default function RoleSwitcher({
                         className="font-mono text-[10px] uppercase tracking-wider text-on-surface-muted flex items-center gap-1.5"
                     >
                         <ShieldCheck size={13} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
-                        <span>Mô phỏng vai trò</span>
+                        <span>{tx('Mô phỏng vai trò', 'Role preview')}</span>
                     </label>
                     <select
                         id="mobileActiveRoleSelector"
-                        aria-label="Mô phỏng vai trò"
+                        aria-label={tx('Mô phỏng vai trò', 'Role preview')}
                         value={activeStaffId}
                         onChange={(e) => onSwitchActiveStaff?.(e.target.value)}
                         className={[
@@ -166,7 +170,7 @@ export default function RoleSwitcher({
                         onClick={() => onSwitchActiveStaff?.(currentUser.id)}
                         className="min-h-[34px] w-full px-2.5 rounded-control border border-hairline bg-surface hover:bg-surface-recessed font-label text-[12px] font-medium text-primary transition-colors cursor-pointer"
                     >
-                        Về tài khoản Quản trị hệ thống
+                        {tx('Về tài khoản Quản trị hệ thống', 'Return to System Admin')}
                     </button>
                 )}
             </div>
@@ -176,7 +180,7 @@ export default function RoleSwitcher({
     return (
         <div
             className="hidden xl:inline-flex items-center gap-1.5 shrink-0"
-            title="Chuyển vai trò nhân sự để kiểm tra ma trận phân quyền thực tế"
+            title={tx('Chuyển vai trò nhân sự để kiểm tra ma trận phân quyền thực tế', 'Switch staff role to test actual permissions')}
         >
             <ShieldCheck
                 size={16}
@@ -185,11 +189,11 @@ export default function RoleSwitcher({
                 className="text-primary shrink-0 hidden xl:block"
             />
             <label htmlFor="activeRoleSelector" className="sr-only">
-                Mô phỏng vai trò
+                {tx('Mô phỏng vai trò', 'Role preview')}
             </label>
             <select
                 id="activeRoleSelector"
-                aria-label="Mô phỏng vai trò"
+                aria-label={tx('Mô phỏng vai trò', 'Role preview')}
                 value={activeStaffId}
                 onChange={(e) => onSwitchActiveStaff?.(e.target.value)}
                 className={[
