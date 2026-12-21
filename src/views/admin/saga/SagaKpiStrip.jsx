@@ -9,17 +9,19 @@ import {
     ClockCountdown,
     GitBranch,
 } from '@phosphor-icons/react';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export default function SagaKpiStrip({ counts }) {
+    const { tx } = useI18n();
     return (
         <section
-            aria-label="Thống kê trạng thái Saga"
+            aria-label={tx('Thống kê trạng thái Saga', 'Saga status metrics')}
             className="bg-surface border border-hairline rounded-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-hairline overflow-hidden"
         >
             <div className="p-4 sm:p-5 border-t-2 border-t-on-surface/20 flex flex-col justify-between gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                        Tổng lượt Saga
+                        {tx('Tổng lượt Saga', 'Total sagas')}
                     </span>
                     <GitBranch
                         size={16}
@@ -32,14 +34,14 @@ export default function SagaKpiStrip({ counts }) {
                     {counts.total}
                 </p>
                 <p className="font-body text-[12px] text-on-surface-muted">
-                    Toàn bộ giao dịch điều phối
+                    {tx('Toàn bộ giao dịch điều phối', 'All orchestrated flows')}
                 </p>
             </div>
 
             <div className="p-4 sm:p-5 border-t-2 border-t-primary flex flex-col justify-between gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                        Thành công
+                        {tx('Thành công', 'Completed')}
                     </span>
                     <CheckCircle
                         size={16}
@@ -52,14 +54,14 @@ export default function SagaKpiStrip({ counts }) {
                     {counts.completed}
                 </p>
                 <p className="font-body text-[12px] text-status-available-text">
-                    Giao dịch đã hoàn tất
+                    {tx('Giao dịch đã hoàn tất', 'Successfully committed')}
                 </p>
             </div>
 
             <div className="p-4 sm:p-5 border-t-2 border-t-status-info-dot flex flex-col justify-between gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                        Chờ thanh toán
+                        {tx('Chờ thanh toán', 'Awaiting payment')}
                     </span>
                     <ClockCountdown
                         size={16}
@@ -72,14 +74,14 @@ export default function SagaKpiStrip({ counts }) {
                     {counts.awaitingPayment}
                 </p>
                 <p className="font-body text-[12px] text-status-info-text">
-                    Đang chờ xác nhận thanh toán
+                    {tx('Đang chờ xác nhận thanh toán', 'Pending payment confirmation')}
                 </p>
             </div>
 
             <div className="p-4 sm:p-5 border-t-2 border-t-status-pending-dot flex flex-col justify-between gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                        Đã hoàn tác / Thất bại
+                        {tx('Đã hoàn tác / Thất bại', 'Compensated / Failed')}
                     </span>
                     <ArrowCounterClockwise
                         size={16}
@@ -92,7 +94,7 @@ export default function SagaKpiStrip({ counts }) {
                     {counts.compensatedOrFailed}
                 </p>
                 <p className="font-body text-[12px] text-status-occupied-text">
-                    Đã hoàn tác hoặc thất bại
+                    {tx('Đã hoàn tác hoặc thất bại', 'Rolled back or failed')}
                 </p>
             </div>
         </section>
