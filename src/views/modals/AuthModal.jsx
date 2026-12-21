@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ModalShell } from '../../components/ui/index.js';
 import { LoginForm } from './auth/LoginForm.jsx';
 import { RegisterForm } from './auth/RegisterForm.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function AuthModal({
     isOpen = true,
@@ -9,6 +10,7 @@ export default function AuthModal({
     onLoginSuccess,
     onRegisterSuccess,
 }) {
+    const { tx } = useI18n();
     const [authTab, setAuthTab] = useState('login');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -41,18 +43,24 @@ export default function AuthModal({
             size="lg"
             title={
                 isRegister
-                    ? 'Đăng ký khách VIP & Định danh CCCD'
-                    : 'Đăng nhập tài khoản'
+                    ? tx('Đăng ký khách VIP & Định danh CCCD', 'Guest Registration & ID Verification')
+                    : tx('Đăng nhập tài khoản', 'Sign in to your account')
             }
             subtitle={
                 isRegister
-                    ? 'Hoàn tất hồ sơ lưu trú trước khi đến để nhận chìa khóa ngay tại quầy'
-                    : 'Dành cho khách hàng lưu trú và nhân sự vận hành'
+                    ? tx(
+                          'Hoàn tất hồ sơ lưu trú trước khi đến để nhận chìa khóa ngay tại quầy',
+                          'Complete your stay profile in advance for express key collection'
+                      )
+                    : tx(
+                          'Dành cho khách hàng lưu trú và nhân sự vận hành',
+                          'For hotel guests and operations staff'
+                      )
             }
             headerBadge={
                 isRegister ? (
                     <span className="px-2.5 py-0.5 rounded-full bg-primary-soft border border-primary-border text-primary font-mono text-mono-xs whitespace-nowrap">
-                        CHUẨN LƯU TRÚ
+                        {tx('CHUẨN LƯU TRÚ', 'VERIFIED STAY')}
                     </span>
                 ) : null
             }
@@ -60,7 +68,7 @@ export default function AuthModal({
             {/* Segmented Tab Control */}
             <div
                 role="tablist"
-                aria-label="Chế độ tài khoản"
+                aria-label={tx('Chế độ tài khoản', 'Account mode')}
                 className="grid grid-cols-2 gap-1 bg-surface-recessed p-1 rounded-control border border-hairline mb-5"
             >
                 <button
@@ -75,7 +83,7 @@ export default function AuthModal({
                             : 'text-on-surface-muted hover:text-on-surface',
                     ].join(' ')}
                 >
-                    Đăng nhập
+                    {tx('Đăng nhập', 'Sign in')}
                 </button>
                 <button
                     type="button"
@@ -89,8 +97,8 @@ export default function AuthModal({
                             : 'text-on-surface-muted hover:text-on-surface',
                     ].join(' ')}
                 >
-                    <span className="sm:hidden">Đăng ký (CCCD)</span>
-                    <span className="hidden sm:inline">Đăng ký khách mới (Kèm CCCD)</span>
+                    <span className="sm:hidden">{tx('Đăng ký (CCCD)', 'Register (ID)')}</span>
+                    <span className="hidden sm:inline">{tx('Đăng ký khách mới (Kèm CCCD)', 'New Guest Registration (ID)')}</span>
                 </button>
             </div>
 
