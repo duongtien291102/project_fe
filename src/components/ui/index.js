@@ -13,3 +13,4 @@ export { EmptyState } from './EmptyState.jsx';
 export { ConfirmDialog } from './ConfirmDialog.jsx';
 export { RoomAvailabilityCalendar } from './RoomAvailabilityCalendar.jsx';
 export { CccdUploadSlot } from './CccdUploadSlot.jsx';
+export { LanguageSwitcher } from './LanguageSwitcher.jsx';
