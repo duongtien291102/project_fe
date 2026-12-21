@@ -9,6 +9,7 @@ import { daysBetweenIso, formatDateVi, getLocalTodayIso } from '../../utils/date
 import { resolveAvailabilityState } from '../../utils/roomUtils.js';
 import { EmptyState, RoomCardSkeleton, StatusPill } from '../../components/ui/index.js';
 import { RoomCard } from './rooms/RoomCard.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const FILTER_OPTIONS = [
     { label: 'Tất cả', value: 'ALL' },
@@ -52,6 +53,7 @@ export default function LandingRoomsView({
     onViewRoomDetail,
     isLoading = false,
 }) {
+    const { tx } = useI18n();
     const shouldReduceMotion = useReducedMotion();
     const enterTriggeredBtnRef = useRef(null);
     const handleOpenDetail = onViewRoomDetail || onBookRoom;
@@ -121,21 +123,25 @@ export default function LandingRoomsView({
                 {/* Vertically Stacked Section Header (No eyebrow, no split header) */}
                 <div className="flex flex-col gap-2.5 mb-8">
                     <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface text-balance">
-                        Bộ sưu tập phòng nghỉ
+                        {tx('Bộ sưu tập phòng nghỉ', 'Rooms & Suites')}
                     </h2>
                     <p className="font-body text-body-md text-on-surface-muted max-w-[60ch] text-pretty">
-                        Không gian lưu trú được thiết kế theo tỷ lệ kiến trúc mở, đón ánh sáng tự nhiên và tầm nhìn vịnh biển.
+                        {tx(
+                            'Không gian lưu trú được thiết kế theo tỷ lệ kiến trúc mở, đón ánh sáng tự nhiên và tầm nhìn vịnh biển.',
+                            'Thoughtfully proportioned rooms flooded with natural light and framed for serene bay views.'
+                        )}
                     </p>
                 </div>
 
                 {/* Filter Strip */}
                 <div
                     role="tablist"
-                    aria-label="Lọc theo hạng phòng"
+                    aria-label={tx('Lọc theo hạng phòng', 'Filter by room type')}
                     className="flex items-center gap-2 overflow-x-auto pb-2 mb-6"
                 >
                     {FILTER_OPTIONS.map((opt) => {
                         const isActive = normalizedFilter === opt.value;
+                        const label = opt.value === 'ALL' ? tx('Tất cả', 'All') : opt.label;
                         return (
                             <button
                                 key={opt.value}
@@ -151,7 +157,7 @@ export default function LandingRoomsView({
                                         : 'bg-surface border border-hairline text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface',
                                 ].join(' ')}
                             >
-                                {opt.label}
+                                {label}
                             </button>
                         );
                     })}
@@ -163,25 +169,28 @@ export default function LandingRoomsView({
                         <div className="flex flex-wrap items-center gap-2 text-body-sm text-on-surface min-w-0">
                             <CalendarBlank size={18} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
                             <span className="font-label text-label-md text-on-surface-muted">
-                                Lịch tìm kiếm:
+                                {tx('Lịch tìm kiếm:', 'Selected dates:')}
                             </span>
                             <span className="font-mono text-mono-md font-semibold text-on-surface tabular-nums">
-                                {`${formatDateVi(searchParams.checkIn)} → ${formatDateVi(searchParams.checkOut)} (${nights} đêm)`}
+                                {`${formatDateVi(searchParams.checkIn)} → ${formatDateVi(searchParams.checkOut)} (${nights} ${tx('đêm', nights === 1 ? 'night' : 'nights')})`}
                             </span>
                             {searchParams?.guests && (
                                 <span className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                                    {`· ${searchParams.guests} khách`}
+                                    {`· ${searchParams.guests} ${tx('khách', Number(searchParams.guests) === 1 ? 'guest' : 'guests')}`}
                                 </span>
                             )}
                         </div>
                         {isLoadingAvailability ? (
                             <span className="font-mono text-mono-xs text-on-surface-subtle">
-                                Đang kiểm tra lịch trống...
+                                {tx('Đang kiểm tra lịch trống...', 'Checking availability...')}
                             </span>
                         ) : (
                             <StatusPill
                                 tone={availableCount > 0 ? 'available' : 'occupied'}
-                                label={`${availableCount}/${filteredRooms.length} phòng còn trống`}
+                                label={tx(
+                                    `${availableCount}/${filteredRooms.length} phòng còn trống`,
+                                    `${availableCount}/${filteredRooms.length} rooms available`
+                                )}
                                 size="sm"
                             />
                         )}
@@ -202,15 +211,25 @@ export default function LandingRoomsView({
                         icon={Bed}
                         title={
                             sourceRooms.length === 0
-                                ? 'Chưa có dữ liệu phòng nghỉ'
-                                : 'Không tìm thấy phòng phù hợp'
+                                ? tx('Chưa có dữ liệu phòng nghỉ', 'No rooms available yet')
+                                : tx('Không tìm thấy phòng phù hợp', 'No matching rooms found')
                         }
                         description={
                             sourceRooms.length === 0
-                                ? 'Hệ thống đang đồng bộ danh sách phòng từ máy chủ. Quý khách vui lòng thử lại sau ít phút.'
-                                : `Hiện không có hạng phòng ${normalizedFilter} trong danh mục. Vui lòng chọn bộ lọc khác để tiếp tục.`
+                                ? tx(
+                                      'Hệ thống đang đồng bộ danh sách phòng từ máy chủ. Quý khách vui lòng thử lại sau ít phút.',
+                                      'Syncing room catalog from the server. Please try again shortly.'
+                                  )
+                                : tx(
+                                      `Hiện không có hạng phòng ${normalizedFilter} trong danh mục. Vui lòng chọn bộ lọc khác để tiếp tục.`,
+                                      `No ${normalizedFilter} rooms are currently listed. Please choose another filter.`
+                                  )
                         }
-                        actionLabel={sourceRooms.length > 0 && normalizedFilter !== 'ALL' ? 'Xem tất cả phòng' : undefined}
+                        actionLabel={
+                            sourceRooms.length > 0 && normalizedFilter !== 'ALL'
+                                ? tx('Xem tất cả phòng', 'View all rooms')
+                                : undefined
+                        }
                         onAction={
                             sourceRooms.length > 0 && normalizedFilter !== 'ALL'
                                 ? () => onFilterChange?.('ALL')
