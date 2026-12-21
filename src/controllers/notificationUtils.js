@@ -4,6 +4,8 @@
  */
 
 import { formatVND } from '../models/TransactionModel.js';
+import { tr } from '../i18n/localeStore.js';
+import { translateStatus } from '../i18n/domainTranslations.js';
 
 export const SSE_AVAILABILITY_EVENTS = new Set([
     'ROOM_UPDATED',
@@ -19,17 +21,26 @@ export const SSE_AVAILABILITY_EVENTS = new Set([
 export const SSE_FULL_SYNC_EVENTS = new Set([
     'ROLES_UPDATED',
     'STAFF_UPDATED',
-    'STAFF_DELETED'
+    'STAFF_DELETED',
+    'CUSTOMER_UPDATED'
 ]);
 
 export function buildPendingBookingNotif(b, { initial = false } = {}) {
     return {
         id: `bk-pending-${b.id}`,
         type: 'BOOKING_CREATED',
-        title: initial ? 'Đơn đang chờ check-in' : 'Đơn đặt phòng mới',
+        title: initial
+            ? tr('Đơn đang chờ check-in', 'Booking pending check-in')
+            : tr('Đơn đặt phòng mới', 'New booking'),
         message: initial
-            ? `${b.customerName} • Phòng ${b.roomId} (${b.id}) • ${formatVND(b.totalAmount)}`
-            : `Khách ${b.customerName} đặt Phòng ${b.roomId} (${b.id}) • ${formatVND(b.totalAmount)}`,
+            ? tr(
+                  `${b.customerName} • Phòng ${b.roomId} (${b.id}) • ${formatVND(b.totalAmount)}`,
+                  `${b.customerName} • Room ${b.roomId} (${b.id}) • ${formatVND(b.totalAmount)}`
+              )
+            : tr(
+                  `Khách ${b.customerName} đặt Phòng ${b.roomId} (${b.id}) • ${formatVND(b.totalAmount)}`,
+                  `${b.customerName} booked Room ${b.roomId} (${b.id}) • ${formatVND(b.totalAmount)}`
+              ),
         category: 'booking',
         targetTab: 'bookings-management',
         icon: 'fa-calendar-check',
@@ -41,7 +52,7 @@ export function buildPendingTxNotif(t) {
     return {
         id: `tx-pending-${t.id}`,
         type: 'TRANSACTION_CREATED',
-        title: 'Chuyển khoản VietQR chờ duyệt',
+        title: tr('Chuyển khoản VietQR chờ duyệt', 'VietQR transfer pending approval'),
         message: `${t.customerName} • ${formatVND(t.amount)} (${t.bookingId || t.id})`,
         category: 'payment',
         targetTab: 'financial-ledger',
@@ -60,16 +71,22 @@ export function mapSseEventToNotification(evt) {
             notif: {
                 id: `bk-pending-${d.id}`,
                 type,
-                title: 'Đơn đặt phòng mới',
-                message: `Khách ${d.customerName || 'Khách'} đặt Phòng ${d.roomId} (${d.id}) • ${formatVND(d.totalAmount)}`,
+                title: tr('Đơn đặt phòng mới', 'New booking'),
+                message: tr(
+                    `Khách ${d.customerName || 'Khách'} đặt Phòng ${d.roomId} (${d.id}) • ${formatVND(d.totalAmount)}`,
+                    `${d.customerName || 'Guest'} booked Room ${d.roomId} (${d.id}) • ${formatVND(d.totalAmount)}`
+                ),
                 category: 'booking',
                 targetTab: 'bookings-management',
                 icon: 'fa-calendar-check',
                 timestamp: ts
             },
             toast: [
-                'Có đơn đặt phòng mới!',
-                `Khách ${d.customerName || ''} vừa đặt Phòng ${d.roomId} (${d.id}).`,
+                tr('Có đơn đặt phòng mới!', 'New booking received!'),
+                tr(
+                    `Khách ${d.customerName || ''} vừa đặt Phòng ${d.roomId} (${d.id}).`,
+                    `${d.customerName || 'Guest'} just booked Room ${d.roomId} (${d.id}).`
+                ),
                 'info'
             ]
         };
@@ -81,8 +98,10 @@ export function mapSseEventToNotification(evt) {
             notif: {
                 id: isPending ? `tx-pending-${d.id}` : `tx-new-${d.id}`,
                 type,
-                title: isPending ? 'Chuyển khoản VietQR chờ duyệt' : 'Giao dịch thu tiền mới',
-                message: `${d.customerName || 'Khách'} • ${formatVND(d.amount)} (${d.method || 'VietQR'})`,
+                title: isPending
+                    ? tr('Chuyển khoản VietQR chờ duyệt', 'VietQR transfer pending approval')
+                    : tr('Giao dịch thu tiền mới', 'New payment transaction'),
+                message: `${d.customerName || tr('Khách', 'Guest')} • ${formatVND(d.amount)} (${translateStatus(d.method || 'VietQR')})`,
                 category: 'payment',
                 targetTab: 'financial-ledger',
                 icon: isPending ? 'fa-qrcode' : 'fa-money-bill-wave',
@@ -90,8 +109,11 @@ export function mapSseEventToNotification(evt) {
             },
             toast: isPending
                 ? [
-                    'Có giao dịch VietQR chờ duyệt!',
-                    `${d.customerName || 'Khách'} vừa báo chuyển ${formatVND(d.amount)}.`,
+                    tr('Có giao dịch VietQR chờ duyệt!', 'VietQR payment awaiting approval!'),
+                    tr(
+                        `${d.customerName || 'Khách'} vừa báo chuyển ${formatVND(d.amount)}.`,
+                        `${d.customerName || 'Guest'} reported transferring ${formatVND(d.amount)}.`
+                    ),
                     'info'
                 ]
                 : null
@@ -103,8 +125,11 @@ export function mapSseEventToNotification(evt) {
             notif: {
                 id: `bk-upd-${d.id}-${d.status}-${evt.eventId || Date.now()}`,
                 type,
-                title: 'Cập nhật trạng thái đơn',
-                message: `Đơn ${d.id} (Phòng ${d.roomId} - ${d.customerName || ''}) → ${d.status}`,
+                title: tr('Cập nhật trạng thái đơn', 'Booking status updated'),
+                message: tr(
+                    `Đơn ${d.id} (Phòng ${d.roomId} - ${d.customerName || ''}) → ${d.status}`,
+                    `Booking ${d.id} (Room ${d.roomId} - ${d.customerName || ''}) → ${translateStatus(d.status)}`
+                ),
                 category: 'booking',
                 targetTab: 'bookings-management',
                 icon: 'fa-bell',
@@ -119,8 +144,11 @@ export function mapSseEventToNotification(evt) {
             notif: {
                 id: `bk-held-${d.id}`,
                 type,
-                title: 'Đang giữ chỗ VietQR',
-                message: `Khách ${d.customerName || 'Khách'} giữ Phòng ${d.roomId} (${d.id}) chờ thanh toán VietQR`,
+                title: tr('Đang giữ chỗ VietQR', 'VietQR hold active'),
+                message: tr(
+                    `Khách ${d.customerName || 'Khách'} giữ Phòng ${d.roomId} (${d.id}) chờ thanh toán VietQR`,
+                    `${d.customerName || 'Guest'} is holding Room ${d.roomId} (${d.id}) awaiting VietQR payment`
+                ),
                 category: 'booking',
                 targetTab: 'bookings-management',
                 icon: 'fa-hourglass-half',
@@ -135,8 +163,11 @@ export function mapSseEventToNotification(evt) {
             notif: {
                 id: `bk-exp-${d.id || evt.eventId || Date.now()}`,
                 type,
-                title: 'Hết hạn giữ chỗ VietQR',
-                message: `Đơn ${d.id || ''} (Phòng ${d.roomId || ''}) đã hết hạn giữ chỗ và tự động nhả phòng.`,
+                title: tr('Hết hạn giữ chỗ VietQR', 'VietQR hold expired'),
+                message: tr(
+                    `Đơn ${d.id || ''} (Phòng ${d.roomId || ''}) đã hết hạn giữ chỗ và tự động nhả phòng.`,
+                    `Booking ${d.id || ''} (Room ${d.roomId || ''}) hold expired and room was released.`
+                ),
                 category: 'booking',
                 targetTab: 'bookings-management',
                 icon: 'fa-clock',
@@ -151,10 +182,13 @@ export function mapSseEventToNotification(evt) {
             notif: {
                 id: `saga-comp-${d.id || d.bookingId || evt.eventId || Date.now()}`,
                 type,
-                title: 'Saga Compensation đã kích hoạt',
-                message: `Saga ${d.id || ''} (Phòng ${d.roomId || ''}) đã bù trừ: ${d.failureReason || 'Nhả phòng tự động'}`,
+                title: tr('Đã tự động hoàn tác giữ chỗ', 'Hold auto-compensated'),
+                message: tr(
+                    `Đơn ${d.bookingId || d.id || ''} (Phòng ${d.roomId || ''}) đã được tự động hủy và nhả phòng: ${d.failureReason || 'Nhả phòng tự động'}`,
+                    `Booking ${d.bookingId || d.id || ''} (Room ${d.roomId || ''}) was auto-cancelled and released: ${d.failureReason || 'Automatic release'}`
+                ),
                 category: 'booking',
-                targetTab: 'saga-monitor',
+                targetTab: 'bookings-management',
                 icon: 'fa-rotate-left',
                 timestamp: ts
             },
@@ -167,8 +201,11 @@ export function mapSseEventToNotification(evt) {
             notif: {
                 id: `tx-conf-${d.id}`,
                 type,
-                title: 'Đã xác nhận nhận tiền cọc',
-                message: `Giao dịch ${d.id} (${d.customerName || ''} • ${formatVND(d.amount)}) đã hoàn tất.`,
+                title: tr('Đã xác nhận nhận tiền cọc', 'Deposit payment confirmed'),
+                message: tr(
+                    `Giao dịch ${d.id} (${d.customerName || ''} • ${formatVND(d.amount)}) đã hoàn tất.`,
+                    `Transaction ${d.id} (${d.customerName || ''} • ${formatVND(d.amount)}) completed.`
+                ),
                 category: 'payment',
                 targetTab: 'financial-ledger',
                 icon: 'fa-circle-check',
@@ -183,8 +220,11 @@ export function mapSseEventToNotification(evt) {
             notif: {
                 id: `role-upd-${d.id || evt.eventId || Date.now()}`,
                 type,
-                title: 'Cập nhật ma trận phân quyền',
-                message: `Vai trò ${d.name || d.id || ''} vừa được cập nhật quyền hạn.`,
+                title: tr('Cập nhật ma trận phân quyền', 'Permission matrix updated'),
+                message: tr(
+                    `Vai trò ${d.name || d.id || ''} vừa được cập nhật quyền hạn.`,
+                    `Role ${d.name || d.id || ''} permissions have been updated.`
+                ),
                 category: 'system',
                 targetTab: 'permissions-config',
                 icon: 'fa-shield-halved',
@@ -199,10 +239,18 @@ export function mapSseEventToNotification(evt) {
             notif: {
                 id: `staff-evt-${d.id || evt.eventId || Date.now()}`,
                 type,
-                title: type === 'STAFF_DELETED' ? 'Đã xóa nhân sự' : 'Cập nhật danh sách nhân sự',
+                title: type === 'STAFF_DELETED'
+                    ? tr('Đã xóa nhân sự', 'Staff account deleted')
+                    : tr('Cập nhật danh sách nhân sự', 'Staff directory updated'),
                 message: type === 'STAFF_DELETED'
-                    ? `Tài khoản nhân sự ${d.id || ''} đã được xóa.`
-                    : `Thông tin nhân sự ${d.name || d.id || ''} vừa được cập nhật.`,
+                    ? tr(
+                          `Tài khoản nhân sự ${d.id || ''} đã được xóa.`,
+                          `Staff account ${d.id || ''} has been deleted.`
+                      )
+                    : tr(
+                          `Thông tin nhân sự ${d.name || d.id || ''} vừa được cập nhật.`,
+                          `Staff profile ${d.name || d.id || ''} has been updated.`
+                      ),
                 category: 'system',
                 targetTab: 'users-management',
                 icon: 'fa-users',
@@ -212,15 +260,24 @@ export function mapSseEventToNotification(evt) {
         };
     }
 
+    if (type === 'CUSTOMER_UPDATED' && d.id) {
+        return {
+            notif: null,
+            toast: null
+        };
+    }
+
     if (type === 'ROOM_DELETED' || type === 'BOOKING_DELETED') {
         return {
             notif: {
                 id: `del-evt-${d.id || evt.eventId || Date.now()}`,
                 type,
-                title: type === 'ROOM_DELETED' ? 'Đã xóa phòng' : 'Đã xóa đơn đặt phòng',
+                title: type === 'ROOM_DELETED'
+                    ? tr('Đã xóa phòng', 'Room deleted')
+                    : tr('Đã xóa đơn đặt phòng', 'Booking deleted'),
                 message: type === 'ROOM_DELETED'
-                    ? `Phòng ${d.id || ''} đã được xóa khỏi hệ thống.`
-                    : `Đơn đặt phòng ${d.id || ''} đã được xóa.`,
+                    ? tr(`Phòng ${d.id || ''} đã được xóa khỏi hệ thống.`, `Room ${d.id || ''} was removed.`)
+                    : tr(`Đơn đặt phòng ${d.id || ''} đã được xóa.`, `Booking ${d.id || ''} was removed.`),
                 category: type === 'ROOM_DELETED' ? 'room' : 'booking',
                 targetTab: type === 'ROOM_DELETED' ? 'rooms-management' : 'bookings-management',
                 icon: 'fa-trash',
