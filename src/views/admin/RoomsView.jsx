@@ -11,6 +11,8 @@ import NewRoomModal from '../modals/NewRoomModal.jsx';
 import RoomTimelineView from './RoomTimelineView.jsx';
 import RoomFilterBar from './rooms/RoomFilterBar.jsx';
 import RoomTableAndCards from './rooms/RoomTableAndCards.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
+import { translateStatus } from '../../i18n/domainTranslations.js';
 
 const ACTIVE_BOOKING_STATUSES = new Set([
     'Đã check-in',
@@ -35,6 +37,7 @@ export default function RoomsView({
     onCompleteCleaning,
     onCancelBooking,
 }) {
+    const { locale, tx } = useI18n();
     const PAGE_SIZE = 10;
     const [searchVal, setSearchVal] = useState('');
     const [statusFilter, setStatusFilter] = useState('ALL');
@@ -225,7 +228,7 @@ export default function RoomsView({
         if (!saved) {
             return {
                 ok: false,
-                message: 'Không thể lưu thay đổi thông tin phòng lên máy chủ.',
+                message: tx('Không thể lưu thay đổi thông tin phòng lên máy chủ.', 'Unable to save room updates to the server.'),
             };
         }
         const key = String(saved.id || payload.id);
@@ -244,7 +247,11 @@ export default function RoomsView({
         setActionError('');
         if (isRoomProtectedFromDelete(room)) {
             setActionError(
-                `Không thể xóa Phòng ${room.id} vì phòng đang ở trạng thái "${room.status}" hoặc còn đơn đặt phòng đang hoạt động.`
+                tx(
+                    'Không thể xóa Phòng {id} vì phòng đang ở trạng thái "{status}" hoặc còn đơn đặt phòng đang hoạt động.',
+                    'Cannot delete Room {id} while its status is "{status}" or it has active bookings.',
+                    { id: room.id, status: translateStatus(room.status, locale) }
+                )
             );
             return;
         }
@@ -257,7 +264,11 @@ export default function RoomsView({
         if (isRoomProtectedFromDelete(target)) {
             setRoomToDelete(null);
             setActionError(
-                `Không thể xóa Phòng ${target.id} vì phòng đang có khách thuê hoặc đơn đặt phòng đang hoạt động.`
+                tx(
+                    'Không thể xóa Phòng {id} vì phòng đang có khách thuê hoặc đơn đặt phòng đang hoạt động.',
+                    'Cannot delete Room {id} while it is occupied or has active bookings.',
+                    { id: target.id }
+                )
             );
             return;
         }
@@ -268,7 +279,7 @@ export default function RoomsView({
                 const res = await onDeleteRoom(target.id);
                 if (res && res.ok === false) {
                     setActionError(
-                        res.message || `Không thể xóa Phòng ${target.id} trên máy chủ.`
+                        res.message || tx('Không thể xóa Phòng {id} trên máy chủ.', 'Unable to delete Room {id} on the server.', { id: target.id })
                     );
                 } else {
                     setLocalDeletedIds((prev) => {
@@ -281,7 +292,7 @@ export default function RoomsView({
                 const ok = await ApiService.deleteRoom(target.id);
                 if (!ok) {
                     setActionError(
-                        `Không thể xóa Phòng ${target.id} trên máy chủ. Vui lòng thử lại.`
+                        tx('Không thể xóa Phòng {id} trên máy chủ. Vui lòng thử lại.', 'Unable to delete Room {id} on the server. Please try again.', { id: target.id })
                     );
                 } else {
                     setLocalDeletedIds((prev) => {
@@ -384,14 +395,18 @@ export default function RoomsView({
                 onConfirm={handleConfirmDeleteRoom}
                 tone="danger"
                 isLoading={isDeletingRoom}
-                title={roomToDelete ? `Xóa phòng ${roomToDelete.id}?` : 'Xóa phòng?'}
+                title={roomToDelete ? tx('Xóa phòng {id}?', 'Delete Room {id}?', { id: roomToDelete.id }) : tx('Xóa phòng?', 'Delete room?')}
                 description={
                     roomToDelete
-                        ? `Bạn có chắc chắn muốn gỡ Phòng ${roomToDelete.id} (${roomToDelete.name}) khỏi danh mục hệ thống? Thao tác này không thể hoàn tác.`
+                        ? tx(
+                              'Bạn có chắc chắn muốn gỡ Phòng {id} ({name}) khỏi danh mục hệ thống? Thao tác này không thể hoàn tác.',
+                              'Are you sure you want to remove Room {id} ({name}) from inventory? This action cannot be undone.',
+                              { id: roomToDelete.id, name: roomToDelete.name }
+                          )
                         : undefined
                 }
-                confirmLabel="Xóa phòng"
-                cancelLabel="Hủy bỏ"
+                confirmLabel={tx('Xóa phòng', 'Delete room')}
+                cancelLabel={tx('Hủy bỏ', 'Cancel')}
             />
         </div>
     );
