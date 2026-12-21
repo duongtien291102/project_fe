@@ -332,6 +332,9 @@ export function useRealtimeSync({
                     ) {
                         actionsRef.current.fetchCustomers?.();
                     }
+                    if (type === 'REFUND_UPDATED') {
+                        actionsRef.current.fetchRefundRequests?.();
+                    }
                     actionsRef.current.syncAtlasData?.(currentUserRef.current, authTokenRef.current, {
                         notifyNewBookings: false,
                         lightSync: !needsFullStaffOrRoleSync,
