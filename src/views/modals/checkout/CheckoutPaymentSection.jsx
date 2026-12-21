@@ -8,6 +8,7 @@ import {
 } from '@phosphor-icons/react';
 import { HOTEL_BANK_CONFIG, formatVND } from '../../../models/TransactionModel.js';
 import { FormField, FormInput } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export const PAYMENT_METHODS = [
     {
@@ -46,10 +47,17 @@ export function CheckoutPaymentSection({
     onQrError,
     bookingId,
 }) {
+    const { tx } = useI18n();
+    const localizedMethods = [
+        { id: 'VietQR', label: 'VietQR', desc: tx('Chuyển khoản NAPAS 24/7', 'NAPAS 24/7 Transfer'), icon: QrCode },
+        { id: 'Tiền mặt', label: tx('Tiền mặt', 'Cash'), desc: tx('Thu trực tiếp tại quầy', 'Collect at front desk'), icon: Money },
+        { id: 'Thẻ tín dụng', label: tx('Thẻ tín dụng', 'Credit Card'), desc: tx('Quẹt thẻ POS Visa / Master', 'POS swipe Visa / Master'), icon: CreditCard },
+    ];
+
     if (isFullyPaid) {
         return (
             <section
-                aria-label="Trạng thái thanh toán"
+                aria-label={tx('Trạng thái thanh toán', 'Payment status')}
                 className="no-print bg-[#ECFDF5] border border-[#0F5132]/25 text-[#0F5132] rounded-card p-5 flex items-start gap-3.5"
             >
                 <CheckCircle
@@ -60,10 +68,13 @@ export function CheckoutPaymentSection({
                 />
                 <div className="min-w-0">
                     <h4 className="font-label text-label-md font-semibold">
-                        Đã thanh toán đủ 100% chi phí lưu trú
+                        {tx('Đã thanh toán đủ 100% chi phí lưu trú', '100% Paid in Full')}
                     </h4>
                     <p className="font-body text-body-sm text-[#0F5132]/85 mt-1">
-                        Không còn số tiền cần thu thêm. Lễ tân có thể in hóa đơn quyết toán và hoàn tất trả phòng ngay.
+                        {tx(
+                            'Không còn số tiền cần thu thêm. Lễ tân có thể in hóa đơn quyết toán và hoàn tất trả phòng ngay.',
+                            'No remaining balance is due. You may print the invoice and complete check-out now.'
+                        )}
                     </p>
                 </div>
             </section>
@@ -72,15 +83,15 @@ export function CheckoutPaymentSection({
 
     return (
         <section
-            aria-label="Phương thức thanh toán số tiền còn lại"
+            aria-label={tx('Phương thức thanh toán số tiền còn lại', 'Balance payment method')}
             className="no-print bg-surface border border-hairline rounded-card p-5 flex flex-col gap-4"
         >
             <h4 className="font-label text-label-md font-semibold text-on-surface">
-                Phương thức thanh toán số tiền còn lại
+                {tx('Phương thức thanh toán số tiền còn lại', 'Payment method for remaining balance')}
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {PAYMENT_METHODS.map((item) => {
+                {localizedMethods.map((item) => {
                     const Icon = item.icon;
                     const isSelected = method === item.id;
                     return (
@@ -128,11 +139,14 @@ export function CheckoutPaymentSection({
             {method === 'Tiền mặt' && (
                 <div className="bg-canvas border border-hairline rounded-control p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                     <FormField
-                        label="Tiền khách đưa (VNĐ)"
+                        label={tx('Tiền khách đưa (VNĐ)', 'Cash received (VND)')}
                         mono
                         error={
                             hasCashShortfall
-                                ? `Còn thiếu ${formatVND(remaining - parsedCashGiven)}`
+                                ? tx(
+                                      `Còn thiếu ${formatVND(remaining - parsedCashGiven)}`,
+                                      `Short by ${formatVND(remaining - parsedCashGiven)}`
+                                  )
                                 : undefined
                         }
                     >
@@ -149,11 +163,11 @@ export function CheckoutPaymentSection({
 
                     <div className="flex flex-col gap-1.5">
                         <span className="font-label text-label-md text-on-surface-muted">
-                            Tiền thối lại cho khách
+                            {tx('Tiền thối lại cho khách', 'Change due to guest')}
                         </span>
                         <div className="min-h-[44px] rounded-control bg-surface border border-hairline px-3.5 flex items-center justify-between">
                             <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                                Tiền thừa
+                                {tx('Tiền thừa', 'Change')}
                             </span>
                             <span className="font-mono text-title-md font-semibold text-primary tabular-nums">
                                 {formatVND(change)}
@@ -170,13 +184,13 @@ export function CheckoutPaymentSection({
                             <div className="flex flex-col items-center justify-center gap-1.5 text-center text-on-surface-muted p-2">
                                 <QrCode size={36} weight="regular" aria-hidden="true" />
                                 <span className="font-mono text-[11px] leading-tight">
-                                    Không tải được mã QR
+                                    {tx('Không tải được mã QR', 'Could not load QR')}
                                 </span>
                             </div>
                         ) : (
                             <img
                                 src={qrUrl}
-                                alt={`VietQR quyết toán ${bookingId || 'BILL'}`}
+                                alt={`VietQR ${bookingId || 'BILL'}`}
                                 onError={onQrError}
                                 className="w-full h-full object-contain"
                             />
@@ -185,18 +199,21 @@ export function CheckoutPaymentSection({
 
                     <div className="flex flex-col gap-1.5 text-center sm:text-left min-w-0 flex-1">
                         <p className="font-body text-body-sm text-on-surface-muted">
-                            Khách quét mã VietQR để thanh toán đúng số tiền còn lại:
+                            {tx(
+                                'Khách quét mã VietQR để thanh toán đúng số tiền còn lại:',
+                                'Ask the guest to scan VietQR for the exact remaining balance:'
+                            )}
                         </p>
                         <div className="font-mono text-title-md font-semibold text-primary tabular-nums">
                             {formatVND(remaining)}
                         </div>
                         <div className="font-mono text-mono-xs text-on-surface">
-                            Nội dung CK: {qrContent}
+                            {tx('Nội dung CK:', 'Reference:')} {qrContent}
                         </div>
                         <div className="inline-flex items-center justify-center sm:justify-start gap-1.5 font-mono text-mono-xs text-on-surface-subtle mt-0.5">
                             <Bank size={14} weight="regular" aria-hidden="true" />
                             <span>
-                                MB Bank · STK {HOTEL_BANK_CONFIG.accountNo} ·{' '}
+                                MB Bank · {tx('STK', 'Acct')} {HOTEL_BANK_CONFIG.accountNo} ·{' '}
                                 {HOTEL_BANK_CONFIG.accountName}
                             </span>
                         </div>
@@ -213,11 +230,11 @@ export function CheckoutPaymentSection({
                         aria-hidden="true"
                     />
                     <span>
-                        Thực hiện quẹt thẻ POS với số tiền{' '}
+                        {tx('Thực hiện quẹt thẻ POS với số tiền ', 'Process POS card charge for ')}
                         <strong className="font-mono text-on-surface tabular-nums">
                             {formatVND(remaining)}
                         </strong>{' '}
-                        rồi nhấn xác nhận hoàn tất.
+                        {tx('rồi nhấn xác nhận hoàn tất.', 'then click confirm to finish check-out.')}
                     </span>
                 </div>
             )}
