@@ -11,6 +11,7 @@ import {
     getLocalTodayIso,
     parseIsoYmd,
 } from '../../utils/dateUtils.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 function isValidIsoYmd(isoStr) {
     return Boolean(parseIsoYmd(isoStr));
@@ -22,6 +23,7 @@ export default function HeroView({
     onSearchParamChange,
     onSearch,
 }) {
+    const { tx } = useI18n();
     const baseId = useId();
     const checkInId = `${baseId}-checkin`;
     const checkOutId = `${baseId}-checkout`;
@@ -43,16 +45,22 @@ export default function HeroView({
 
     const validateDates = (inVal, outVal) => {
         if (!inVal || !isValidIsoYmd(inVal)) {
-            return 'Vui lòng chọn ngày nhận phòng hợp lệ.';
+            return tx('Vui lòng chọn ngày nhận phòng hợp lệ.', 'Please select a valid check-in date.');
         }
         if (inVal < todayIso) {
-            return `Ngày nhận phòng không được ở trong quá khứ (tối thiểu từ ${formatDateVi(todayIso)}).`;
+            return tx(
+                `Ngày nhận phòng không được ở trong quá khứ (tối thiểu từ ${formatDateVi(todayIso)}).`,
+                `Check-in date cannot be in the past (earliest: ${formatDateVi(todayIso)}).`
+            );
         }
         if (!outVal || !isValidIsoYmd(outVal)) {
-            return 'Vui lòng chọn ngày trả phòng hợp lệ.';
+            return tx('Vui lòng chọn ngày trả phòng hợp lệ.', 'Please select a valid check-out date.');
         }
         if (outVal <= inVal) {
-            return 'Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm.';
+            return tx(
+                'Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm.',
+                'Check-out date must be at least 1 night after check-in.'
+            );
         }
         return '';
     };
@@ -146,17 +154,26 @@ export default function HeroView({
                     <div className="flex flex-col gap-5">
                         {/* 1. Single Eyebrow across the 3 main landing sections */}
                         <p className="font-mono text-mono-xs uppercase tracking-[0.14em] text-on-surface-subtle">
-                            01 ĐẠI LỘ HOÀNG GIA · HỆ THỐNG LƯU TRÚ 5 SAO
+                            {tx(
+                                '01 ĐẠI LỘ HOÀNG GIA · HỆ THỐNG LƯU TRÚ 5 SAO',
+                                '01 ROYAL BOULEVARD · 5-STAR HOSPITALITY SYSTEM'
+                            )}
                         </p>
 
                         {/* 2. Headline (max 2 lines on desktop) */}
                         <h1 className="font-headline text-[clamp(2.125rem,4.1vw,3.75rem)] leading-[1.12] tracking-[-0.03em] font-semibold text-on-surface pb-1 text-balance">
-                            Kiến trúc nghỉ dưỡng bên vịnh biển tĩnh lặng.
+                            {tx(
+                                'Kiến trúc nghỉ dưỡng bên vịnh biển tĩnh lặng.',
+                                'Architectural serenity by the quiet bay.'
+                            )}
                         </h1>
 
                         {/* 3. Subtext (<= 20 words) */}
                         <p className="font-body text-body-md text-on-surface-muted max-w-[52ch] text-pretty">
-                            Lưu trú chuẩn 5 sao với thủ tục nhận phòng CCCD điện tử và thanh toán VietQR tức thì.
+                            {tx(
+                                'Lưu trú chuẩn 5 sao với thủ tục nhận phòng CCCD điện tử và thanh toán VietQR tức thì.',
+                                'Five-star stays with express digital ID check-in and instant VietQR payments.'
+                            )}
                         </p>
                     </div>
 
@@ -171,7 +188,7 @@ export default function HeroView({
                                 htmlFor={checkInId}
                                 className="font-label text-label-md text-on-surface-muted whitespace-nowrap"
                             >
-                                Ngày nhận phòng
+                                {tx('Ngày nhận phòng', 'Check-in')}
                             </label>
                             <input
                                 id={checkInId}
@@ -190,7 +207,7 @@ export default function HeroView({
                                 htmlFor={checkOutId}
                                 className="font-label text-label-md text-on-surface-muted whitespace-nowrap"
                             >
-                                Ngày trả phòng
+                                {tx('Ngày trả phòng', 'Check-out')}
                             </label>
                             <input
                                 id={checkOutId}
@@ -209,7 +226,7 @@ export default function HeroView({
                                 htmlFor={roomTypeId}
                                 className="font-label text-label-md text-on-surface-muted whitespace-nowrap"
                             >
-                                Hạng phòng
+                                {tx('Hạng phòng', 'Room type')}
                             </label>
                             <select
                                 id={roomTypeId}
@@ -217,7 +234,7 @@ export default function HeroView({
                                 onChange={(e) => updateField('roomType', e.target.value)}
                                 className={`${controlCls} font-body text-[13px] leading-[18px] whitespace-nowrap`}
                             >
-                                <option value="ALL">Tất cả hạng</option>
+                                <option value="ALL">{tx('Tất cả hạng', 'All types')}</option>
                                 <option value="Standard">Standard</option>
                                 <option value="Superior">Superior</option>
                                 <option value="Suite">Suite</option>
@@ -230,7 +247,7 @@ export default function HeroView({
                                 htmlFor={guestsId}
                                 className="font-label text-label-md text-on-surface-muted whitespace-nowrap"
                             >
-                                Số lượng khách
+                                {tx('Số lượng khách', 'Guests')}
                             </label>
                             <select
                                 id={guestsId}
@@ -238,10 +255,10 @@ export default function HeroView({
                                 onChange={(e) => updateField('guests', e.target.value)}
                                 className={`${controlCls} font-mono text-[13px] leading-[18px] tabular-nums whitespace-nowrap`}
                             >
-                                <option value="1">1 khách</option>
-                                <option value="2">2 khách</option>
-                                <option value="4">4 khách</option>
-                                <option value="6">6+ khách</option>
+                                <option value="1">{tx('1 khách', '1 guest')}</option>
+                                <option value="2">{tx('2 khách', '2 guests')}</option>
+                                <option value="4">{tx('4 khách', '4 guests')}</option>
+                                <option value="6">{tx('6+ khách', '6+ guests')}</option>
                             </select>
                         </div>
 
@@ -254,7 +271,7 @@ export default function HeroView({
                                 className="xl:w-auto xl:px-4 px-5 whitespace-nowrap"
                                 leftIcon={<MagnifyingGlass size={16} weight="regular" aria-hidden="true" />}
                             >
-                                Tìm phòng
+                                {tx('Tìm phòng', 'Search')}
                             </Button>
                         </div>
 
@@ -276,7 +293,10 @@ export default function HeroView({
                     <div className="w-full rounded-card overflow-hidden border border-hairline bg-surface-recessed">
                         <img
                             src="/images/hero-resort-ocean.jpg"
-                            alt="Khu nghỉ dưỡng Grand Hotel & Resorts hướng vịnh biển"
+                            alt={tx(
+                                'Khu nghỉ dưỡng Grand Hotel & Resorts hướng vịnh biển',
+                                'Grand Hotel & Resorts oceanfront sanctuary'
+                            )}
                             ref={(el) => {
                                 if (el) el.setAttribute('fetchpriority', 'high');
                             }}
