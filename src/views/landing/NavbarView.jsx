@@ -4,15 +4,12 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { IdentificationCard, List, SignOut } from '@phosphor-icons/react';
-import { BrandMark, Button } from '../../components/ui/index.js';
+import { BrandMark, Button, LanguageSwitcher } from '../../components/ui/index.js';
 import { getAvatarInitials } from '../../utils/avatarUtils.js';
+import { formatCustomerGreeting, getCustomerGreetingPrefix } from '../../utils/displayLabels.js';
+import { LoyaltyTierBadge } from '../common/LoyaltyTierBadge.jsx';
 import { MobileNavDrawer } from './MobileNavDrawer.jsx';
-
-const NAV_LINKS = [
-    { href: '#home', label: 'Trang chủ' },
-    { href: '#rooms', label: 'Phòng nghỉ' },
-    { href: '#amenities', label: 'Tiện ích' },
-];
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function NavbarView({
     currentUser,
@@ -24,6 +21,12 @@ export default function NavbarView({
     onNavigateSection,
     isSubpage = false,
 }) {
+    const { locale, tx } = useI18n();
+    const navLinks = [
+        { href: '#home', label: tx('Trang chủ', 'Home') },
+        { href: '#rooms', label: tx('Phòng nghỉ', 'Rooms') },
+        { href: '#amenities', label: tx('Tiện ích', 'Amenities') },
+    ];
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [activeHash, setActiveHash] = useState(() => {
         if (typeof window !== 'undefined' && window.location.hash) {
@@ -47,6 +50,8 @@ export default function NavbarView({
         currentUser?.avatar || currentUser?.name || currentUser?.fullName || currentUser?.username,
         'U'
     );
+    const greetingPrefix = getCustomerGreetingPrefix(currentUser, locale);
+    const greetingText = formatCustomerGreeting(currentUser, locale);
 
     useEffect(() => {
         if (typeof window === 'undefined') return undefined;
@@ -97,8 +102,8 @@ export default function NavbarView({
                     </a>
 
                     {/* Center: 3 Clean Anchor Links */}
-                    <nav aria-label="Điều hướng chính" className="hidden md:flex items-center gap-8">
-                        {NAV_LINKS.map((link) => {
+                    <nav aria-label={tx('Điều hướng chính', 'Primary navigation')} className="hidden md:flex items-center md:gap-5 lg:gap-8">
+                        {navLinks.map((link) => {
                             const isActive = !isSubpage && activeHash === link.href;
                             return (
                                 <a
@@ -119,25 +124,26 @@ export default function NavbarView({
                         })}
                     </nav>
 
-                    {/* Right (Desktop): Auth-Aware Slot */}
+                    {/* Right (Desktop): Quick Language Switcher + Auth-Aware Slot */}
                     <div id="navUserArea" className="hidden md:flex items-center gap-2.5 shrink-0">
+                        <LanguageSwitcher size="sm" />
                         {isAdmin ? (
                             <>
                                 <Button
                                     variant="primary"
                                     size="md"
                                     onClick={onEnterAdmin}
-                                    title="Vào bảng điều khiển quản trị"
+                                    title={tx('Vào bảng điều khiển quản trị', 'Open admin dashboard')}
                                 >
-                                    Vào quản trị
+                                    {tx('Vào quản trị', 'Admin')}
                                 </Button>
                                 <Button
                                     variant="secondary"
                                     size="md"
                                     onClick={onLogout}
-                                    title="Đăng xuất khỏi hệ thống"
+                                    title={tx('Đăng xuất khỏi hệ thống', 'Sign out')}
                                 >
-                                    Đăng xuất
+                                    {tx('Đăng xuất', 'Sign out')}
                                 </Button>
                             </>
                         ) : currentUser ? (
@@ -145,36 +151,46 @@ export default function NavbarView({
                                 <button
                                     type="button"
                                     onClick={onOpenCustomerProfile}
-                                    title="Bấm để xem và cập nhật hồ sơ CCCD"
+                                    title={tx(
+                                        `${greetingText} — Bấm để xem và cập nhật hồ sơ CCCD`,
+                                        `${greetingText} — Click to view and update ID profile`
+                                    )}
                                     className="min-h-[44px] px-2.5 rounded-control border border-hairline bg-surface hover:bg-surface-recessed inline-flex items-center gap-2.5 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                 >
                                     <span className="w-7 h-7 rounded-control bg-primary-soft border border-primary-border text-primary font-mono text-mono-xs font-semibold flex items-center justify-center shrink-0">
                                         {initials}
                                     </span>
-                                    <span className="font-label text-label-md text-on-surface max-w-[140px] truncate">
-                                        {currentUser.name}
+                                    <span className="font-label text-label-md text-on-surface max-w-[190px] lg:max-w-[260px] xl:max-w-[320px] truncate">
+                                        <span className="text-on-surface-muted font-normal">{greetingPrefix} </span>
+                                        <span className="font-semibold text-on-surface">{currentUser.name}</span>
                                     </span>
+                                    {currentUser.loyaltyTier && currentUser.loyaltyTier !== 'NEW' && (
+                                        <LoyaltyTierBadge
+                                            tier={currentUser.loyaltyTier}
+                                            short
+                                        />
+                                    )}
                                     <IdentificationCard
                                         size={16}
                                         weight="fill"
                                         className="text-primary shrink-0"
-                                        aria-label="Đã định danh CCCD"
+                                        aria-label={tx('Đã định danh CCCD', 'ID verified')}
                                     />
                                 </button>
                                 <Button
                                     variant="secondary"
                                     size="md"
                                     onClick={onOpenMyBookings}
-                                    title="Xem đơn đặt phòng của tôi"
+                                    title={tx('Xem đơn đặt phòng của tôi', 'View my bookings')}
                                 >
-                                    Đơn của tôi
+                                    {tx('Đơn của tôi', 'My Bookings')}
                                 </Button>
                                 <Button
                                     variant="secondary"
                                     size="icon"
                                     onClick={onLogout}
-                                    aria-label="Đăng xuất"
-                                    title="Đăng xuất"
+                                    aria-label={tx('Đăng xuất', 'Sign out')}
+                                    title={tx('Đăng xuất', 'Sign out')}
                                 >
                                     <SignOut size={18} weight="regular" aria-hidden="true" />
                                 </Button>
@@ -185,32 +201,39 @@ export default function NavbarView({
                                 size="md"
                                 onClick={() => onOpenAuthModal?.()}
                             >
-                                Đăng nhập
+                                {tx('Đăng nhập', 'Sign in')}
                             </Button>
                         )}
                     </div>
 
-                    {/* Right (Mobile < 768px): Compact Primary Action + Drawer Trigger (>= 44px touch targets) */}
-                    <div className="flex md:hidden items-center gap-2 shrink-0">
+                    {/* Right (Mobile < 768px): Quick Language Toggle + Primary Action + Drawer Trigger */}
+                    <div className="flex md:hidden items-center gap-1.5 shrink-0">
+                        <LanguageSwitcher size="sm" showIcon={false} />
                         {isAdmin ? (
                             <Button
                                 variant="primary"
                                 size="md"
-                                className="px-3.5"
+                                className="px-3"
                                 onClick={onEnterAdmin}
                             >
-                                Quản trị
+                                {tx('Quản trị', 'Admin')}
                             </Button>
                         ) : currentUser ? (
                             <button
                                 type="button"
                                 onClick={onOpenCustomerProfile}
-                                aria-label={`Hồ sơ khách hàng ${currentUser.name}`}
+                                aria-label={tx(
+                                    `${greetingText} — Hồ sơ khách hàng`,
+                                    `${greetingText} — Guest profile`
+                                )}
                                 className="min-h-[44px] px-2 rounded-control border border-hairline bg-surface hover:bg-surface-recessed inline-flex items-center gap-1.5 cursor-pointer"
                             >
                                 <span className="w-7 h-7 rounded-control bg-primary-soft border border-primary-border text-primary font-mono text-mono-xs font-semibold flex items-center justify-center">
                                     {initials}
                                 </span>
+                                {currentUser.loyaltyTier && currentUser.loyaltyTier !== 'NEW' && (
+                                    <LoyaltyTierBadge tier={currentUser.loyaltyTier} short />
+                                )}
                                 <IdentificationCard
                                     size={16}
                                     weight="fill"
@@ -222,10 +245,10 @@ export default function NavbarView({
                             <Button
                                 variant="primary"
                                 size="md"
-                                className="px-3.5"
+                                className="px-3"
                                 onClick={() => onOpenAuthModal?.()}
                             >
-                                Đăng nhập
+                                {tx('Đăng nhập', 'Sign in')}
                             </Button>
                         )}
 
@@ -233,7 +256,7 @@ export default function NavbarView({
                             ref={menuBtnRef}
                             type="button"
                             onClick={() => setIsDrawerOpen(true)}
-                            aria-label="Mở menu điều hướng"
+                            aria-label={tx('Mở menu điều hướng', 'Open navigation menu')}
                             aria-expanded={isDrawerOpen}
                             aria-controls="mobile-nav-drawer"
                             className="w-[44px] h-[44px] min-h-[44px] min-w-[44px] rounded-control border border-hairline bg-surface text-on-surface hover:bg-surface-recessed flex items-center justify-center transition-colors duration-150 cursor-pointer"
@@ -248,7 +271,7 @@ export default function NavbarView({
                 isOpen={isDrawerOpen}
                 onClose={handleCloseDrawer}
                 menuBtnRef={menuBtnRef}
-                navLinks={NAV_LINKS}
+                navLinks={navLinks}
                 activeHash={activeHash}
                 isSubpage={isSubpage}
                 onNavSelect={handleNavSelect}
