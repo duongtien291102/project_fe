@@ -13,6 +13,7 @@ import {
 } from '@phosphor-icons/react';
 import { formatVND } from '../../../models/TransactionModel.js';
 import { Button, EmptyState, StatusPill } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export function buildDashboardMatrix({
     availableYears,
@@ -99,6 +100,7 @@ export function DashboardMatrixTable({
     grandADR,
     onExportExcel,
 }) {
+    const { isEn, dateLocaleTag, tx } = useI18n();
     return (
         <section className="bg-surface border border-hairline rounded-card overflow-hidden">
             <div className="px-5 py-4 border-b border-hairline flex flex-wrap items-center justify-between gap-3">
@@ -106,10 +108,14 @@ export function DashboardMatrixTable({
                     <Table size={20} weight="regular" className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
                     <div>
                         <h3 className="font-headline text-[17px] leading-[24px] font-semibold text-on-surface">
-                            Bảng ma trận doanh thu 12 tháng &amp; tăng trưởng lũy kế
+                            {tx('Bảng ma trận doanh thu 12 tháng & tăng trưởng lũy kế', '12-Month Revenue Matrix & Cumulative Growth')}
                         </h3>
                         <p className="font-body text-[13px] text-on-surface-muted mt-0.5">
-                            Đối soát chi tiết từng tháng qua các năm {availableYears.join(', ')} và chỉ số vận hành ({focusYear})
+                            {tx(
+                                'Đối soát chi tiết từng tháng qua các năm {years} và chỉ số vận hành ({focus})',
+                                'Monthly comparison across {years} and operating metrics ({focus})',
+                                { years: availableYears.join(', '), focus: focusYear }
+                            )}
                         </p>
                     </div>
                 </div>
@@ -120,7 +126,7 @@ export function DashboardMatrixTable({
                     leftIcon={<FileXls size={16} weight="regular" aria-hidden="true" />}
                     onClick={() => onExportExcel?.('summary')}
                 >
-                    Xuất bảng Excel
+                    {tx('Xuất bảng Excel', 'Export Excel')}
                 </Button>
             </div>
 
@@ -129,7 +135,7 @@ export function DashboardMatrixTable({
                     <thead>
                         <tr className="bg-surface-recessed border-b border-hairline">
                             <th className="sticky left-0 z-10 bg-surface-recessed border-r border-hairline px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
-                                Tháng
+                                {tx('Tháng', 'Month')}
                             </th>
                             {availableYears.map((y) => (
                                 <th
@@ -138,20 +144,23 @@ export function DashboardMatrixTable({
                                         y === focusYear ? 'text-primary' : 'text-on-surface-muted'
                                     }`}
                                 >
-                                    Doanh thu {y}
+                                    {tx('Doanh thu {y}', 'Revenue {y}', { y })}
                                 </th>
                             ))}
                             <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
-                                Tăng trưởng {String(focusYear).slice(-2)} vs {String(prevFocusYear).slice(-2)}
+                                {tx('Tăng trưởng {curr} vs {prev}', 'Growth {curr} vs {prev}', {
+                                    curr: String(focusYear).slice(-2),
+                                    prev: String(prevFocusYear).slice(-2),
+                                })}
                             </th>
                             <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
-                                Đêm phòng ({focusYear})
+                                {tx('Đêm phòng ({y})', 'Room nights ({y})', { y: focusYear })}
                             </th>
                             <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
-                                Lấp đầy
+                                {tx('Lấp đầy', 'Occupancy')}
                             </th>
                             <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right whitespace-nowrap">
-                                Giá TB ADR ({focusYear})
+                                {tx('Giá TB ADR ({y})', 'Avg ADR ({y})', { y: focusYear })}
                             </th>
                         </tr>
                     </thead>
@@ -165,7 +174,9 @@ export function DashboardMatrixTable({
                                 >
                                     <td className="sticky left-0 z-10 bg-surface border-r border-hairline px-4 py-3 font-label text-label-md font-semibold text-on-surface whitespace-nowrap">
                                         <span className={dimCls}>
-                                            Tháng {row.month < 10 ? '0' + row.month : row.month}
+                                            {isEn
+                                                ? `Month ${row.month < 10 ? '0' + row.month : row.month}`
+                                                : `Tháng ${row.month < 10 ? '0' + row.month : row.month}`}
                                         </span>
                                     </td>
                                     {availableYears.map((y) => (
@@ -186,7 +197,7 @@ export function DashboardMatrixTable({
                                     <td
                                         className={`px-4 py-3 font-mono text-mono-md text-on-surface-muted tabular-nums text-right whitespace-nowrap ${dimCls}`}
                                     >
-                                        {row.nights.toLocaleString('vi-VN')} đêm
+                                        {tx('{n} đêm', '{n} nights', { n: row.nights.toLocaleString(dateLocaleTag) })}
                                     </td>
                                     <td
                                         className={`px-4 py-3 font-mono text-mono-md text-on-surface-muted tabular-nums text-right whitespace-nowrap ${dimCls}`}
@@ -204,7 +215,7 @@ export function DashboardMatrixTable({
 
                         <tr className="bg-surface-recessed border-t border-hairline font-semibold">
                             <td className="sticky left-0 z-10 bg-surface-recessed border-r border-hairline px-4 py-3.5 font-mono text-mono-xs uppercase tracking-wider text-on-surface whitespace-nowrap">
-                                Tổng cộng cả năm
+                                {tx('Tổng cộng cả năm', 'Full-year total')}
                             </td>
                             {availableYears.map((y) => (
                                 <td
@@ -220,7 +231,7 @@ export function DashboardMatrixTable({
                                 {renderGrowthBadge(grandGrowth)}
                             </td>
                             <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap">
-                                {grandNightsFocus.toLocaleString('vi-VN')} đêm
+                                {tx('{n} đêm', '{n} nights', { n: grandNightsFocus.toLocaleString(dateLocaleTag) })}
                             </td>
                             <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface tabular-nums text-right whitespace-nowrap">
                                 {grandOccFocus}%
@@ -241,11 +252,12 @@ export function DashboardRecentBookingsTable({
     canViewRev,
     onNavigateTab,
 }) {
+    const { tx } = useI18n();
     return (
         <section className="bg-surface border border-hairline rounded-card overflow-hidden">
             <div className="px-5 py-4 border-b border-hairline flex flex-wrap items-center justify-between gap-3">
                 <h3 className="font-headline text-[17px] leading-[24px] font-semibold text-on-surface">
-                    5 đơn đặt phòng gần nhất &amp; đối soát CCCD
+                    {tx('5 đơn đặt phòng gần nhất & đối soát CCCD', '5 Most Recent Bookings & ID Verification')}
                 </h3>
                 <Button
                     variant="secondary"
@@ -253,7 +265,7 @@ export function DashboardRecentBookingsTable({
                     rightIcon={<ArrowRight size={15} weight="regular" aria-hidden="true" />}
                     onClick={() => onNavigateTab('bookings-management')}
                 >
-                    Xem tất cả đơn đặt
+                    {tx('Xem tất cả đơn đặt', 'View all bookings')}
                 </Button>
             </div>
 
@@ -261,9 +273,9 @@ export function DashboardRecentBookingsTable({
                 <EmptyState
                     compact
                     icon={CalendarBlank}
-                    title="Chưa có đơn đặt phòng nào"
-                    description="Đơn đặt phòng mới từ khách hàng hoặc lễ tân sẽ hiển thị tại đây theo thời gian thực."
-                    actionLabel="Mở quản lý đặt phòng"
+                    title={tx('Chưa có đơn đặt phòng nào', 'No bookings yet')}
+                    description={tx('Đơn đặt phòng mới từ khách hàng hoặc lễ tân sẽ hiển thị tại đây theo thời gian thực.', 'New online and walk-in bookings will appear here in real time.')}
+                    actionLabel={tx('Mở quản lý đặt phòng', 'Open bookings')}
                     onAction={() => onNavigateTab('bookings-management')}
                 />
             ) : (
@@ -272,29 +284,29 @@ export function DashboardRecentBookingsTable({
                         <thead>
                             <tr className="bg-surface-recessed border-b border-hairline">
                                 <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
-                                    Mã đơn
+                                    {tx('Mã đơn', 'Booking ID')}
                                 </th>
                                 <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
-                                    Khách hàng &amp; CCCD
+                                    {tx('Khách hàng & CCCD', 'Guest & ID')}
                                 </th>
                                 <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
-                                    Phòng
+                                    {tx('Phòng', 'Room')}
                                 </th>
                                 {canViewRev && (
                                     <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
-                                        Tổng tiền
+                                        {tx('Tổng tiền', 'Total')}
                                     </th>
                                 )}
                                 {canViewRev && (
                                     <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
-                                        Đã thu
+                                        {tx('Đã thu', 'Paid')}
                                     </th>
                                 )}
                                 <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
-                                    Trạng thái
+                                    {tx('Trạng thái', 'Status')}
                                 </th>
                                 <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
-                                    Thao tác
+                                    {tx('Thao tác', 'Action')}
                                 </th>
                             </tr>
                         </thead>
@@ -312,11 +324,11 @@ export function DashboardRecentBookingsTable({
                                             {b.customerName}
                                         </div>
                                         <div className="font-mono text-mono-xs text-on-surface-subtle tabular-nums mt-0.5">
-                                            CCCD: {b.cccd || '---'}
+                                            {tx('CCCD', 'ID')}: {b.cccd || '---'}
                                         </div>
                                     </td>
                                     <td className="px-4 py-3.5 font-mono text-mono-md text-on-surface-muted tabular-nums whitespace-nowrap">
-                                        Phòng {b.roomId}
+                                        {tx('Phòng {room}', 'Room {room}', { room: b.roomId })}
                                     </td>
                                     {canViewRev && (
                                         <td className="px-4 py-3.5 font-mono text-mono-md font-semibold text-on-surface tabular-nums text-right whitespace-nowrap">
@@ -331,7 +343,7 @@ export function DashboardRecentBookingsTable({
                                             {(Number(b.depositAmount) || 0) > (Number(b.paidAmount) || 0) &&
                                                 b.status === 'Chờ xác nhận thanh toán' && (
                                                     <div className="font-mono text-[11px] text-status-pending-text tabular-nums mt-0.5">
-                                                        Chờ duyệt {formatVND(b.depositAmount)}
+                                                        {tx('Chờ duyệt {amt}', 'Pending {amt}', { amt: formatVND(b.depositAmount) })}
                                                     </div>
                                                 )}
                                         </td>
@@ -345,7 +357,7 @@ export function DashboardRecentBookingsTable({
                                             size="sm"
                                             onClick={() => onNavigateTab('bookings-management')}
                                         >
-                                            Chi tiết
+                                            {tx('Chi tiết', 'Details')}
                                         </Button>
                                     </td>
                                 </tr>
