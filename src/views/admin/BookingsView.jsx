@@ -15,6 +15,7 @@ import { Button, EmptyState } from '../../components/ui/index.js';
 import PaginationView from '../common/PaginationView.jsx';
 import BookingsDesktopTable from './bookings/BookingsDesktopTable.jsx';
 import BookingsMobileCards from './bookings/BookingsMobileCards.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function BookingsView({
     bookings = [],
@@ -29,6 +30,7 @@ export default function BookingsView({
     onOpenChangeRoomModal,
     onCancelBooking,
 }) {
+    const { tx } = useI18n();
     const PAGE_SIZE = 10;
     const [searchVal, setSearchVal] = useState('');
     const [statusFilter, setStatusFilter] = useState('ALL');
@@ -159,7 +161,7 @@ export default function BookingsView({
                 >
                     <div className="flex items-center gap-2.5 text-status-occupied-text font-body text-body-sm">
                         <WarningCircle size={18} weight="fill" className="shrink-0" aria-hidden="true" />
-                        <span>Không thể cập nhật danh sách đơn đặt phòng mới nhất từ máy chủ.</span>
+                        <span>{tx('Không thể cập nhật danh sách đơn đặt phòng mới nhất từ máy chủ.', 'Unable to refresh the latest bookings from the server.')}</span>
                     </div>
                     {onRetry && (
                         <Button
@@ -169,7 +171,7 @@ export default function BookingsView({
                             leftIcon={<ArrowsClockwise size={15} weight="regular" aria-hidden="true" />}
                             onClick={handleRetry}
                         >
-                            Thử lại
+                            {tx('Thử lại', 'Retry')}
                         </Button>
                     )}
                 </div>
@@ -185,8 +187,9 @@ export default function BookingsView({
                         aria-hidden="true"
                     />
                     <span className="font-body text-body-sm text-on-surface">
-                        Có <strong className="font-mono tabular-nums">{pendingDepositCount}</strong>{' '}
-                        đơn đặt phòng đang chờ xác nhận tiền cọc từ sổ cái.
+                        {tx('Có ', 'There are ')}
+                        <strong className="font-mono tabular-nums">{pendingDepositCount}</strong>{' '}
+                        {tx('đơn đặt phòng đang chờ xác nhận tiền cọc từ sổ cái.', 'bookings awaiting deposit verification in the ledger.')}
                     </span>
                 </div>
             )}
@@ -203,8 +206,8 @@ export default function BookingsView({
                         />
                         <input
                             type="text"
-                            aria-label="Tìm kiếm đơn đặt phòng"
-                            placeholder="Tìm mã đơn, tên khách, SĐT, CCCD, phòng..."
+                            aria-label={tx('Tìm kiếm đơn đặt phòng', 'Search bookings')}
+                            placeholder={tx('Tìm mã đơn, tên khách, SĐT, CCCD, phòng...', 'Search booking ID, guest, phone, ID, room...')}
                             value={searchVal}
                             onChange={(e) => setSearchVal(e.target.value)}
                             className="min-h-[44px] w-full rounded-control border border-hairline bg-surface pl-10 pr-3.5 font-body text-body-sm text-on-surface placeholder:text-on-surface-subtle focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
@@ -212,21 +215,21 @@ export default function BookingsView({
                     </div>
 
                     <select
-                        aria-label="Lọc theo trạng thái đơn"
+                        aria-label={tx('Lọc theo trạng thái đơn', 'Filter by booking status')}
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
                         className="min-h-[44px] w-full sm:w-auto sm:min-w-[210px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
-                        <option value="ALL">Tất cả trạng thái ({bookings.length})</option>
-                        <option value="Đang giữ chỗ">Đang giữ chỗ ({statusCounts.holding})</option>
+                        <option value="ALL">{tx('Tất cả trạng thái ({n})', 'All statuses ({n})', { n: bookings.length })}</option>
+                        <option value="Đang giữ chỗ">{tx('Đang giữ chỗ ({n})', 'Holding ({n})', { n: statusCounts.holding })}</option>
                         <option value="Chờ xác nhận thanh toán">
-                            Chờ xác nhận thanh toán ({statusCounts.pendingPayment})
+                            {tx('Chờ xác nhận thanh toán ({n})', 'Awaiting payment verification ({n})', { n: statusCounts.pendingPayment })}
                         </option>
-                        <option value="Chờ check-in">Chờ check-in ({statusCounts.pendingCheckIn})</option>
-                        <option value="Đã check-in">Đã check-in ({statusCounts.checkedIn})</option>
-                        <option value="Đã hoàn thành">Đã hoàn thành ({statusCounts.completed})</option>
-                        <option value="Hết hạn giữ chỗ">Hết hạn giữ chỗ ({statusCounts.expiredHold})</option>
-                        <option value="Đã hủy">Đã hủy ({statusCounts.cancelled})</option>
+                        <option value="Chờ check-in">{tx('Chờ check-in ({n})', 'Pending check-in ({n})', { n: statusCounts.pendingCheckIn })}</option>
+                        <option value="Đã check-in">{tx('Đã check-in ({n})', 'Checked in ({n})', { n: statusCounts.checkedIn })}</option>
+                        <option value="Đã hoàn thành">{tx('Đã hoàn thành ({n})', 'Completed ({n})', { n: statusCounts.completed })}</option>
+                        <option value="Hết hạn giữ chỗ">{tx('Hết hạn giữ chỗ ({n})', 'Hold expired ({n})', { n: statusCounts.expiredHold })}</option>
+                        <option value="Đã hủy">{tx('Đã hủy ({n})', 'Cancelled ({n})', { n: statusCounts.cancelled })}</option>
                     </select>
                 </div>
 
@@ -238,7 +241,7 @@ export default function BookingsView({
                         onClick={onQuickWalkInBooking}
                         className="w-full sm:w-auto"
                     >
-                        Tạo đơn Walk-in
+                        {tx('Tạo đơn Walk-in', 'New walk-in')}
                     </Button>
                 )}
             </div>
@@ -248,8 +251,8 @@ export default function BookingsView({
                 <div className="bg-surface border border-hairline rounded-card p-6">
                     <EmptyState
                         icon={WarningCircle}
-                        title="Không thể tải danh sách đơn đặt phòng"
-                        description="Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại."
+                        title={tx('Không thể tải danh sách đơn đặt phòng', 'Unable to load bookings')}
+                        description={tx('Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại.', 'A server connection error occurred. Please try again.')}
                         action={
                             onRetry ? (
                                 <Button
@@ -259,7 +262,7 @@ export default function BookingsView({
                                     leftIcon={<ArrowsClockwise size={16} weight="regular" aria-hidden="true" />}
                                     onClick={handleRetry}
                                 >
-                                    Thử lại
+                                    {tx('Thử lại', 'Retry')}
                                 </Button>
                             ) : undefined
                         }
@@ -317,7 +320,7 @@ export default function BookingsView({
                             isLoadingMore={isLoadingMore}
                             viewMode={viewMode}
                             onToggleViewMode={setViewMode}
-                            itemLabel="đơn đặt phòng"
+                            itemLabel={tx('đơn đặt phòng', 'bookings')}
                         />
                     </div>
                 </div>
