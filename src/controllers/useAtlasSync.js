@@ -48,6 +48,10 @@ export function useAtlasSync({
     setAuditLogs,
     setAuditLogsError,
     setIsLoadingAuditLogs,
+    setCustomers,
+    setCustomersKpi,
+    setCustomersError,
+    setIsLoadingCustomers,
     setLastSyncedAt,
     setIsSyncing,
     setAdminTab,
@@ -300,6 +304,23 @@ export function useAtlasSync({
         }
     };
 
+    const fetchCustomers = async (params = {}) => {
+        setIsLoadingCustomers(true);
+        try {
+            const res = await ApiService.getCustomers(params);
+            if (res?.ok && res.data) {
+                setCustomers(Array.isArray(res.data.items) ? res.data.items : []);
+                setCustomersKpi(res.data.kpi || null);
+                setCustomersError(false);
+                return res.data;
+            }
+            setCustomersError(true);
+            return null;
+        } finally {
+            setIsLoadingCustomers(false);
+        }
+    };
+
     const retryRoomsAndBookings = async () => {
         await syncLight();
     };
@@ -311,6 +332,7 @@ export function useAtlasSync({
         fetchTransactionsPaged,
         fetchSagas,
         fetchAuditLogs,
+        fetchCustomers,
         retryRoomsAndBookings
     };
 }
