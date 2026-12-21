@@ -1,8 +1,10 @@
 import React, { useId, useState } from 'react';
 import { Eye, EyeSlash, SignIn } from '@phosphor-icons/react';
 import { Button, FormField, FormInput } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export function LoginForm({ isSubmitting, onSubmit }) {
+    const { tx } = useI18n();
     const loginPassId = useId();
     const [loginUsername, setLoginUsername] = useState('');
     const [loginPassword, setLoginPassword] = useState('');
@@ -19,11 +21,14 @@ export function LoginForm({ isSubmitting, onSubmit }) {
     return (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <FormField
-                label="Tên đăng nhập, Email hoặc Số CCCD"
+                label={tx('Tên đăng nhập, Email hoặc Số CCCD', 'Username, Email, or ID Number')}
                 required
                 inputProps={{
                     type: 'text',
-                    placeholder: 'Nhập tên đăng nhập, email hoặc số CCCD',
+                    placeholder: tx(
+                        'Nhập tên đăng nhập, email hoặc số CCCD',
+                        'Enter username, email, or ID number'
+                    ),
                     autoComplete: 'username',
                     value: loginUsername,
                     onChange: (e) => setLoginUsername(e.target.value),
@@ -31,14 +36,14 @@ export function LoginForm({ isSubmitting, onSubmit }) {
                 }}
             />
 
-            <FormField id={loginPassId} label="Mật khẩu" required>
+            <FormField id={loginPassId} label={tx('Mật khẩu', 'Password')} required>
                 <div className="relative">
                     <FormInput
                         id={loginPassId}
                         type={showLoginPassword ? 'text' : 'password'}
                         required
                         autoComplete="current-password"
-                        placeholder="Nhập mật khẩu"
+                        placeholder={tx('Nhập mật khẩu', 'Enter password')}
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
                         className="pr-11"
@@ -46,7 +51,11 @@ export function LoginForm({ isSubmitting, onSubmit }) {
                     <button
                         type="button"
                         onClick={() => setShowLoginPassword((prev) => !prev)}
-                        aria-label={showLoginPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                        aria-label={
+                            showLoginPassword
+                                ? tx('Ẩn mật khẩu', 'Hide password')
+                                : tx('Hiện mật khẩu', 'Show password')
+                        }
                         className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-[8px] flex items-center justify-center text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface transition-colors cursor-pointer"
                     >
                         {showLoginPassword ? (
@@ -67,7 +76,7 @@ export function LoginForm({ isSubmitting, onSubmit }) {
                     loading={isSubmitting}
                     leftIcon={<SignIn size={18} weight="regular" aria-hidden="true" />}
                 >
-                    Đăng nhập vào hệ thống
+                    {tx('Đăng nhập vào hệ thống', 'Sign in')}
                 </Button>
             </div>
         </form>
