@@ -3,6 +3,8 @@
  * Trả về kết quả có cấu trúc để hiển thị lỗi inline, không dùng hộp thoại trình duyệt.
  */
 
+import { tr } from '../../i18n/localeStore.js';
+
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_CCCD_FILE_BYTES = 2 * 1024 * 1024; // 2MB
 
@@ -13,18 +15,18 @@ const MAX_CCCD_FILE_BYTES = 2 * 1024 * 1024; // 2MB
  */
 function validateImageFile(file) {
     if (!file) {
-        return { ok: false, error: 'Chưa chọn tệp ảnh.' };
+        return { ok: false, error: tr('Chưa chọn tệp ảnh.', 'No image file selected.') };
     }
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
         return {
             ok: false,
-            error: 'Định dạng ảnh không hợp lệ. Vui lòng chọn ảnh JPG, PNG hoặc WEBP.',
+            error: tr('Định dạng ảnh không hợp lệ. Vui lòng chọn ảnh JPG, PNG hoặc WEBP.', 'Invalid image format. Please choose a JPG, PNG, or WEBP file.'),
         };
     }
     if (file.size > MAX_CCCD_FILE_BYTES) {
         return {
             ok: false,
-            error: 'Dung lượng ảnh vượt quá 2MB. Vui lòng chọn ảnh nhẹ hơn.',
+            error: tr('Dung lượng ảnh vượt quá 2MB. Vui lòng chọn ảnh nhẹ hơn.', 'Image exceeds 2MB. Please choose a smaller file.'),
         };
     }
     return { ok: true, error: null };
@@ -58,14 +60,14 @@ function readValidatedImageFile(file) {
             resolve({
                 ok: false,
                 dataUrl: null,
-                error: 'Không thể đọc tệp ảnh. Vui lòng thử lại.',
+                error: tr('Không thể đọc tệp ảnh. Vui lòng thử lại.', 'Unable to read image file. Please try again.'),
             });
         };
         reader.onabort = () => {
             resolve({
                 ok: false,
                 dataUrl: null,
-                error: 'Quá trình đọc tệp ảnh đã bị hủy.',
+                error: tr('Quá trình đọc tệp ảnh đã bị hủy.', 'Image reading was aborted.'),
             });
         };
         reader.readAsDataURL(file);
