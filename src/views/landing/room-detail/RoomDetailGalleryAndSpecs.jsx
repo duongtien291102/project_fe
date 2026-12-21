@@ -15,8 +15,11 @@ import { formatVND } from '../../../models/TransactionModel.js';
 import { getRoomDescription } from '../../../utils/roomUtils.js';
 import { Button } from '../../../components/ui/index.js';
 import { DetailRoomCalendar } from './DetailRoomCalendar.jsx';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
+import { translateRoomMetaText } from '../../../i18n/domainTranslations.js';
 
 export function RoomDetailPhoto({ src, alt, className = '' }) {
+    const { tx } = useI18n();
     const [hasError, setHasError] = useState(false);
 
     useEffect(() => {
@@ -31,7 +34,7 @@ export function RoomDetailPhoto({ src, alt, className = '' }) {
             >
                 <Buildings size={36} weight="regular" aria-hidden="true" />
                 <span className="font-mono text-mono-xs uppercase tracking-[0.08em]">
-                    Ảnh kiến trúc phòng
+                    {tx('Ảnh kiến trúc phòng', 'Room photography')}
                 </span>
             </div>
         );
@@ -61,13 +64,14 @@ export function RoomDetailGalleryAndSpecs({
     onSelectRange,
     onAvailabilityChange,
 }) {
+    const { locale, tx } = useI18n();
     return (
         <div className="lg:col-span-7 flex flex-col gap-8">
             {/* Hero Photo */}
             <div className="bg-surface border border-hairline rounded-card overflow-hidden shadow-card">
                 <RoomDetailPhoto
                     src={room.image}
-                    alt={`${room.name} - Phòng ${room.id}`}
+                    alt={`${room.name} - ${tx('Phòng', 'Room')} ${room.id}`}
                     className="w-full aspect-[16/10] object-cover"
                 />
             </div>
@@ -76,7 +80,7 @@ export function RoomDetailGalleryAndSpecs({
             <div className="bg-surface border border-hairline rounded-card p-6 md:p-8 shadow-card flex flex-col gap-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="font-mono text-mono-xs uppercase tracking-[0.12em] text-on-surface-subtle tabular-nums">
-                        PHÒNG {room.id} · {room.type}
+                        {tx('PHÒNG', 'ROOM')} {room.id} · {room.type}
                     </span>
                     {statusBadge}
                 </div>
@@ -90,7 +94,7 @@ export function RoomDetailGalleryAndSpecs({
                 </h1>
 
                 <p className="font-body text-body-md text-on-surface-muted text-pretty">
-                    {getRoomDescription(room)}
+                    {getRoomDescription(room, {}, locale)}
                 </p>
 
                 {/* 4 Architectural Specs */}
@@ -98,17 +102,17 @@ export function RoomDetailGalleryAndSpecs({
                     <div className="bg-canvas border border-hairline rounded-control p-3.5 flex flex-col gap-1.5">
                         <span className="inline-flex items-center gap-1.5 font-mono text-mono-xs uppercase text-on-surface-subtle">
                             <Bed size={15} weight="regular" aria-hidden="true" />
-                            Giường
+                            {tx('Giường', 'Beds')}
                         </span>
                         <span className="font-label text-body-sm font-medium text-on-surface">
-                            {room.beds || '1 Giường King'}
+                            {translateRoomMetaText(room.beds || '1 Giường King', locale)}
                         </span>
                     </div>
 
                     <div className="bg-canvas border border-hairline rounded-control p-3.5 flex flex-col gap-1.5">
                         <span className="inline-flex items-center gap-1.5 font-mono text-mono-xs uppercase text-on-surface-subtle">
                             <Ruler size={15} weight="regular" aria-hidden="true" />
-                            Diện tích
+                            {tx('Diện tích', 'Area')}
                         </span>
                         <span className="font-mono text-body-sm font-medium text-on-surface tabular-nums">
                             {room.size || '42 m²'}
@@ -118,20 +122,20 @@ export function RoomDetailGalleryAndSpecs({
                     <div className="bg-canvas border border-hairline rounded-control p-3.5 flex flex-col gap-1.5">
                         <span className="inline-flex items-center gap-1.5 font-mono text-mono-xs uppercase text-on-surface-subtle">
                             <Users size={15} weight="regular" aria-hidden="true" />
-                            Sức chứa
+                            {tx('Sức chứa', 'Capacity')}
                         </span>
                         <span className="font-mono text-body-sm font-medium text-on-surface tabular-nums">
-                            Tối đa {maxGuests} khách
+                            {tx(`Tối đa ${maxGuests} khách`, `Up to ${maxGuests} guests`)}
                         </span>
                     </div>
 
                     <div className="bg-canvas border border-hairline rounded-control p-3.5 flex flex-col gap-1.5">
                         <span className="inline-flex items-center gap-1.5 font-mono text-mono-xs uppercase text-on-surface-subtle">
                             <Compass size={15} weight="regular" aria-hidden="true" />
-                            Hướng nhìn
+                            {tx('Hướng nhìn', 'View')}
                         </span>
                         <span className="font-label text-body-sm font-medium text-on-surface">
-                            {room.view || 'Hướng biển'}
+                            {translateRoomMetaText(room.view || 'Hướng biển', locale)}
                         </span>
                     </div>
                 </div>
@@ -141,10 +145,13 @@ export function RoomDetailGalleryAndSpecs({
             <div className="bg-surface border border-hairline rounded-card p-6 md:p-8 shadow-card flex flex-col gap-5">
                 <div className="flex flex-col gap-1">
                     <h2 className="font-headline text-title-md text-on-surface">
-                        Tiện nghi &amp; Đặc quyền lưu trú
+                        {tx('Tiện nghi & Đặc quyền lưu trú', 'Amenities & Privileges')}
                     </h2>
                     <p className="font-body text-body-sm text-on-surface-muted">
-                        Trang bị tiêu chuẩn 5 sao đi kèm trong suốt thời gian nghỉ dưỡng tại Phòng {room.id}.
+                        {tx(
+                            `Trang bị tiêu chuẩn 5 sao đi kèm trong suốt thời gian nghỉ dưỡng tại Phòng ${room.id}.`,
+                            `Five-star standard amenities included throughout your stay in Room ${room.id}.`
+                        )}
                     </p>
                 </div>
 
@@ -165,10 +172,13 @@ export function RoomDetailGalleryAndSpecs({
             <div className="bg-surface border border-hairline rounded-card p-6 md:p-8 shadow-card flex flex-col gap-5">
                 <div className="flex flex-col gap-1">
                     <h2 className="font-headline text-title-md text-on-surface">
-                        Dịch vụ nâng cao tùy chọn
+                        {tx('Dịch vụ nâng cao tùy chọn', 'Optional Add-on Services')}
                     </h2>
                     <p className="font-body text-body-sm text-on-surface-muted">
-                        Quý khách có thể chọn thêm các dịch vụ này ở bước xác nhận đặt phòng tiếp theo.
+                        {tx(
+                            'Quý khách có thể chọn thêm các dịch vụ này ở bước xác nhận đặt phòng tiếp theo.',
+                            'You can select these add-ons in the next booking confirmation step.'
+                        )}
                     </p>
                 </div>
 
@@ -194,10 +204,13 @@ export function RoomDetailGalleryAndSpecs({
             <div className="bg-surface border border-hairline rounded-card p-4 sm:p-6 md:p-8 shadow-card flex flex-col gap-4">
                 <div className="flex flex-col gap-1">
                     <h2 className="font-headline text-title-md text-on-surface">
-                        Lịch trống trực tiếp theo tháng
+                        {tx('Lịch trống trực tiếp theo tháng', 'Live Monthly Availability')}
                     </h2>
                     <p className="font-body text-body-sm text-on-surface-muted">
-                        Chọn trực tiếp ngày nhận và ngày trả phòng trên lịch để kiểm tra tình trạng phòng thực tế từ máy chủ.
+                        {tx(
+                            'Chọn trực tiếp ngày nhận và ngày trả phòng trên lịch để kiểm tra tình trạng phòng thực tế từ máy chủ.',
+                            'Select your check-in and check-out dates directly on the calendar to inspect live server availability.'
+                        )}
                     </p>
                 </div>
 
@@ -215,24 +228,44 @@ export function RoomDetailGalleryAndSpecs({
             {/* Stay Policies */}
             <div className="bg-surface border border-hairline rounded-card p-6 md:p-8 shadow-card flex flex-col gap-4">
                 <h2 className="font-headline text-title-md text-on-surface">
-                    Quy định lưu trú &amp; Thanh toán
+                    {tx('Quy định lưu trú & Thanh toán', 'Stay & Payment Policies')}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-body text-body-sm text-on-surface-muted">
                     <div className="flex items-start gap-2.5">
                         <Clock size={18} weight="regular" className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>Nhận phòng từ <strong className="font-mono text-on-surface">14:00</strong> · Trả phòng trước <strong className="font-mono text-on-surface">12:00</strong>.</span>
+                        <span>
+                            {tx('Nhận phòng từ ', 'Check-in from ')}
+                            <strong className="font-mono text-on-surface">14:00</strong>
+                            {tx(' · Trả phòng trước ', ' · Check-out before ')}
+                            <strong className="font-mono text-on-surface">12:00</strong>.
+                        </span>
                     </div>
                     <div className="flex items-start gap-2.5">
                         <ShieldCheck size={18} weight="regular" className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>Định danh CCCD gắn chip / Hộ chiếu hợp lệ khi hoàn tất nhận phòng.</span>
+                        <span>
+                            {tx(
+                                'Định danh CCCD gắn chip / Hộ chiếu hợp lệ khi hoàn tất nhận phòng.',
+                                'Valid chip-ID (CCCD) or Passport required at check-in.'
+                            )}
+                        </span>
                     </div>
                     <div className="flex items-start gap-2.5">
                         <CheckCircle size={18} weight="regular" className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>Giá phòng đã bao gồm thuế VAT và phí phục vụ tiêu chuẩn 5 sao.</span>
+                        <span>
+                            {tx(
+                                'Giá phòng đã bao gồm thuế VAT và phí phục vụ tiêu chuẩn 5 sao.',
+                                'Rates include VAT and 5-star service charges.'
+                            )}
+                        </span>
                     </div>
                     <div className="flex items-start gap-2.5">
                         <QrCode size={18} weight="regular" className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>Hỗ trợ giữ chỗ tức thời và thanh toán VietQR NAPAS 24/7.</span>
+                        <span>
+                            {tx(
+                                'Hỗ trợ giữ chỗ tức thời và thanh toán VietQR NAPAS 24/7.',
+                                'Instant room holds and 24/7 VietQR NAPAS payments supported.'
+                            )}
+                        </span>
                     </div>
                 </div>
             </div>
@@ -246,6 +279,7 @@ export function RoomDetailRelatedRooms({
     onBack,
     onSelectOtherRoom,
 }) {
+    const { tx } = useI18n();
     if (!relatedRooms || relatedRooms.length === 0) return null;
 
     return (
@@ -253,10 +287,13 @@ export function RoomDetailRelatedRooms({
             <div className="flex items-center justify-between gap-4">
                 <div>
                     <h2 className="font-headline text-title-md text-on-surface">
-                        Khám phá thêm hạng phòng khác
+                        {tx('Khám phá thêm hạng phòng khác', 'Explore Other Rooms')}
                     </h2>
                     <p className="font-body text-body-sm text-on-surface-muted mt-1">
-                        So sánh không gian và mức giá trước khi quyết định đặt phòng.
+                        {tx(
+                            'So sánh không gian và mức giá trước khi quyết định đặt phòng.',
+                            'Compare layouts and nightly rates before booking.'
+                        )}
                     </p>
                 </div>
                 <Button
@@ -264,7 +301,7 @@ export function RoomDetailRelatedRooms({
                     size="sm"
                     onClick={() => onBack?.('#rooms')}
                 >
-                    Xem tất cả
+                    {tx('Xem tất cả', 'View all')}
                 </Button>
             </div>
 
@@ -284,14 +321,14 @@ export function RoomDetailRelatedRooms({
                             >
                                 <RoomDetailPhoto
                                     src={item.image}
-                                    alt={`${item.name} - Phòng ${item.id}`}
+                                    alt={`${item.name} - ${tx('Phòng', 'Room')} ${item.id}`}
                                     className="w-full aspect-[16/10] object-cover group-hover:scale-[1.02] transition-transform duration-300"
                                 />
                             </button>
                             <div className="p-5 flex flex-col gap-2.5">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="font-mono text-mono-xs uppercase tracking-[0.08em] text-on-surface-subtle tabular-nums">
-                                        PHÒNG {item.id} · {item.type}
+                                        {tx('PHÒNG', 'ROOM')} {item.id} · {item.type}
                                     </span>
                                     {renderStatusBadge(item)}
                                 </div>
@@ -310,17 +347,17 @@ export function RoomDetailRelatedRooms({
                                     {formatVND(item.price)}
                                 </span>
                                 <span className="font-body text-body-sm text-on-surface-subtle">
-                                    {' '}/ đêm
+                                    {' '}{tx('/ đêm', '/ night')}
                                 </span>
                             </div>
                             <Button
                                 variant="secondary"
                                 size="sm"
-                                aria-label={`Xem chi tiết ${item.name}`}
+                                aria-label={tx(`Xem chi tiết ${item.name}`, `View details for ${item.name}`)}
                                 rightIcon={<ArrowRight size={15} weight="regular" aria-hidden="true" />}
                                 onClick={() => onSelectOtherRoom?.(item)}
                             >
-                                Xem chi tiết
+                                {tx('Xem chi tiết', 'Details')}
                             </Button>
                         </footer>
                     </article>
