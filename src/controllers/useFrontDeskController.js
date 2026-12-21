@@ -8,6 +8,8 @@ import { createRoomInstance } from '../models/RoomModel.js';
 import { formatVND } from '../models/TransactionModel.js';
 import { daysBetweenIso, getLocalTodayIso } from '../utils/dateUtils.js';
 import { buildSagaSimBookingPayload, buildTransactionRecord, generateUniqueId } from './controllerUtils.js';
+import { tr } from '../i18n/localeStore.js';
+import { translatePaymentMethod } from '../i18n/domainTranslations.js';
 
 export function useFrontDeskController({
     rooms,
@@ -59,7 +61,11 @@ export function useFrontDeskController({
             ? rooms.find(r => r.id === roomId)
             : (rooms.find(r => r.status === 'Trống') || rooms[0]);
         if (!targetRoom) {
-            addToast('Không có phòng khả dụng', 'Hiện không có phòng trống để nhận khách trực tiếp.', 'danger');
+            addToast(
+                tr('Không có phòng khả dụng', 'No available room'),
+                tr('Hiện không có phòng trống để nhận khách trực tiếp.', 'No vacant room is currently available for walk-in check-in.'),
+                'danger'
+            );
             return;
         }
         openModal('booking', { room: targetRoom, isWalkIn: true });
@@ -94,7 +100,11 @@ export function useFrontDeskController({
             setBookings(prev => prev.map(b => (b.id === targetBooking.id ? { ...b, status: 'Đã check-in' } : b)));
             const res = await ApiService.updateBookingStatus(targetBooking.id, 'Đã check-in');
             if (!res.ok) {
-                addToast('Check-in thất bại', res.message || 'Không thể cập nhật trạng thái check-in.', 'danger');
+                addToast(
+                    tr('Check-in thất bại', 'Check-in failed'),
+                    res.message || tr('Không thể cập nhật trạng thái check-in.', 'Could not update check-in status.'),
+                    'danger'
+                );
                 await syncAndRefresh(true);
                 return res;
             }
@@ -104,19 +114,31 @@ export function useFrontDeskController({
         } else if (targetRoomId) {
             const targetRoom = roomsRef.current.find(r => r.id === targetRoomId);
             if (!targetRoom) {
-                addToast('Check-in thất bại', `Không tìm thấy thông tin phòng ${targetRoomId}.`, 'danger');
+                addToast(
+                    tr('Check-in thất bại', 'Check-in failed'),
+                    tr(`Không tìm thấy thông tin phòng ${targetRoomId}.`, `Room ${targetRoomId} not found.`),
+                    'danger'
+                );
                 return { ok: false };
             }
             const savedRoom = await ApiService.saveRoom({ ...targetRoom, status: 'Đang thuê' });
             if (!savedRoom) {
-                addToast('Check-in thất bại', 'Không thể cập nhật trạng thái phòng lên máy chủ.', 'danger');
+                addToast(
+                    tr('Check-in thất bại', 'Check-in failed'),
+                    tr('Không thể cập nhật trạng thái phòng lên máy chủ.', 'Could not update room status on server.'),
+                    'danger'
+                );
                 await syncAndRefresh(true);
                 return { ok: false };
             }
             setRooms(prev => prev.map(r => (r.id === savedRoom.id ? savedRoom : r)));
         }
 
-        addToast('Check-in thành công', `Đã giao chìa khóa phòng ${targetRoomId || ''} cho khách.`, 'success');
+        addToast(
+            tr('Check-in thành công', 'Check-in successful'),
+            tr(`Đã giao chìa khóa phòng ${targetRoomId || ''} cho khách.`, `Room ${targetRoomId || ''} key handed over to guest.`),
+            'success'
+        );
         syncAndRefresh();
     };
 
@@ -126,7 +148,11 @@ export function useFrontDeskController({
 
         const saved = await ApiService.saveRoom({ ...targetRoom, status: 'Trống', currentGuest: null });
         if (!saved) {
-            addToast('Cập nhật thất bại', 'Không thể hoàn tất dọn phòng trên máy chủ.', 'danger');
+            addToast(
+                tr('Cập nhật thất bại', 'Update failed'),
+                tr('Không thể hoàn tất dọn phòng trên máy chủ.', 'Could not mark room as cleaned on server.'),
+                'danger'
+            );
             await syncAndRefresh(true);
             return { ok: false };
         }
@@ -134,12 +160,19 @@ export function useFrontDeskController({
         setRooms(prev => prev.map(r => (r.id === saved.id ? saved : r)));
         if (saved.status === 'Đã đặt') {
             addToast(
-                'Hoàn tất dọn phòng',
-                `Phòng ${roomId} đã dọn xong và tự động chuyển sang Đã đặt cho khách ${saved.currentGuest || ''} hôm nay.`,
+                tr('Hoàn tất dọn phòng', 'Cleaning completed'),
+                tr(
+                    `Phòng ${roomId} đã dọn xong và tự động chuyển sang Đã đặt cho khách ${saved.currentGuest || ''} hôm nay.`,
+                    `Room ${roomId} is clean and auto-assigned to Reserved for ${saved.currentGuest || ''} today.`
+                ),
                 'info'
             );
         } else {
-            addToast('Hoàn tất dọn phòng', `Phòng ${roomId} đã sạch sẽ và sẵn sàng đón khách mới!`, 'info');
+            addToast(
+                tr('Hoàn tất dọn phòng', 'Cleaning completed'),
+                tr(`Phòng ${roomId} đã sạch sẽ và sẵn sàng đón khách mới!`, `Room ${roomId} is clean and ready for guests!`),
+                'info'
+            );
         }
         syncAndRefresh();
         return { ok: true, data: saved };
@@ -156,23 +189,34 @@ export function useFrontDeskController({
 
         const res = await ApiService.updateBookingStatus(bookingId, 'Đã hủy');
         if (!res.ok) {
-            addToast('Hủy đơn thất bại', res.message || 'Không thể hủy đơn trên máy chủ.', 'danger');
+            addToast(
+                tr('Hủy đơn thất bại', 'Cancellation failed'),
+                res.message || tr('Không thể hủy đơn trên máy chủ.', 'Could not cancel booking on server.'),
+                'danger'
+            );
             await syncAndRefresh(true);
             return;
         }
         if (res.data && res.data.id) {
             setBookings(prev => prev.map(item => (item.id === res.data.id ? res.data : item)));
         }
-        addToast('Đã hủy đơn', `Đơn ${bookingId} đã được hủy bỏ và mở lại phòng trống.`, 'info');
+        addToast(
+            tr('Đã hủy đơn', 'Booking cancelled'),
+            tr(`Đơn ${bookingId} đã được hủy bỏ và mở lại phòng trống.`, `Booking ${bookingId} cancelled and room released.`),
+            'info'
+        );
         syncAndRefresh();
     };
 
     const handleCancelBooking = bookingId => {
         openConfirmDialog({
-            title: 'Hủy đơn đặt phòng?',
-            description: `Bạn có chắc chắn muốn hủy đơn đặt ${bookingId}? Phòng sẽ được mở lại sau khi xác nhận.`,
-            confirmLabel: 'Hủy đơn',
-            cancelLabel: 'Quay lại',
+            title: tr('Hủy đơn đặt phòng?', 'Cancel booking?'),
+            description: tr(
+                `Bạn có chắc chắn muốn hủy đơn đặt ${bookingId}? Phòng sẽ được mở lại sau khi xác nhận.`,
+                `Are you sure you want to cancel booking ${bookingId}? The room will become available after confirmation.`
+            ),
+            confirmLabel: tr('Hủy đơn', 'Cancel booking'),
+            cancelLabel: tr('Quay lại', 'Go back'),
             tone: 'danger',
             onConfirm: () => executeCancelBooking(bookingId)
         });
@@ -194,7 +238,11 @@ export function useFrontDeskController({
     const handleConfirmChangeRoom = async (bookingId, targetRoomId) => {
         const res = await ApiService.changeBookingRoom(bookingId, targetRoomId);
         if (!res.ok) {
-            addToast('Đổi phòng thất bại', res.message || 'Không thể chuyển sang phòng đã chọn.', 'danger');
+            addToast(
+                tr('Đổi phòng thất bại', 'Room change failed'),
+                res.message || tr('Không thể chuyển sang phòng đã chọn.', 'Could not move to the selected room.'),
+                'danger'
+            );
             return res;
         }
         const updated = res.data;
@@ -202,7 +250,14 @@ export function useFrontDeskController({
             setBookings(prev => prev.map(b => (b.id === updated.id ? updated : b)));
         }
         closeModal();
-        addToast('Đổi phòng thành công', `Đơn ${bookingId} đã được chuyển sang Phòng ${updated?.roomId || targetRoomId}.`, 'success');
+        addToast(
+            tr('Đổi phòng thành công', 'Room changed'),
+            tr(
+                `Đơn ${bookingId} đã được chuyển sang Phòng ${updated?.roomId || targetRoomId}.`,
+                `Booking ${bookingId} moved to Room ${updated?.roomId || targetRoomId}.`
+            ),
+            'success'
+        );
         syncAndRefresh();
         return res;
     };
@@ -221,7 +276,11 @@ export function useFrontDeskController({
                 staff: resolveStaffName('Lễ tân')
             }));
             if (!savedTx) {
-                addToast('Trả phòng thất bại', 'Không thể ghi nhận giao dịch quyết toán lên máy chủ. Vui lòng thử lại.', 'danger');
+                addToast(
+                    tr('Trả phòng thất bại', 'Check-out failed'),
+                    tr('Không thể ghi nhận giao dịch quyết toán lên máy chủ. Vui lòng thử lại.', 'Could not record checkout payment. Please try again.'),
+                    'danger'
+                );
                 return { ok: false };
             }
         }
@@ -233,7 +292,11 @@ export function useFrontDeskController({
                     : undefined;
             const statusRes = await ApiService.updateBookingStatus(booking.id, 'Đã hoàn thành', statusOptions);
             if (!statusRes.ok) {
-                addToast('Trả phòng thất bại', statusRes.message || 'Không thể cập nhật trả phòng trên máy chủ.', 'danger');
+                addToast(
+                    tr('Trả phòng thất bại', 'Check-out failed'),
+                    statusRes.message || tr('Không thể cập nhật trả phòng trên máy chủ.', 'Could not update check-out status.'),
+                    'danger'
+                );
                 await resyncCheckout(true);
                 return statusRes;
             }
@@ -244,7 +307,11 @@ export function useFrontDeskController({
         } else {
             const savedRoom = await ApiService.saveRoom({ ...room, status: 'Đang dọn', currentGuest: null });
             if (!savedRoom) {
-                addToast('Trả phòng thất bại', 'Không thể cập nhật trạng thái phòng sang Đang dọn trên máy chủ.', 'danger');
+                addToast(
+                    tr('Trả phòng thất bại', 'Check-out failed'),
+                    tr('Không thể cập nhật trạng thái phòng sang Đang dọn trên máy chủ.', 'Could not set room status to Cleaning.'),
+                    'danger'
+                );
                 await resyncCheckout(true);
                 return { ok: false };
             }
@@ -257,7 +324,14 @@ export function useFrontDeskController({
         }
 
         closeModal();
-        addToast('Quyết toán hoàn tất!', `Phòng ${room.id} đã thu đủ tiền qua ${method} và chuyển sang buồng phòng dọn dẹp.`, 'success');
+        addToast(
+            tr('Quyết toán hoàn tất!', 'Check-out settled!'),
+            tr(
+                `Phòng ${room.id} đã thu đủ tiền qua ${method} và chuyển sang buồng phòng dọn dẹp.`,
+                `Room ${room.id} settled via ${translatePaymentMethod(method)} and sent to housekeeping.`
+            ),
+            'success'
+        );
         resyncCheckout();
         return { ok: true };
     };
@@ -265,7 +339,11 @@ export function useFrontDeskController({
     const handleSimulateSagaRollback = async room => {
         const targetRoom = room || roomsRef.current[0];
         if (!targetRoom) {
-            addToast('Không thể mô phỏng Saga', 'Hệ thống chưa có phòng nào để chạy thử nghiệm.', 'danger');
+            addToast(
+                tr('Không thể mô phỏng Saga', 'Cannot simulate Saga'),
+                tr('Hệ thống chưa có phòng nào để chạy thử nghiệm.', 'No rooms exist to run the simulation.'),
+                'danger'
+            );
             return { ok: false };
         }
 
@@ -281,12 +359,16 @@ export function useFrontDeskController({
 
         if (!res.ok) {
             addToast(
-                'Đã kích hoạt Saga Compensation!',
-                res.message || 'Thanh toán mô phỏng thất bại — hệ thống đã tự động bù trừ và giải phóng đêm phòng.',
+                tr('Đã kích hoạt Saga Compensation!', 'Saga Compensation triggered!'),
+                res.message || tr('Thanh toán mô phỏng thất bại — hệ thống đã tự động bù trừ và giải phóng đêm phòng.', 'Simulated payment failed — nights were automatically compensated and released.'),
                 'warning'
             );
         } else {
-            addToast('Mô phỏng Saga hoàn tất', 'Đã ghi nhận Saga mới trong hệ thống.', 'info');
+            addToast(
+                tr('Mô phỏng Saga hoàn tất', 'Saga simulation complete'),
+                tr('Đã ghi nhận Saga mới trong hệ thống.', 'New Saga recorded in the system.'),
+                'info'
+            );
         }
         return res;
     };
@@ -307,15 +389,22 @@ export function useFrontDeskController({
             staff: resolveStaffName('Thủ quỹ')
         }));
         if (!saved) {
-            addToast('Ghi nhận giao dịch thất bại', 'Không thể lưu giao dịch thủ công lên máy chủ. Vui lòng thử lại.', 'danger');
+            addToast(
+                tr('Ghi nhận giao dịch thất bại', 'Transaction recording failed'),
+                tr('Không thể lưu giao dịch thủ công lên máy chủ. Vui lòng thử lại.', 'Could not save manual transaction. Please try again.'),
+                'danger'
+            );
             return { ok: false };
         }
 
         setTransactions(prev => [saved, ...prev.filter(t => t.id !== saved.id)]);
         closeModal();
         addToast(
-            'Thu tiền thành công',
-            `Đã ghi nhận +${formatVND(txPayload.amount)} từ ${txPayload.customerName} (${resolvedCategory === 'SERVICE' ? 'Dịch vụ / Minibar' : 'Tiền phòng / Phụ thu'}) vào sổ quỹ.`,
+            tr('Thu tiền thành công', 'Payment recorded'),
+            tr(
+                `Đã ghi nhận +${formatVND(txPayload.amount)} từ ${txPayload.customerName} (${resolvedCategory === 'SERVICE' ? 'Dịch vụ / Minibar' : 'Tiền phòng / Phụ thu'}) vào sổ quỹ.`,
+                `Recorded +${formatVND(txPayload.amount)} from ${txPayload.customerName} (${resolvedCategory === 'SERVICE' ? 'Service / Minibar' : 'Room / Surcharge'}) to ledger.`
+            ),
             'success'
         );
         fetchFinancialSummary().catch(() => null);
@@ -326,38 +415,61 @@ export function useFrontDeskController({
     const handleConfirmTransaction = async txId => {
         const res = await ApiService.confirmTransaction(txId);
         if (!res.ok) {
-            addToast('Xác nhận thất bại', res.message || 'Không thể xác nhận giao dịch.', 'danger');
+            addToast(
+                tr('Xác nhận thất bại', 'Confirmation failed'),
+                res.message || tr('Không thể xác nhận giao dịch.', 'Could not confirm transaction.'),
+                'danger'
+            );
             return;
         }
         await syncLight();
         fetchAvailability();
         addToast(
-            'Đã xác nhận nhận tiền cọc',
-            'Giao dịch VietQR đã được duyệt và trừ vào số tiền còn lại của đơn đặt phòng.',
+            tr('Đã xác nhận nhận tiền cọc', 'Deposit payment confirmed'),
+            tr(
+                'Giao dịch VietQR đã được duyệt và trừ vào số tiền còn lại của đơn đặt phòng.',
+                'VietQR payment approved and deducted from the remaining booking balance.'
+            ),
             'success'
         );
     };
 
     const handleCreateRoom = async roomPayload => {
         if (rooms.some(r => r.id === roomPayload.id)) {
-            addToast('Lỗi số phòng', `Phòng số ${roomPayload.id} đã tồn tại trong hệ thống.`, 'danger');
+            addToast(
+                tr('Lỗi số phòng', 'Room number error'),
+                tr(`Phòng số ${roomPayload.id} đã tồn tại trong hệ thống.`, `Room ${roomPayload.id} already exists.`),
+                'danger'
+            );
             return { ok: false };
         }
         const saved = await ApiService.saveRoom(createRoomInstance(roomPayload));
         if (!saved) {
-            addToast('Thêm phòng thất bại', 'Không thể lưu thông tin phòng mới lên máy chủ.', 'danger');
+            addToast(
+                tr('Thêm phòng thất bại', 'Failed to create room'),
+                tr('Không thể lưu thông tin phòng mới lên máy chủ.', 'Could not save new room to server.'),
+                'danger'
+            );
             return { ok: false };
         }
         setRooms(prev => [...prev.filter(r => r.id !== saved.id), saved]);
         closeModal();
-        addToast('Thêm phòng thành công', `Đã kích hoạt phòng ${saved.id || roomPayload.id} trên toàn hệ thống.`, 'success');
+        addToast(
+            tr('Thêm phòng thành công', 'Room created'),
+            tr(`Đã kích hoạt phòng ${saved.id || roomPayload.id} trên toàn hệ thống.`, `Room ${saved.id || roomPayload.id} is now active.`),
+            'success'
+        );
         syncAndRefresh();
         return { ok: true, data: saved };
     };
 
     const handleUpdateRoom = async roomPayload => {
         if (!roomPayload?.id) {
-            addToast('Lỗi cập nhật phòng', 'Thiếu mã phòng cần cập nhật.', 'danger');
+            addToast(
+                tr('Lỗi cập nhật phòng', 'Room update error'),
+                tr('Thiếu mã phòng cần cập nhật.', 'Missing room ID.'),
+                'danger'
+            );
             return { ok: false };
         }
         const existing = roomsRef.current.find(r => r.id === roomPayload.id);
@@ -369,12 +481,20 @@ export function useFrontDeskController({
             maxGuests: roomPayload.maxGuests !== undefined ? Number(roomPayload.maxGuests) || 2 : (existing?.maxGuests ?? 2)
         });
         if (!saved) {
-            addToast('Cập nhật phòng thất bại', 'Không thể lưu thay đổi thông tin phòng lên máy chủ.', 'danger');
+            addToast(
+                tr('Cập nhật phòng thất bại', 'Room update failed'),
+                tr('Không thể lưu thay đổi thông tin phòng lên máy chủ.', 'Could not save room changes to server.'),
+                'danger'
+            );
             return { ok: false };
         }
         setRooms(prev => prev.map(r => (r.id === saved.id ? saved : r)));
         closeModal();
-        addToast('Cập nhật phòng thành công', `Đã cập nhật thông tin phòng ${saved.id}.`, 'success');
+        addToast(
+            tr('Cập nhật phòng thành công', 'Room updated'),
+            tr(`Đã cập nhật thông tin phòng ${saved.id}.`, `Room ${saved.id} details updated.`),
+            'success'
+        );
         syncAndRefresh();
         return { ok: true, data: saved };
     };
@@ -383,11 +503,19 @@ export function useFrontDeskController({
         if (!roomId) return { ok: false };
         const ok = await ApiService.deleteRoom(roomId);
         if (!ok) {
-            addToast('Xóa phòng thất bại', `Không thể xóa phòng ${roomId} trên máy chủ.`, 'danger');
+            addToast(
+                tr('Xóa phòng thất bại', 'Failed to delete room'),
+                tr(`Không thể xóa phòng ${roomId} trên máy chủ.`, `Could not delete room ${roomId}.`),
+                'danger'
+            );
             return { ok: false };
         }
         setRooms(prev => prev.filter(r => r.id !== roomId));
-        addToast('Đã xóa phòng', `Phòng ${roomId} đã được gỡ khỏi danh mục.`, 'info');
+        addToast(
+            tr('Đã xóa phòng', 'Room deleted'),
+            tr(`Phòng ${roomId} đã được gỡ khỏi danh mục.`, `Room ${roomId} removed from catalog.`),
+            'info'
+        );
         syncAndRefresh();
         return { ok: true };
     };
