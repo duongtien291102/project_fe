@@ -2,7 +2,10 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { IdentificationCard, SignOut, X } from '@phosphor-icons/react';
-import { BrandMark, Button } from '../../components/ui/index.js';
+import { BrandMark, Button, LanguageSwitcher } from '../../components/ui/index.js';
+import { LoyaltyTierBadge } from '../common/LoyaltyTierBadge.jsx';
+import { getCustomerGreetingPrefix } from '../../utils/displayLabels.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const DRAWER_SPRING = { type: 'spring', stiffness: 260, damping: 28 };
 
@@ -23,6 +26,7 @@ export function MobileNavDrawer({
     onOpenAuthModal,
     onLogout,
 }) {
+    const { locale, tx } = useI18n();
     const shouldReduceMotion = useReducedMotion();
     const closeBtnRef = useRef(null);
     const wasDrawerOpenRef = useRef(false);
@@ -93,7 +97,7 @@ export function MobileNavDrawer({
                         id="mobile-nav-drawer"
                         role="dialog"
                         aria-modal="true"
-                        aria-label="Menu điều hướng"
+                        aria-label={tx('Menu điều hướng', 'Navigation menu')}
                         initial={shouldReduceMotion ? { opacity: 0 } : { x: '100%' }}
                         animate={shouldReduceMotion ? { opacity: 1 } : { x: 0 }}
                         exit={shouldReduceMotion ? { opacity: 0 } : { x: '100%' }}
@@ -122,14 +126,14 @@ export function MobileNavDrawer({
                                     ref={closeBtnRef}
                                     type="button"
                                     onClick={onClose}
-                                    aria-label="Đóng menu"
+                                    aria-label={tx('Đóng menu', 'Close menu')}
                                     className="w-[44px] h-[44px] min-h-[44px] min-w-[44px] rounded-control border border-hairline bg-surface text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface flex items-center justify-center transition-colors duration-150 cursor-pointer"
                                 >
                                     <X size={18} weight="regular" aria-hidden="true" />
                                 </button>
                             </div>
 
-                            <nav aria-label="Điều hướng di động" className="flex flex-col gap-1.5">
+                            <nav aria-label={tx('Điều hướng di động', 'Mobile navigation')} className="flex flex-col gap-1.5">
                                 {navLinks.map((link) => {
                                     const isActive = !isSubpage && activeHash === link.href;
                                     return (
@@ -153,6 +157,12 @@ export function MobileNavDrawer({
                         </div>
 
                         <div className="pt-4 border-t border-hairline flex flex-col gap-2.5">
+                            <div className="flex items-center justify-between gap-2 pb-2 mb-1 border-b border-hairline/70">
+                                <span className="font-mono text-mono-xs uppercase tracking-[0.08em] text-on-surface-subtle">
+                                    {tx('Ngôn ngữ', 'Language')}
+                                </span>
+                                <LanguageSwitcher size="sm" />
+                            </div>
                             {isAdmin ? (
                                 <>
                                     <Button
@@ -161,7 +171,7 @@ export function MobileNavDrawer({
                                         fullWidth
                                         onClick={() => runAndCloseDrawer(onEnterAdmin)}
                                     >
-                                        Vào quản trị
+                                        {tx('Vào quản trị', 'Open Admin')}
                                     </Button>
                                     <Button
                                         variant="secondary"
@@ -170,7 +180,7 @@ export function MobileNavDrawer({
                                         leftIcon={<SignOut size={18} weight="regular" aria-hidden="true" />}
                                         onClick={() => runAndCloseDrawer(onLogout)}
                                     >
-                                        Đăng xuất
+                                        {tx('Đăng xuất', 'Sign out')}
                                     </Button>
                                 </>
                             ) : currentUser ? (
@@ -186,11 +196,22 @@ export function MobileNavDrawer({
                                             </span>
                                             <span className="min-w-0">
                                                 <span className="block font-label text-label-md text-on-surface truncate">
-                                                    {currentUser.name}
+                                                    <span className="text-on-surface-muted font-normal">
+                                                        {getCustomerGreetingPrefix(currentUser, locale)}{' '}
+                                                    </span>
+                                                    <span className="font-semibold text-on-surface">{currentUser.name}</span>
                                                 </span>
                                                 <span className="block font-mono text-mono-xs text-on-surface-subtle">
-                                                    Hồ sơ CCCD
+                                                    {tx('Hồ sơ CCCD', 'ID Profile')}
                                                 </span>
+                                                {currentUser.loyaltyTier && currentUser.loyaltyTier !== 'NEW' && (
+                                                    <span className="mt-1 inline-flex">
+                                                        <LoyaltyTierBadge
+                                                            tier={currentUser.loyaltyTier}
+                                                            short
+                                                        />
+                                                    </span>
+                                                )}
                                             </span>
                                         </span>
                                         <IdentificationCard
@@ -206,7 +227,7 @@ export function MobileNavDrawer({
                                         fullWidth
                                         onClick={() => runAndCloseDrawer(onOpenMyBookings)}
                                     >
-                                        Đơn của tôi
+                                        {tx('Đơn của tôi', 'My Bookings')}
                                     </Button>
                                     <Button
                                         variant="secondary"
@@ -215,7 +236,7 @@ export function MobileNavDrawer({
                                         leftIcon={<SignOut size={18} weight="regular" aria-hidden="true" />}
                                         onClick={() => runAndCloseDrawer(onLogout)}
                                     >
-                                        Đăng xuất
+                                        {tx('Đăng xuất', 'Sign out')}
                                     </Button>
                                 </>
                             ) : (
@@ -225,7 +246,7 @@ export function MobileNavDrawer({
                                     fullWidth
                                     onClick={() => runAndCloseDrawer(() => onOpenAuthModal?.())}
                                 >
-                                    Đăng nhập
+                                    {tx('Đăng nhập', 'Sign in')}
                                 </Button>
                             )}
                         </div>
