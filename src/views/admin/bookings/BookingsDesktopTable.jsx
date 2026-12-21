@@ -31,6 +31,9 @@ export default function BookingsDesktopTable({
     onOpenCccdView,
     onConfirmCheckIn,
     onOpenChangeRoomModal,
+    onOpenRescheduleModal,
+    onOpenNoShowModal,
+    onReinstateNoShow,
     onCancelBooking,
     onOpenCheckoutModal,
 }) {
@@ -191,6 +194,14 @@ export default function BookingsDesktopTable({
                                                     </span>
                                                 </span>
                                             )}
+                                            {b.refundStatus && b.refundStatus !== 'NONE' && (
+                                                <StatusPill status={b.refundStatus} size="sm" />
+                                            )}
+                                            {Number(b.creditBalance) > 0 && (
+                                                <span className="font-mono text-[11px] text-primary tabular-nums">
+                                                    Credit: {formatVND(b.creditBalance)}
+                                                </span>
+                                            )}
                                         </div>
                                     </td>
                                     {showActionColumn && (
@@ -202,6 +213,9 @@ export default function BookingsDesktopTable({
                                                 canCancel={canCancel}
                                                 onConfirmCheckIn={onConfirmCheckIn}
                                                 onOpenChangeRoomModal={onOpenChangeRoomModal}
+                                                onOpenRescheduleModal={onOpenRescheduleModal}
+                                                onOpenNoShowModal={onOpenNoShowModal}
+                                                onReinstateNoShow={onReinstateNoShow}
                                                 onCancelBooking={onCancelBooking}
                                                 onOpenCheckoutModal={onOpenCheckoutModal}
                                             />
