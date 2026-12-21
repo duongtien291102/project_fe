@@ -32,6 +32,9 @@ export default function BookingsMobileCards({
     onOpenCccdView,
     onConfirmCheckIn,
     onOpenChangeRoomModal,
+    onOpenRescheduleModal,
+    onOpenNoShowModal,
+    onReinstateNoShow,
     onCancelBooking,
     onOpenCheckoutModal,
 }) {
@@ -62,6 +65,9 @@ export default function BookingsMobileCards({
                                 </span>
                                 <div className="flex flex-col items-end gap-1 shrink-0">
                                     <StatusPill status={b.status} size="sm" />
+                                    {b.refundStatus && b.refundStatus !== 'NONE' && (
+                                        <StatusPill status={b.refundStatus} size="sm" />
+                                    )}
                                     {b.status === 'Đang giữ chỗ' && b.holdExpiresAt && (
                                         <span className="inline-flex items-center gap-1 font-mono text-[11px] text-status-info-text tabular-nums">
                                             <ClockCountdown
@@ -169,6 +175,9 @@ export default function BookingsMobileCards({
                                         canCancel={canCancel}
                                         onConfirmCheckIn={onConfirmCheckIn}
                                         onOpenChangeRoomModal={onOpenChangeRoomModal}
+                                        onOpenRescheduleModal={onOpenRescheduleModal}
+                                        onOpenNoShowModal={onOpenNoShowModal}
+                                        onReinstateNoShow={onReinstateNoShow}
                                         onCancelBooking={onCancelBooking}
                                         onOpenCheckoutModal={onOpenCheckoutModal}
                                     />
