@@ -1,12 +1,12 @@
 import React from 'react';
-import { Clock, Phone, QrCode, User, XCircle } from '@phosphor-icons/react';
+import { CalendarPlus, Clock, Phone, QrCode, User, XCircle } from '@phosphor-icons/react';
 import { formatVND } from '../../../models/TransactionModel.js';
 import { formatDateVi, formatHoldExpiry } from '../../../utils/dateUtils.js';
 import { Button, StatusPill } from '../../../components/ui/index.js';
 import { getBookingDisplayState } from './bookingDisplayUtils.js';
 import { useI18n } from '../../../i18n/I18nContext.jsx';
 
-export function MyBookingsTable({ bookings, onResumeQrPayment, onRequestCancel }) {
+export function MyBookingsTable({ bookings, onResumeQrPayment, onRequestCancel, onRequestReschedule }) {
     const { locale, tx } = useI18n();
     return (
         <div className="hidden lg:block border border-hairline rounded-card overflow-hidden bg-surface">
@@ -51,6 +51,7 @@ export function MyBookingsTable({ bookings, onResumeQrPayment, onRequestCancel }
                                 pendingDepositToneClass,
                                 isNoDeposit,
                                 canCancelBooking,
+                                canRescheduleBooking,
                             } = getBookingDisplayState(b, locale);
 
                             return (
@@ -125,6 +126,14 @@ export function MyBookingsTable({ bookings, onResumeQrPayment, onRequestCancel }
                                     <td className="px-3 py-3 align-top">
                                         <div className="flex flex-col items-start gap-1 max-w-[175px]">
                                             <StatusPill status={b.status} size="sm" />
+                                            {b.refundStatus && b.refundStatus !== 'NONE' && (
+                                                <StatusPill status={b.refundStatus} size="sm" />
+                                            )}
+                                            {Number(b.creditBalance) > 0 && (
+                                                <span className="font-mono text-[11px] text-primary tabular-nums">
+                                                    Credit: {formatVND(b.creditBalance)}
+                                                </span>
+                                            )}
                                             {isHeld && b.holdExpiresAt && (
                                                 <span className="inline-flex items-start gap-1 font-mono text-mono-xs text-status-info-text tabular-nums leading-[15px]">
                                                     <Clock size={12} weight="regular" className="shrink-0 mt-[1.5px]" aria-hidden="true" />
@@ -160,16 +169,31 @@ export function MyBookingsTable({ bookings, onResumeQrPayment, onRequestCancel }
                                                     {tx('Hủy giữ chỗ', 'Release hold')}
                                                 </Button>
                                             </div>
-                                        ) : canCancelBooking ? (
-                                            <Button
-                                                variant="danger"
-                                                size="sm"
-                                                onClick={() => onRequestCancel?.(b)}
-                                                leftIcon={<XCircle size={14} weight="regular" aria-hidden="true" />}
-                                                className="px-2.5 whitespace-nowrap"
-                                            >
-                                                {tx('Hủy đơn', 'Cancel')}
-                                            </Button>
+                                        ) : (canCancelBooking || canRescheduleBooking) ? (
+                                            <div className="inline-flex flex-col items-stretch gap-1.5 min-w-[126px]">
+                                                {canRescheduleBooking && onRequestReschedule && (
+                                                    <Button
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        onClick={() => onRequestReschedule(b)}
+                                                        leftIcon={<CalendarPlus size={14} weight="regular" aria-hidden="true" />}
+                                                        className="px-2.5 whitespace-nowrap"
+                                                    >
+                                                        {tx('Đổi lịch', 'Reschedule')}
+                                                    </Button>
+                                                )}
+                                                {canCancelBooking && (
+                                                    <Button
+                                                        variant="danger"
+                                                        size="sm"
+                                                        onClick={() => onRequestCancel?.(b)}
+                                                        leftIcon={<XCircle size={14} weight="regular" aria-hidden="true" />}
+                                                        className="px-2.5 whitespace-nowrap"
+                                                    >
+                                                        {tx('Hủy đơn', 'Cancel')}
+                                                    </Button>
+                                                )}
+                                            </div>
                                         ) : (
                                             <span className="font-mono text-mono-xs text-on-surface-subtle">
                                                 —
