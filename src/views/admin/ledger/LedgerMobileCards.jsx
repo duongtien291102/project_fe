@@ -60,6 +60,9 @@ export default function LedgerMobileCards({
                 visibleTransactions.map((t) => {
                     const isPendingTx = t.status === 'Chờ xác nhận';
                     const isCancelledTx = t.status === 'Đã hủy';
+                    const isOutflowTx =
+                        String(t.direction || '').toUpperCase() === 'OUT' ||
+                        String(t.category || '').toUpperCase() === 'REFUND';
                     const resolvedStatus = isPendingTx
                         ? 'Chờ xác nhận'
                         : isCancelledTx
@@ -70,7 +73,9 @@ export default function LedgerMobileCards({
                         ? 'text-status-pending-text'
                         : isCancelledTx
                           ? 'text-on-surface-subtle line-through'
-                          : 'text-primary';
+                          : isOutflowTx
+                            ? 'text-status-occupied-text'
+                            : 'text-primary';
 
                     return (
                         <article
@@ -102,7 +107,7 @@ export default function LedgerMobileCards({
                                 <div
                                     className={`font-mono text-[16px] leading-[24px] font-semibold tabular-nums whitespace-nowrap shrink-0 ${amountCls}`}
                                 >
-                                    {isCancelledTx ? '' : '+ '}
+                                    {isCancelledTx ? '' : isOutflowTx ? '- ' : '+ '}
                                     {formatVND(t.amount)}
                                 </div>
                             </div>
