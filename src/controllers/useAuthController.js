@@ -6,6 +6,9 @@
 import { useEffect, useRef } from 'react';
 import { StorageService, STORAGE_KEYS, SESSION_STORAGE_KEYS } from '../models/StorageService.js';
 import { ApiService } from '../models/ApiService.js';
+import { formatCustomerGreeting } from '../utils/displayLabels.js';
+import { tr } from '../i18n/localeStore.js';
+import { translateRoleNameEn } from '../i18n/domainTranslations.js';
 import {
     AUTH_SYNC_CHANNEL,
     AUTH_SYNC_STORAGE_KEY,
@@ -114,7 +117,11 @@ export function useAuthController({
                 clearLocalAuthState();
                 closeModal();
                 if (wasLoggedIn) {
-                    addToast('Đã đăng xuất', 'Tài khoản đã được đăng xuất ở tab khác.', 'info');
+                    addToast(
+                        tr('Đã đăng xuất', 'Signed out'),
+                        tr('Tài khoản đã được đăng xuất ở tab khác.', 'Your account was signed out in another tab.'),
+                        'info'
+                    );
                 }
                 return;
             }
@@ -144,7 +151,11 @@ export function useAuthController({
                         } else if (parseAdminTabFromHash()) {
                             window.history.replaceState(null, '', getCleanLandingUrl());
                         }
-                        addToast('Tài khoản đã thay đổi', 'Đã đồng bộ phiên đăng nhập mới từ tab khác.', 'info');
+                        addToast(
+                            tr('Tài khoản đã thay đổi', 'Account switched'),
+                            tr('Đã đồng bộ phiên đăng nhập mới từ tab khác.', 'Synced new session from another tab.'),
+                            'info'
+                        );
                     } else if (!prevUser) {
                         if (activeModalRef.current === 'auth') {
                             closeModal();
@@ -162,7 +173,11 @@ export function useAuthController({
                                 window.history.replaceState(null, '', getCleanLandingUrl());
                             }
                         }
-                        addToast('Đã đồng bộ đăng nhập', `Chào mừng ${nextUser.name}.`, 'info');
+                        addToast(
+                            tr('Đã đồng bộ đăng nhập', 'Session synced'),
+                            `${formatCustomerGreeting(nextUser)}.`,
+                            'info'
+                        );
                     }
 
                     await actionsRef.current.syncAtlasData?.(nextUser, null, {
@@ -235,8 +250,8 @@ export function useAuthController({
             clearLocalAuthState();
             openModal('auth');
             addToast(
-                'Phiên đăng nhập đã hết hạn',
-                'Vui lòng đăng nhập lại để tiếp tục sử dụng.',
+                tr('Phiên đăng nhập đã hết hạn', 'Session expired'),
+                tr('Vui lòng đăng nhập lại để tiếp tục sử dụng.', 'Please sign in again to continue.'),
                 'warning'
             );
             broadcastAuthEvent('LOGOUT', { reason: 'unauthorized' });
@@ -246,13 +261,21 @@ export function useAuthController({
 
     const handleLoginSuccess = async ({ username, password }) => {
         if (!username || !username.trim() || !password) {
-            addToast('Lỗi đăng nhập', 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.', 'danger');
+            addToast(
+                tr('Lỗi đăng nhập', 'Sign-in error'),
+                tr('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.', 'Please enter both username and password.'),
+                'danger'
+            );
             return;
         }
 
         const res = await ApiService.login(username.trim(), password);
         if (!res.ok || !res.data || !res.data.token) {
-            addToast('Đăng nhập thất bại', res.message || 'Tài khoản hoặc mật khẩu không chính xác.', 'danger');
+            addToast(
+                tr('Đăng nhập thất bại', 'Sign-in failed'),
+                res.message || tr('Tài khoản hoặc mật khẩu không chính xác.', 'Invalid username or password.'),
+                'danger'
+            );
             return;
         }
 
@@ -276,14 +299,31 @@ export function useAuthController({
                     window.history.pushState(null, '', targetHash);
                 }
             }
-            addToast('Đăng nhập Quản Trị thành công', `Chào mừng ${userObj.roleName || 'Quản lý'} ${userObj.name} vào hệ thống quản trị.`);
+            addToast(
+                tr('Đăng nhập Quản Trị thành công', 'Admin sign-in successful'),
+                tr(
+                    `Chào mừng ${userObj.roleName || 'Quản lý'} ${userObj.name} vào hệ thống quản trị.`,
+                    `Welcome ${translateRoleNameEn(userObj.roleId || userObj.roleName)} ${userObj.name} to the admin portal.`
+                )
+            );
         } else {
             setActiveStaffId('');
             setViewMode('landing');
             if (typeof window !== 'undefined' && parseAdminTabFromHash()) {
                 window.history.replaceState(null, '', getCleanLandingUrl());
             }
-            addToast('Đăng nhập thành công', `Chào mừng quý khách ${userObj.name} đến với Grand Hotel.`);
+            addToast(
+                tr('Đăng nhập thành công', 'Signed in'),
+                userObj.isReturningLogin
+                    ? tr(
+                          `Chào mừng trở lại, ${userObj.name}. Rất vui được đón tiếp quý khách tại Grand Hotel.`,
+                          `Welcome back, ${userObj.name}. We are delighted to host you at Grand Hotel.`
+                      )
+                    : tr(
+                          `Xin chào, ${userObj.name}. Chào mừng quý khách đến với Grand Hotel.`,
+                          `Hello, ${userObj.name}. Welcome to Grand Hotel.`
+                      )
+            );
         }
         broadcastAuthEvent('LOGIN', { userId: userObj.id, username: userObj.username });
         await actionsRef.current.syncAtlasData?.(userObj, res.data.token);
@@ -310,7 +350,11 @@ export function useAuthController({
 
         const res = await ApiService.register(payload);
         if (!res.ok || !res.data || !res.data.token) {
-            addToast('Đăng ký thất bại', res.message || 'Không thể đăng ký tài khoản trên máy chủ.', 'danger');
+            addToast(
+                tr('Đăng ký thất bại', 'Registration failed'),
+                res.message || tr('Không thể đăng ký tài khoản trên máy chủ.', 'Could not register account on server.'),
+                'danger'
+            );
             return;
         }
 
@@ -322,7 +366,14 @@ export function useAuthController({
         closeModal();
         setViewMode('landing');
         broadcastAuthEvent('LOGIN', { userId: userObj.id, username: userObj.username });
-        addToast('Đăng ký & Định danh CCCD hoàn tất!', `Hồ sơ căn cước của ${userObj.name} đã được kích hoạt trên hệ thống.`, 'success');
+        addToast(
+            tr('Đăng ký & Định danh CCCD hoàn tất!', 'Registration & ID profile complete!'),
+            tr(
+                `Hồ sơ căn cước của ${userObj.name} đã được kích hoạt trên hệ thống.`,
+                `${userObj.name}'s identity profile has been activated.`
+            ),
+            'success'
+        );
         await actionsRef.current.syncAtlasData?.(userObj, res.data.token);
     };
 
@@ -337,7 +388,7 @@ export function useAuthController({
             ok: false,
             status: meRes?.status || 0,
             data: null,
-            message: meRes?.message || 'Không thể tải thông tin hồ sơ mới nhất.'
+            message: meRes?.message || tr('Không thể tải thông tin hồ sơ mới nhất.', 'Could not fetch the latest profile.')
         };
     };
 
@@ -361,12 +412,21 @@ export function useAuthController({
 
         if (!res.ok || !res.data) {
             if (res.status === 409) {
-                const conflictMsg = res.message || 'Hồ sơ đã được cập nhật ở tab/thiết bị khác. Vui lòng tải lại trước khi lưu.';
-                addToast('Xung đột cập nhật hồ sơ', conflictMsg, 'warning');
+                const conflictMsg =
+                    res.message ||
+                    tr(
+                        'Hồ sơ đã được cập nhật ở tab/thiết bị khác. Vui lòng tải lại trước khi lưu.',
+                        'Profile was updated in another tab or device. Please reload before saving.'
+                    );
+                addToast(tr('Xung đột cập nhật hồ sơ', 'Profile update conflict'), conflictMsg, 'warning');
                 return { ok: false, status: 409, message: conflictMsg };
             }
             if (res.status !== 401) {
-                addToast('Cập nhật thất bại', res.message || 'Không thể lưu thay đổi hồ sơ lên cơ sở dữ liệu.', 'danger');
+                addToast(
+                    tr('Cập nhật thất bại', 'Update failed'),
+                    res.message || tr('Không thể lưu thay đổi hồ sơ lên cơ sở dữ liệu.', 'Could not save profile changes.'),
+                    'danger'
+                );
             }
             return { ok: false, status: res.status || 0, message: res.message };
         }
@@ -375,7 +435,14 @@ export function useAuthController({
         setCurrentUser(userObj);
         broadcastAuthEvent('PROFILE_UPDATED', { userId: userObj.id, profileVersion: userObj.profileVersion });
         closeModal();
-        addToast('Cập nhật hồ sơ thành công', 'Thông tin cá nhân và ảnh CCCD đã được lưu trữ lên cơ sở dữ liệu.', 'success');
+        addToast(
+            tr('Cập nhật hồ sơ thành công', 'Profile updated'),
+            tr(
+                'Thông tin cá nhân và ảnh CCCD đã được lưu trữ lên cơ sở dữ liệu.',
+                'Personal information and ID photos have been saved.'
+            ),
+            'success'
+        );
         return { ok: true, status: 200, data: userObj };
     };
 
@@ -384,7 +451,11 @@ export function useAuthController({
         closeModal();
         ApiService.logout();
         broadcastAuthEvent('LOGOUT');
-        addToast('Đã đăng xuất', 'Quý khách đã đăng xuất an toàn khỏi hệ thống.', 'info');
+        addToast(
+            tr('Đã đăng xuất', 'Signed out'),
+            tr('Quý khách đã đăng xuất an toàn khỏi hệ thống.', 'You have signed out safely.'),
+            'info'
+        );
     };
 
     return {
