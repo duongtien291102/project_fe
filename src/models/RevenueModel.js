@@ -16,7 +16,15 @@ import {
 export { formatTransactionDateTime, getDefaultBaselineYears };
 
 const SERVICE_TYPE_REGEX = /dịch vụ|minibar|mini-bar|ẩm thực|spa|buffet|giặt ủi|đưa đón/i;
-const NON_STAY_BOOKING_STATUSES = new Set(['Đã hủy', 'Hết hạn giữ chỗ', 'Đang giữ chỗ']);
+const NON_STAY_BOOKING_STATUSES = new Set(['Đã hủy', 'Hết hạn giữ chỗ', 'Đang giữ chỗ', 'Không đến']);
+
+function isOutflowTransaction(tx) {
+    if (!tx) return false;
+    return (
+        String(tx.direction || '').trim().toUpperCase() === 'OUT' ||
+        String(tx.category || '').trim().toUpperCase() === 'REFUND'
+    );
+}
 
 export function isServiceTransaction(tx) {
     if (!tx) return false;
@@ -276,15 +284,19 @@ export function buildDynamicHistoricalRevenue(transactions = [], bookings = [], 
 
         const mItem = ensureBucket(year, month);
         const amount = Number(t.amount) || 0;
-        mItem.total += amount;
+        const isOutflow = isOutflowTransaction(t);
+        const signedAmount = isOutflow ? -amount : amount;
+        mItem.total += signedAmount;
         mItem.txCount += 1;
 
         const tType = (t.type || '').toLowerCase();
-        if (tType.includes('cọc') || tType.includes('50%')) {
+        if (!isOutflow && (tType.includes('cọc') || tType.includes('50%'))) {
             mItem.depositCollected += amount;
         }
 
-        if (isServiceTransaction(t)) {
+        if (isOutflow) {
+            mItem.roomRevenue -= amount;
+        } else if (isServiceTransaction(t)) {
             mItem.serviceRevenue += amount;
         } else {
             mItem.roomRevenue += amount;
