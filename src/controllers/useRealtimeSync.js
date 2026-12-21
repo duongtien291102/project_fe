@@ -9,6 +9,7 @@ import { StorageService, STORAGE_KEYS } from '../models/StorageService.js';
 import { ApiService } from '../models/ApiService.js';
 import { formatVND } from '../models/TransactionModel.js';
 import { formatDateVi } from '../utils/dateUtils.js';
+import { tr } from '../i18n/localeStore.js';
 import {
     SSE_AVAILABILITY_EVENTS,
     SSE_FULL_SYNC_EVENTS,
@@ -89,14 +90,20 @@ export function useRealtimeSync({
                 newPending.forEach(b => pushNotification(buildPendingBookingNotif(b)));
                 if (newPending.length === 1) {
                     addToast(
-                        'Có đơn đặt phòng mới!',
-                        `Khách ${newPending[0].customerName} vừa đặt Phòng ${newPending[0].roomId} (${newPending[0].id}).`,
+                        tr('Có đơn đặt phòng mới!', 'New booking received!'),
+                        tr(
+                            `Khách ${newPending[0].customerName} vừa đặt Phòng ${newPending[0].roomId} (${newPending[0].id}).`,
+                            `${newPending[0].customerName} just booked Room ${newPending[0].roomId} (${newPending[0].id}).`
+                        ),
                         'info'
                     );
                 } else if (newPending.length > 1) {
                     addToast(
-                        'Có đơn đặt phòng mới!',
-                        `Có ${newPending.length} đơn đặt phòng mới đang chờ check-in.`,
+                        tr('Có đơn đặt phòng mới!', 'New bookings received!'),
+                        tr(
+                            `Có ${newPending.length} đơn đặt phòng mới đang chờ check-in.`,
+                            `${newPending.length} new bookings are pending check-in.`
+                        ),
                         'info'
                     );
                 }
@@ -113,14 +120,20 @@ export function useRealtimeSync({
                 newPendingTxs.forEach(t => pushNotification(buildPendingTxNotif(t)));
                 if (newPendingTxs.length === 1) {
                     addToast(
-                        'Có giao dịch VietQR chờ duyệt!',
-                        `${newPendingTxs[0].customerName} vừa báo chuyển ${formatVND(newPendingTxs[0].amount)}.`,
+                        tr('Có giao dịch VietQR chờ duyệt!', 'VietQR payment awaiting approval!'),
+                        tr(
+                            `${newPendingTxs[0].customerName} vừa báo chuyển ${formatVND(newPendingTxs[0].amount)}.`,
+                            `${newPendingTxs[0].customerName} reported transferring ${formatVND(newPendingTxs[0].amount)}.`
+                        ),
                         'info'
                     );
                 } else if (newPendingTxs.length > 1) {
                     addToast(
-                        'Có giao dịch VietQR chờ duyệt!',
-                        `Có ${newPendingTxs.length} giao dịch VietQR mới đang chờ xác nhận.`,
+                        tr('Có giao dịch VietQR chờ duyệt!', 'VietQR payments awaiting approval!'),
+                        tr(
+                            `Có ${newPendingTxs.length} giao dịch VietQR mới đang chờ xác nhận.`,
+                            `${newPendingTxs.length} new VietQR transfers are awaiting verification.`
+                        ),
                         'info'
                     );
                 }
@@ -287,8 +300,11 @@ export function useRealtimeSync({
                     if (type === 'WAITLIST_SLOT_AVAILABLE') {
                         if (d.userId && currentUserRef.current?.id === d.userId) {
                             addToast(
-                                'Phòng danh sách chờ đã trống!',
-                                `Phòng ${d.roomId} (${formatDateVi(d.checkIn)} → ${formatDateVi(d.checkOut)}) đang dành ưu tiên 10 phút cho quý khách. Vui lòng đặt ngay!`,
+                                tr('Phòng danh sách chờ đã trống!', 'Waitlisted room is now available!'),
+                                tr(
+                                    `Phòng ${d.roomId} (${formatDateVi(d.checkIn)} → ${formatDateVi(d.checkOut)}) đang dành ưu tiên 10 phút cho quý khách. Vui lòng đặt ngay!`,
+                                    `Room ${d.roomId} (${formatDateVi(d.checkIn)} → ${formatDateVi(d.checkOut)}) is reserved with 10-minute priority for you. Book now!`
+                                ),
                                 'success'
                             );
                             fetchAvailability();
@@ -310,6 +326,12 @@ export function useRealtimeSync({
                     }
 
                     const needsFullStaffOrRoleSync = SSE_FULL_SYNC_EVENTS.has(type);
+                    if (
+                        (type === 'CUSTOMER_UPDATED' || type === 'BOOKING_CREATED' || type === 'BOOKING_UPDATED') &&
+                        adminTabRef.current === 'customers-management'
+                    ) {
+                        actionsRef.current.fetchCustomers?.();
+                    }
                     actionsRef.current.syncAtlasData?.(currentUserRef.current, authTokenRef.current, {
                         notifyNewBookings: false,
                         lightSync: !needsFullStaffOrRoleSync,
