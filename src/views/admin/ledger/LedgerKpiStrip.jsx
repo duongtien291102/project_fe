@@ -32,6 +32,11 @@ export function computeLedgerKpi(financialSummary, transactions = [], bookings =
 
         return {
             totalCollected: Number(financialSummary.totalCollected) || 0,
+            totalGrossCollected: Number(financialSummary.totalGrossCollected ?? financialSummary.totalCollected ?? 0),
+            totalRefunded: Number(financialSummary.totalRefunded) || 0,
+            pendingRefundAmount: Number(financialSummary.pendingRefundAmount) || 0,
+            pendingRefundCount: Number(financialSummary.pendingRefundCount) || 0,
+            totalPenaltyRevenue: Number(financialSummary.totalPenaltyRevenue) || 0,
             approvedTxCount: Number(financialSummary.approvedTransactionCount) || 0,
             vietQrTotal: Number(vietQrChannel.totalAmount ?? financialSummary.vietQrTotal ?? 0),
             vietQrApprovedCount: Number(vietQrChannel.approvedCount) || 0,
@@ -76,8 +81,19 @@ export function computeLedgerKpi(financialSummary, transactions = [], bookings =
             0
         );
 
+    const isOutflow = (t) =>
+        String(t?.direction || '').toUpperCase() === 'OUT' ||
+        String(t?.category || '').toUpperCase() === 'REFUND';
+    const grossCollected = confirmedTxs.filter((t) => !isOutflow(t)).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+    const totalRefunded = confirmedTxs.filter(isOutflow).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+
     return {
-        totalCollected: confirmedTxs.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0),
+        totalCollected: grossCollected - totalRefunded,
+        totalGrossCollected: grossCollected,
+        totalRefunded,
+        pendingRefundAmount: 0,
+        pendingRefundCount: 0,
+        totalPenaltyRevenue: 0,
         approvedTxCount: confirmedTxs.length,
         vietQrTotal: vietQrTxs.reduce((sum, t) => sum + (Number(t.amount) || 0), 0),
         vietQrApprovedCount: vietQrTxs.length,
@@ -159,9 +175,11 @@ export default function LedgerKpiStrip({
                         {formatVND(kpi.totalCollected)}
                     </p>
                     <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                        {tx('Bao gồm cọc & quyết toán ({n} GD)', 'Deposits & settlements ({n} tx)', {
+                        {tx('Thuần ({n} GD)', 'Net ({n} tx)', {
                             n: kpi.approvedTxCount.toLocaleString(dateLocaleTag),
                         })}
+                        {kpi.totalRefunded > 0 ? ` · ${tx('Hoàn', 'Refunded')}: -${formatVND(kpi.totalRefunded)}` : ''}
+                        {kpi.pendingRefundAmount > 0 ? ` · ${tx('Chờ hoàn', 'Pending refund')}: ${formatVND(kpi.pendingRefundAmount)}` : ''}
                         {kpi.otherChannelTotal > 0 ? ` · ${tx('Khác', 'Other')}: ${formatVND(kpi.otherChannelTotal)}` : ''}
                     </p>
                 </div>
