@@ -17,8 +17,10 @@ import {
 } from '../../../components/ui/index.js';
 import { handleImageInputChange } from '../imageUploadUtils.js';
 import { buildRegistrationPayload, validateRegistrationFields } from './authValidation.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export function RegisterForm({ isSubmitting, onSubmit }) {
+    const { tx } = useI18n();
     const regPassId = useId();
     const frontSlotId = useId();
     const backSlotId = useId();
@@ -62,7 +64,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
             setRegFrontImg(result.dataUrl);
             setFrontError('');
         } else {
-            setFrontError(result.error || 'Tải ảnh thất bại.');
+            setFrontError(result.error || tx('Tải ảnh thất bại.', 'Image upload failed.'));
         }
     };
 
@@ -73,7 +75,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
             setRegBackImg(result.dataUrl);
             setBackError('');
         } else {
-            setBackError(result.error || 'Tải ảnh thất bại.');
+            setBackError(result.error || tx('Tải ảnh thất bại.', 'Image upload failed.'));
         }
     };
 
@@ -122,18 +124,18 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         aria-hidden="true"
                     />
                     <h3 className="font-mono text-mono-xs uppercase tracking-[0.06em] text-on-surface font-semibold">
-                        01 · Thông tin cá nhân cơ bản
+                        {tx('01 · Thông tin cá nhân cơ bản', '01 · Personal Information')}
                     </h3>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
-                        label="Họ và tên"
+                        label={tx('Họ và tên', 'Full name')}
                         required
                         error={fieldErrors.fullName}
                         inputProps={{
                             type: 'text',
-                            placeholder: 'Nguyễn Văn An',
+                            placeholder: tx('Nguyễn Văn An', 'John Doe'),
                             autoComplete: 'name',
                             value: regFullName,
                             onChange: (e) => {
@@ -144,13 +146,13 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         }}
                     />
                     <FormField
-                        label="Số điện thoại"
+                        label={tx('Số điện thoại', 'Phone number')}
                         required
                         mono
                         error={fieldErrors.phone}
                         inputProps={{
                             type: 'tel',
-                            placeholder: '0901234567 hoặc +84 912 345 678',
+                            placeholder: tx('0901234567 hoặc +84 912 345 678', '0901234567 or +84 912 345 678'),
                             autoComplete: 'tel',
                             value: regPhone,
                             onChange: (e) => {
@@ -163,7 +165,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <FormField
-                        label="Email liên hệ"
+                        label={tx('Email liên hệ', 'Email address')}
                         required
                         error={fieldErrors.email}
                         inputProps={{
@@ -178,7 +180,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         }}
                     />
                     <FormField
-                        label="Ngày sinh"
+                        label={tx('Ngày sinh', 'Date of birth')}
                         required
                         mono
                         error={fieldErrors.dob}
@@ -191,21 +193,21 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                             },
                         }}
                     />
-                    <FormField label="Giới tính" required>
+                    <FormField label={tx('Giới tính', 'Gender')} required>
                         <FormSelect
                             value={regGender}
                             onChange={(e) => setRegGender(e.target.value)}
                         >
-                            <option value="Nam">Nam</option>
-                            <option value="Nữ">Nữ</option>
-                            <option value="Khác">Khác</option>
+                            <option value="Nam">{tx('Nam', 'Male')}</option>
+                            <option value="Nữ">{tx('Nữ', 'Female')}</option>
+                            <option value="Khác">{tx('Khác', 'Other')}</option>
                         </FormSelect>
                     </FormField>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
-                        label="Quốc tịch"
+                        label={tx('Quốc tịch', 'Nationality')}
                         required
                         error={fieldErrors.nationality}
                         inputProps={{
@@ -218,12 +220,12 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         }}
                     />
                     <FormField
-                        label="Địa chỉ thường trú (Tỉnh / TP)"
+                        label={tx('Địa chỉ thường trú (Tỉnh / TP)', 'Permanent address (City / Province)')}
                         required
                         error={fieldErrors.address}
                         inputProps={{
                             type: 'text',
-                            placeholder: 'Quận 1, TP. Hồ Chí Minh',
+                            placeholder: tx('Quận 1, TP. Hồ Chí Minh', 'District 1, Ho Chi Minh City'),
                             autoComplete: 'street-address',
                             value: regAddress,
                             onChange: (e) => {
@@ -245,13 +247,13 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         aria-hidden="true"
                     />
                     <h3 className="font-mono text-mono-xs uppercase tracking-[0.06em] text-on-surface font-semibold">
-                        02 · Định danh Căn cước công dân
+                        {tx('02 · Định danh Căn cước công dân', '02 · Identity Verification (ID / Passport)')}
                     </h3>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <FormField
-                        label="Số CCCD / CMND (9 hoặc 12 số)"
+                        label={tx('Số CCCD / CMND (9 hoặc 12 số)', 'ID / Passport No. (9 or 12 digits)')}
                         required
                         mono
                         error={fieldErrors.cccd}
@@ -268,7 +270,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         }}
                     />
                     <FormField
-                        label="Ngày cấp"
+                        label={tx('Ngày cấp', 'Issue date')}
                         required
                         mono
                         error={fieldErrors.cccdDate}
@@ -282,12 +284,12 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         }}
                     />
                     <FormField
-                        label="Nơi cấp"
+                        label={tx('Nơi cấp', 'Place of issue')}
                         required
                         error={fieldErrors.cccdPlace}
                         inputProps={{
                             type: 'text',
-                            placeholder: 'Cục CS QLHC về TTXH',
+                            placeholder: tx('Cục CS QLHC về TTXH', 'Issuing Authority'),
                             value: regCccdPlace,
                             onChange: (e) => {
                                 setRegCccdPlace(e.target.value);
@@ -299,12 +301,12 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
 
                 <div className="flex flex-col gap-2">
                     <span className="font-label text-label-md text-on-surface-muted">
-                        Đính kèm ảnh chụp CCCD (Mặt trước &amp; Mặt sau)
+                        {tx('Đính kèm ảnh chụp CCCD (Mặt trước & Mặt sau)', 'Attach ID photos (Front & Back)')}
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <CccdUploadSlot
                             id={frontSlotId}
-                            label="Ảnh CCCD Mặt trước"
+                            label={tx('Ảnh CCCD Mặt trước', 'ID Front Side')}
                             previewSrc={regFrontImg}
                             error={frontError}
                             icon={IdentificationCard}
@@ -317,7 +319,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         />
                         <CccdUploadSlot
                             id={backSlotId}
-                            label="Ảnh CCCD Mặt sau"
+                            label={tx('Ảnh CCCD Mặt sau', 'ID Back Side')}
                             previewSrc={regBackImg}
                             error={backError}
                             icon={QrCode}
@@ -342,15 +344,15 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         aria-hidden="true"
                     />
                     <h3 className="font-mono text-mono-xs uppercase tracking-[0.06em] text-on-surface font-semibold">
-                        03 · Mật khẩu đăng nhập
+                        {tx('03 · Mật khẩu đăng nhập', '03 · Account Password')}
                     </h3>
                 </div>
 
                 <FormField
                     id={regPassId}
-                    label="Mật khẩu khởi tạo"
+                    label={tx('Mật khẩu khởi tạo', 'Password')}
                     required
-                    helperText="Tối thiểu 8 ký tự"
+                    helperText={tx('Tối thiểu 8 ký tự', 'Minimum 8 characters')}
                     error={fieldErrors.password}
                 >
                     <div className="relative">
@@ -360,7 +362,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                             required
                             minLength={8}
                             autoComplete="new-password"
-                            placeholder="Nhập mật khẩu an toàn (tối thiểu 8 ký tự)"
+                            placeholder={tx('Nhập mật khẩu an toàn (tối thiểu 8 ký tự)', 'Enter a strong password (min 8 characters)')}
                             error={Boolean(fieldErrors.password)}
                             value={regPassword}
                             onChange={(e) => {
@@ -375,7 +377,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         <button
                             type="button"
                             onClick={() => setShowRegPassword((prev) => !prev)}
-                            aria-label={showRegPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                            aria-label={showRegPassword ? tx('Ẩn mật khẩu', 'Hide password') : tx('Hiện mật khẩu', 'Show password')}
                             className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-[8px] flex items-center justify-center text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface transition-colors cursor-pointer"
                         >
                             {showRegPassword ? (
@@ -397,7 +399,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                     loading={isSubmitting}
                     leftIcon={<ShieldCheck size={18} weight="fill" aria-hidden="true" />}
                 >
-                    Hoàn tất đăng ký &amp; Xác thực CCCD
+                    {tx('Hoàn tất đăng ký & Xác thực CCCD', 'Complete Registration & Verify ID')}
                 </Button>
             </div>
         </form>
