@@ -7,7 +7,6 @@ import {
 } from '@phosphor-icons/react';
 import { ApiService } from '../../models/ApiService.js';
 import {
-    WEEKDAY_LABELS,
     addDaysIso,
     buildMonthCalendarCells,
     formatDateVi,
@@ -15,9 +14,11 @@ import {
     getLocalTodayIso,
     getNextMonthYearMonth,
     getPrevMonthYearMonth,
+    getWeekdayLabels,
     pad2,
     parseIsoYmd,
 } from '../../utils/dateUtils.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export function RoomAvailabilityCalendar({
     roomId,
@@ -28,6 +29,8 @@ export function RoomAvailabilityCalendar({
     minDate,
     className = '',
 }) {
+    const { locale, tx } = useI18n();
+    const weekdayLabels = getWeekdayLabels(locale);
     const todayIso = getLocalTodayIso();
     const effectiveMinDate = parseIsoYmd(minDate) ? minDate : todayIso;
 
@@ -165,14 +168,22 @@ export function RoomAvailabilityCalendar({
         // Chọn ngày nhận phòng (hoặc chọn lại từ đầu khi bấm vào/trước pendingStart)
         if (!pendingStart || iso <= pendingStart) {
             if (isBooked) {
-                setWarningMsg('Ngày này đã kín lịch, không thể chọn làm ngày nhận phòng.');
+                setWarningMsg(
+                    tx(
+                        'Ngày này đã kín lịch, không thể chọn làm ngày nhận phòng.',
+                        'This date is fully booked and cannot be selected for check-in.'
+                    )
+                );
                 return;
             }
             setPendingStart(iso);
             setWarningMsg('');
             setInfoMsg(
                 heldSet.has(iso)
-                    ? 'Ngày nhận phòng đang có giữ chỗ tạm thời chờ VietQR.'
+                    ? tx(
+                          'Ngày nhận phòng đang có giữ chỗ tạm thời chờ VietQR.',
+                          'Check-in date currently has a temporary hold awaiting VietQR payment.'
+                      )
                     : ''
             );
             return;
@@ -193,7 +204,10 @@ export function RoomAvailabilityCalendar({
 
         if (hasBookedNight) {
             setWarningMsg(
-                'Khoảng ngày bạn chọn cắt ngang ngày đã kín lịch. Vui lòng chọn khoảng trống khác.'
+                tx(
+                    'Khoảng ngày bạn chọn cắt ngang ngày đã kín lịch. Vui lòng chọn khoảng trống khác.',
+                    'Your selected date range overlaps a booked date. Please choose another range.'
+                )
             );
             return;
         }
@@ -203,7 +217,10 @@ export function RoomAvailabilityCalendar({
         setWarningMsg('');
         setInfoMsg(
             hasHeldNight
-                ? 'Lưu ý: Trong khoảng ngày đã chọn có đêm đang giữ chỗ chờ VietQR.'
+                ? tx(
+                      'Lưu ý: Trong khoảng ngày đã chọn có đêm đang giữ chỗ chờ VietQR.',
+                      'Note: Your selected range includes a night temporarily held awaiting VietQR payment.'
+                  )
                 : ''
         );
         onSelectRange?.(nextRange);
@@ -228,21 +245,24 @@ export function RoomAvailabilityCalendar({
                     type="button"
                     onClick={handlePrevMonth}
                     disabled={isAtMinMonth}
-                    aria-label="Tháng trước"
+                    aria-label={tx('Tháng trước', 'Previous month')}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-control border border-hairline bg-surface text-label-md text-on-surface hover:bg-surface-recessed disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
                     <CaretLeft size={14} weight="bold" aria-hidden="true" />
-                    <span className="hidden sm:inline">Tháng trước</span>
+                    <span className="hidden sm:inline">{tx('Tháng trước', 'Previous')}</span>
                 </button>
 
                 <div className="flex items-center gap-2 min-w-0">
                     <CalendarBlank size={16} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
                     <span className="font-headline text-[15px] leading-[20px] font-semibold text-on-surface tabular-nums">
-                        {`Tháng ${pad2(viewMonth.month)} / ${viewMonth.year}`}
+                        {tx('Tháng {month} / {year}', '{month}/{year}', {
+                            month: pad2(viewMonth.month),
+                            year: viewMonth.year,
+                        })}
                     </span>
                     {isLoading && (
                         <span className="font-mono text-mono-xs text-on-surface-subtle">
-                            Đang tải...
+                            {tx('Đang tải...', 'Loading...')}
                         </span>
                     )}
                 </div>
@@ -250,17 +270,17 @@ export function RoomAvailabilityCalendar({
                 <button
                     type="button"
                     onClick={handleNextMonth}
-                    aria-label="Tháng sau"
+                    aria-label={tx('Tháng sau', 'Next month')}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-control border border-hairline bg-surface text-label-md text-on-surface hover:bg-surface-recessed cursor-pointer transition-colors"
                 >
-                    <span className="hidden sm:inline">Tháng sau</span>
+                    <span className="hidden sm:inline">{tx('Tháng sau', 'Next')}</span>
                     <CaretRight size={14} weight="bold" aria-hidden="true" />
                 </button>
             </div>
 
-            {/* 7-column Weekday Header (T2 -> CN) */}
+            {/* 7-column Weekday Header */}
             <div className="grid grid-cols-7 gap-1 text-center">
-                {WEEKDAY_LABELS.map((label) => (
+                {weekdayLabels.map((label) => (
                     <div
                         key={label}
                         className="py-1 font-mono text-mono-xs uppercase text-on-surface-subtle"
@@ -313,12 +333,15 @@ export function RoomAvailabilityCalendar({
 
                     const cellTitle = isBooked
                         ? canPickAsCheckout
-                            ? 'Đã kín đêm này (có thể chọn làm ngày trả phòng)'
-                            : 'Đã kín lịch'
+                            ? tx(
+                                  'Đã kín đêm này (có thể chọn làm ngày trả phòng)',
+                                  'Booked this night (can be selected as check-out)'
+                              )
+                            : tx('Đã kín lịch', 'Booked')
                         : isHeld
-                            ? 'Đang giữ chỗ chờ VietQR'
+                            ? tx('Đang giữ chỗ chờ VietQR', 'Temporarily held awaiting VietQR')
                             : isPast
-                                ? 'Ngày đã qua'
+                                ? tx('Ngày đã qua', 'Past date')
                                 : formatDateVi(iso);
 
                     return (
@@ -328,7 +351,14 @@ export function RoomAvailabilityCalendar({
                             disabled={isDisabled}
                             onClick={() => handleDayClick(iso)}
                             title={cellTitle}
-                            aria-label={`Ngày ${formatDateVi(iso)}${isBooked ? ' - Đã đặt' : isHeld ? ' - Đang giữ chỗ' : ''}`}
+                            aria-label={
+                                tx('Ngày {date}', 'Date {date}', { date: formatDateVi(iso) }) +
+                                (isBooked
+                                    ? tx(' - Đã đặt', ' - Booked')
+                                    : isHeld
+                                      ? tx(' - Đang giữ chỗ', ' - Held')
+                                      : '')
+                            }
                             aria-pressed={isSelectedEndpoint || isSelectedMiddle}
                             className={[
                                 'h-9 rounded-control border font-mono text-[12px] leading-[16px] tabular-nums flex items-center justify-center transition-colors duration-150',
@@ -347,7 +377,11 @@ export function RoomAvailabilityCalendar({
             {/* Interactive Prompt / Validation Feedback */}
             {pendingStart && !warningMsg && (
                 <p className="font-body text-[12px] leading-[16px] text-primary">
-                    {`Đang chọn nhận phòng ${formatDateVi(pendingStart)} — chạm vào ngày trả phòng tiếp theo.`}
+                    {tx(
+                        'Đang chọn nhận phòng {date} — chạm vào ngày trả phòng tiếp theo.',
+                        'Selected check-in {date} — tap a subsequent check-out date.',
+                        { date: formatDateVi(pendingStart) }
+                    )}
                 </p>
             )}
             {warningMsg && (
@@ -370,19 +404,19 @@ export function RoomAvailabilityCalendar({
             <div className="pt-2 border-t border-hairline flex flex-wrap items-center gap-x-4 gap-y-1.5 font-label text-[11px] leading-[14px] text-on-surface-muted">
                 <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-[4px] bg-surface border border-hairline shrink-0" aria-hidden="true" />
-                    <span>Còn trống</span>
+                    <span>{tx('Còn trống', 'Available')}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-[4px] bg-status-pending-bg border border-status-pending-dot/30 shrink-0" aria-hidden="true" />
-                    <span>Đang giữ chỗ</span>
+                    <span>{tx('Đang giữ chỗ', 'Held')}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-[4px] bg-status-occupied-bg/70 border border-status-occupied-dot/30 shrink-0" aria-hidden="true" />
-                    <span>Đã đặt</span>
+                    <span>{tx('Đã đặt', 'Booked')}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-[4px] bg-primary shrink-0" aria-hidden="true" />
-                    <span>Đang chọn</span>
+                    <span>{tx('Đang chọn', 'Selected')}</span>
                 </span>
             </div>
         </div>
