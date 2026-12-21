@@ -15,8 +15,11 @@ import { formatVND } from '../../../models/TransactionModel.js';
 import { formatDateVi } from '../../../utils/dateUtils.js';
 import { getRoomDescription, resolveAvailabilityState } from '../../../utils/roomUtils.js';
 import { Button, StatusPill } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
+import { translateRoomMetaText } from '../../../i18n/domainTranslations.js';
 
 function RoomPhoto({ src, alt, className = '' }) {
+    const { tx } = useI18n();
     const [hasError, setHasError] = useState(false);
 
     if (!src || hasError) {
@@ -27,7 +30,7 @@ function RoomPhoto({ src, alt, className = '' }) {
             >
                 <Buildings size={32} weight="regular" aria-hidden="true" />
                 <span className="font-mono text-mono-xs uppercase tracking-[0.08em]">
-                    Ảnh kiến trúc phòng
+                    {tx('Ảnh kiến trúc phòng', 'Room photography')}
                 </span>
             </div>
         );
@@ -45,11 +48,18 @@ function RoomPhoto({ src, alt, className = '' }) {
 }
 
 function RoomSpecs({ room, iconSize = 16 }) {
+    const { locale, tx } = useI18n();
     const specs = [
-        { Icon: Bed, text: room.beds || '1 Giường King' },
+        { Icon: Bed, text: translateRoomMetaText(room.beds || '1 Giường King', locale) },
         { Icon: Ruler, text: room.size || '42 m²' },
-        { Icon: Users, text: `Tối đa ${room.maxGuests || 2} khách` },
-        { Icon: Compass, text: room.view || 'Hướng biển' },
+        {
+            Icon: Users,
+            text: tx(
+                `Tối đa ${room.maxGuests || 2} khách`,
+                `Up to ${room.maxGuests || 2} guests`
+            ),
+        },
+        { Icon: Compass, text: translateRoomMetaText(room.view || 'Hướng biển', locale) },
     ];
 
     return (
@@ -65,10 +75,11 @@ function RoomSpecs({ room, iconSize = 16 }) {
 }
 
 function NextAvailableSuffix({ date }) {
+    const { tx } = useI18n();
     if (!date) return null;
     return (
         <>
-            {' · Trống lại từ '}
+            {tx(' · Trống lại từ ', ' · Next available ')}
             <span className="font-mono font-semibold tabular-nums">
                 {formatDateVi(date)}
             </span>
@@ -77,25 +88,27 @@ function NextAvailableSuffix({ date }) {
 }
 
 function RoomAvailabilityBadge({ room, searchIncludesToday }) {
+    const { tx } = useI18n();
     const state = resolveAvailabilityState(room);
-    if (state === 'AVAILABLE') return <StatusPill tone="available" label="Còn trống" />;
-    if (state === 'HELD') return <StatusPill tone="pending" label="Đang giữ chỗ" />;
-    if (state === 'OCCUPIED') return <StatusPill tone="occupied" label="Đang thuê" />;
-    if (state === 'CLEANING') return <StatusPill tone="info" label="Đang dọn" />;
-    if (state === 'MAINTENANCE') return <StatusPill tone="neutral" label="Bảo trì" />;
+    if (state === 'AVAILABLE') return <StatusPill tone="available" label={tx('Còn trống', 'Available')} />;
+    if (state === 'HELD') return <StatusPill tone="pending" label={tx('Đang giữ chỗ', 'Held')} />;
+    if (state === 'OCCUPIED') return <StatusPill tone="occupied" label={tx('Đang thuê', 'Occupied')} />;
+    if (state === 'CLEANING') return <StatusPill tone="info" label={tx('Đang dọn', 'Cleaning')} />;
+    if (state === 'MAINTENANCE') return <StatusPill tone="neutral" label={tx('Bảo trì', 'Maintenance')} />;
     if (searchIncludesToday && room?.status === 'Đã đặt') {
-        return <StatusPill tone="pending" label="Đã đặt" />;
+        return <StatusPill tone="pending" label={tx('Đã đặt', 'Reserved')} />;
     }
-    return <StatusPill tone="occupied" label="Đã kín ngày này" />;
+    return <StatusPill tone="occupied" label={tx('Đã kín ngày này', 'Unavailable')} />;
 }
 
 function RoomAvailabilityNote({ room }) {
+    const { tx } = useI18n();
     const state = resolveAvailabilityState(room);
     if (state === 'HELD') {
         return (
             <div className="bg-status-pending-bg/70 text-status-pending-text rounded-control px-3 py-2 font-body text-[12px] leading-[16px] flex items-center gap-2">
                 <Clock size={15} weight="fill" className="shrink-0" aria-hidden="true" />
-                <span>Có khách đang chờ thanh toán VietQR</span>
+                <span>{tx('Có khách đang chờ thanh toán VietQR', 'A guest is completing VietQR payment')}</span>
             </div>
         );
     }
@@ -104,7 +117,7 @@ function RoomAvailabilityNote({ room }) {
             <div className="bg-status-occupied-bg/60 text-status-occupied-text rounded-control px-3 py-2 font-body text-[12px] leading-[16px] flex items-center gap-2">
                 <Bed size={15} weight="regular" className="shrink-0" aria-hidden="true" />
                 <span>
-                    Phòng hiện đang có khách lưu trú
+                    {tx('Phòng hiện đang có khách lưu trú', 'Currently occupied')}
                     <NextAvailableSuffix date={room?.nextAvailableDate} />
                 </span>
             </div>
@@ -115,7 +128,7 @@ function RoomAvailabilityNote({ room }) {
             <div className="bg-status-info-bg/70 text-status-info-text rounded-control px-3 py-2 font-body text-[12px] leading-[16px] flex items-center gap-2">
                 <Clock size={15} weight="regular" className="shrink-0" aria-hidden="true" />
                 <span>
-                    Phòng đang được dọn dẹp vệ sinh
+                    {tx('Phòng đang được dọn dẹp vệ sinh', 'Housekeeping in progress')}
                     <NextAvailableSuffix date={room?.nextAvailableDate} />
                 </span>
             </div>
@@ -126,7 +139,7 @@ function RoomAvailabilityNote({ room }) {
             <div className="bg-surface-recessed text-on-surface-muted rounded-control px-3 py-2 font-body text-[12px] leading-[16px] flex items-center gap-2">
                 <CalendarCheck size={15} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
                 <span>
-                    {'Trống lại từ '}
+                    {tx('Trống lại từ ', 'Next available ')}
                     <span className="font-mono font-semibold text-on-surface tabular-nums">
                         {formatDateVi(room.nextAvailableDate)}
                     </span>
@@ -138,6 +151,7 @@ function RoomAvailabilityNote({ room }) {
 }
 
 function RoomPriceBlock({ room, nights, isLead = false }) {
+    const { tx } = useI18n();
     const state = resolveAvailabilityState(room);
     const estimatedTotal =
         Number(room?.estimatedTotal) > 0 && Number(room?.nights) === nights
@@ -156,12 +170,15 @@ function RoomPriceBlock({ room, nights, isLead = false }) {
                     {formatVND(room.price)}
                 </span>
                 <span className="font-body text-body-sm text-on-surface-subtle">
-                    {' '}/ đêm
+                    {' '}{tx('/ đêm', '/ night')}
                 </span>
             </div>
             {state === 'AVAILABLE' && (
                 <p className="font-mono text-mono-xs text-primary tabular-nums mt-0.5">
-                    {`Tổng dự kiến (${nights} đêm): ${formatVND(estimatedTotal)}`}
+                    {tx(
+                        `Tổng dự kiến (${nights} đêm): ${formatVND(estimatedTotal)}`,
+                        `Est. total (${nights} ${nights === 1 ? 'night' : 'nights'}): ${formatVND(estimatedTotal)}`
+                    )}
                 </p>
             )}
         </div>
@@ -176,6 +193,7 @@ function RoomActionButtons({
     onBookRoom,
     onApplySuggestedDates,
 }) {
+    const { tx } = useI18n();
     const state = resolveAvailabilityState(room);
 
     const handleBookKeyDown = (e) => {
@@ -201,13 +219,13 @@ function RoomActionButtons({
     if (state === 'AVAILABLE') {
         return (
             <div onClick={(e) => e.stopPropagation()} className="flex flex-wrap items-center justify-end gap-2 shrink-0">
-                <Button variant="secondary" size="md" aria-label={`Xem chi tiết ${room.name}`} onClick={() => onOpenDetail?.(room)} className="px-4 shrink-0">
-                    Xem chi tiết
+                <Button variant="secondary" size="md" aria-label={tx(`Xem chi tiết ${room.name}`, `View details for ${room.name}`)} onClick={() => onOpenDetail?.(room)} className="px-4 shrink-0">
+                    {tx('Xem chi tiết', 'Details')}
                 </Button>
                 <Button
                     variant="primary"
                     size="md"
-                    aria-label={`Đặt phòng ${room.name}`}
+                    aria-label={tx(`Đặt phòng ${room.name}`, `Book ${room.name}`)}
                     rightIcon={<ArrowRight size={16} weight="bold" aria-hidden="true" />}
                     onKeyDown={handleBookKeyDown}
                     onKeyUp={handleBookKeyUp}
@@ -218,7 +236,7 @@ function RoomActionButtons({
                     }}
                     className="px-4 shrink-0"
                 >
-                    Đặt phòng
+                    {tx('Đặt phòng', 'Book now')}
                 </Button>
             </div>
         );
@@ -239,18 +257,18 @@ function RoomActionButtons({
                             onApplySuggestedDates?.(room.nextAvailableDate, nights);
                         }}
                     >
-                        {`Đổi sang ${formatDateVi(room.nextAvailableDate)}`}
+                        {tx(`Đổi sang ${formatDateVi(room.nextAvailableDate)}`, `Switch to ${formatDateVi(room.nextAvailableDate)}`)}
                     </Button>
                 )}
                 <Button
                     variant="secondary"
                     size="sm"
-                    aria-label={`Xem chi tiết ${room.name}`}
+                    aria-label={tx(`Xem chi tiết ${room.name}`, `View details for ${room.name}`)}
                     rightIcon={<ArrowRight size={15} weight="regular" aria-hidden="true" />}
                     onClick={() => onOpenDetail?.(room)}
                     className={state === 'HELD' ? 'shrink-0' : undefined}
                 >
-                    Xem chi tiết
+                    {tx('Xem chi tiết', 'Details')}
                 </Button>
             </div>
         );
@@ -262,11 +280,11 @@ function RoomActionButtons({
                 type="button"
                 disabled
                 aria-disabled="true"
-                title="Phòng hiện đang bảo trì"
+                title={tx('Phòng hiện đang bảo trì', 'Room under maintenance')}
                 className="min-h-[44px] px-4 rounded-control bg-surface-recessed border border-hairline text-on-surface-subtle font-label text-label-md whitespace-nowrap inline-flex items-center justify-center gap-1.5 opacity-75 cursor-not-allowed shrink-0"
             >
                 <LockSimple size={15} weight="regular" aria-hidden="true" />
-                <span>Bảo trì</span>
+                <span>{tx('Bảo trì', 'Maintenance')}</span>
             </button>
         </div>
     );
@@ -283,6 +301,7 @@ export function RoomCard({
     onBookRoom,
     onApplySuggestedDates,
 }) {
+    const { locale, tx } = useI18n();
     const isMaintenance = resolveAvailabilityState(room) === 'MAINTENANCE';
     const titleClass = isLead
         ? 'font-headline text-headline-lg-mobile text-on-surface text-balance group-hover:text-primary transition-colors'
@@ -336,7 +355,7 @@ export function RoomCard({
                 >
                     <RoomPhoto
                         src={room.image}
-                        alt={`${room.name} - Phòng ${room.id}`}
+                        alt={`${room.name} - ${tx('Phòng', 'Room')} ${room.id}`}
                         className="w-full h-full aspect-[16/10] lg:aspect-auto min-h-[260px] lg:min-h-[380px] lg:max-h-[460px] object-cover group-hover:scale-[1.02] transition-transform duration-300"
                     />
                 </button>
@@ -345,7 +364,7 @@ export function RoomCard({
                     <div className="flex flex-col gap-4">
                         <div className="flex items-center justify-between gap-3">
                             <span className="font-mono text-mono-xs uppercase tracking-[0.08em] text-on-surface-subtle tabular-nums">
-                                PHÒNG {room.id} · {room.type}
+                                {tx('PHÒNG', 'ROOM')} {room.id} · {room.type}
                             </span>
                             {badgeNode}
                         </div>
@@ -353,7 +372,7 @@ export function RoomCard({
                         {titleNode}
 
                         <p className="font-body text-body-sm text-on-surface-muted text-pretty">
-                            {getRoomDescription(room, { compact: true })}
+                            {getRoomDescription(room, { compact: true }, locale)}
                         </p>
 
                         <div className="pt-1">
@@ -387,7 +406,7 @@ export function RoomCard({
                 >
                     <RoomPhoto
                         src={room.image}
-                        alt={`${room.name} - Phòng ${room.id}`}
+                        alt={`${room.name} - ${tx('Phòng', 'Room')} ${room.id}`}
                         className="w-full aspect-[16/10] object-cover group-hover:scale-[1.02] transition-transform duration-300"
                     />
                 </button>
@@ -395,7 +414,7 @@ export function RoomCard({
                 <div className="p-6 flex flex-col gap-4">
                     <div className="flex items-center justify-between gap-3">
                         <span className="font-mono text-mono-xs uppercase tracking-[0.08em] text-on-surface-subtle tabular-nums">
-                            PHÒNG {room.id} · {room.type}
+                            {tx('PHÒNG', 'ROOM')} {room.id} · {room.type}
                         </span>
                         {badgeNode}
                     </div>
