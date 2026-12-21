@@ -1,9 +1,13 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
     ArrowsClockwise,
+    Crown,
     FloppyDisk,
     WarningCircle,
 } from '@phosphor-icons/react';
+import { formatVND } from '../../models/TransactionModel.js';
+import { getLoyaltyTierMeta, getNextTierProgress } from '../../utils/loyaltyUtils.js';
+import { LoyaltyTierBadge } from '../common/LoyaltyTierBadge.jsx';
 import {
     Button,
     ModalShell,
@@ -13,6 +17,7 @@ import { handleImageInputChange } from './imageUploadUtils.js';
 import { validatePhone } from '../../utils/phoneUtils.js';
 import { getAvatarInitials } from '../../utils/avatarUtils.js';
 import { ProfileFormSections } from './profile/ProfileFormSections.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const CCCD_REGEX = /^(\d{9}|\d{12})$/;
@@ -24,6 +29,7 @@ export default function CustomerProfileModal({
     onRefreshProfile,
     onUpdateProfileSuccess,
 }) {
+    const { locale, tx } = useI18n();
     const formId = useId();
     const frontSlotId = useId();
     const backSlotId = useId();
@@ -141,6 +147,14 @@ export default function CustomerProfileModal({
     const hasBothCccdImages = Boolean(String(frontImg || '').trim() && String(backImg || '').trim());
     const hasVerifiedCccd = isValidCccdNumber && hasBothCccdImages;
     const hasPartialCccd = isValidCccdNumber && !hasBothCccdImages;
+    const isCustomerRole = !currentUser?.hasAdminAccess && currentUser?.role !== 'staff';
+    const loyaltyMeta = getLoyaltyTierMeta(currentUser?.loyaltyTier || 'NEW', locale);
+    const loyaltyProgress = getNextTierProgress(
+        currentUser?.completedStays || 0,
+        currentUser?.totalSpent || 0,
+        loyaltyMeta.id,
+        locale
+    );
 
     const handleFrontUpload = async (event) => {
         const result = await handleImageInputChange(event);
@@ -149,7 +163,7 @@ export default function CustomerProfileModal({
             setFrontImg(result.dataUrl);
             setFrontError('');
         } else {
-            setFrontError(result.error || 'Tải ảnh thất bại.');
+            setFrontError(result.error || tx('Tải ảnh thất bại.', 'Upload failed.'));
         }
     };
 
@@ -160,7 +174,7 @@ export default function CustomerProfileModal({
             setBackImg(result.dataUrl);
             setBackError('');
         } else {
-            setBackError(result.error || 'Tải ảnh thất bại.');
+            setBackError(result.error || tx('Tải ảnh thất bại.', 'Upload failed.'));
         }
     };
 
@@ -177,22 +191,22 @@ export default function CustomerProfileModal({
 
         const nextErrors = {};
         if (!cleanName) {
-            nextErrors.name = 'Vui lòng nhập họ và tên.';
+            nextErrors.name = tx('Vui lòng nhập họ và tên.', 'Please enter your full name.');
         }
         if (!phoneCheck.valid) {
             nextErrors.phone = phoneCheck.error;
         }
         if (cleanEmail && !EMAIL_REGEX.test(cleanEmail)) {
-            nextErrors.email = 'Email không hợp lệ.';
+            nextErrors.email = tx('Email không hợp lệ.', 'Invalid email address.');
         }
         if (!CCCD_REGEX.test(cleanCccd)) {
-            nextErrors.cccd = 'Số CCCD/CMND phải gồm đúng 9 hoặc 12 chữ số.';
+            nextErrors.cccd = tx('Số CCCD/CMND phải gồm đúng 9 hoặc 12 chữ số.', 'ID number must be 9 or 12 digits.');
         }
         if (!cccdDate) {
-            nextErrors.cccdDate = 'Vui lòng chọn ngày cấp CCCD.';
+            nextErrors.cccdDate = tx('Vui lòng chọn ngày cấp CCCD.', 'Please select ID issue date.');
         }
         if (!cleanCccdPlace) {
-            nextErrors.cccdPlace = 'Vui lòng nhập nơi cấp CCCD.';
+            nextErrors.cccdPlace = tx('Vui lòng nhập nơi cấp CCCD.', 'Please enter place of issue.');
         }
 
         if (Object.keys(nextErrors).length > 0) {
@@ -225,7 +239,10 @@ export default function CustomerProfileModal({
             if (res && !res.ok && res.status === 409) {
                 setConflictMessage(
                     res.message ||
-                        'Hồ sơ đã được cập nhật ở tab/thiết bị khác. Vui lòng tải lại trước khi lưu.'
+                        tx(
+                            'Hồ sơ đã được cập nhật ở tab/thiết bị khác. Vui lòng tải lại trước khi lưu.',
+                            'Profile was updated in another tab/device. Please reload before saving.'
+                        )
                 );
                 window.requestAnimationFrame(() => {
                     conflictAlertRef.current?.scrollIntoView({
@@ -246,7 +263,7 @@ export default function CustomerProfileModal({
             isOpen={isOpen}
             onClose={onClose}
             size="lg"
-            aria-label="Hồ sơ cá nhân và định danh CCCD"
+            aria-label={tx('Hồ sơ cá nhân và định danh CCCD', 'Personal profile and ID verification')}
             headerContent={
                 <div className="flex items-center gap-3.5 min-w-0">
                     <div
@@ -258,7 +275,7 @@ export default function CustomerProfileModal({
                     <div className="min-w-0 flex flex-col gap-1">
                         <div className="flex flex-wrap items-center gap-2">
                             <h2 className="font-headline text-title-md text-on-surface truncate">
-                                {name || currentUser.username || 'Khách hàng'}
+                                {name || currentUser.username || tx('Khách hàng', 'Guest')}
                             </h2>
                             <StatusPill
                                 tone={
@@ -270,16 +287,16 @@ export default function CustomerProfileModal({
                                 }
                                 label={
                                     hasVerifiedCccd
-                                        ? 'Đã đủ hồ sơ CCCD'
+                                        ? tx('Đã đủ hồ sơ CCCD', 'ID profile verified')
                                         : hasPartialCccd
-                                          ? 'Đã khai báo số (thiếu ảnh)'
-                                          : 'Chưa cập nhật CCCD'
+                                          ? tx('Đã khai báo số (thiếu ảnh)', 'ID entered (photos missing)')
+                                          : tx('Chưa cập nhật CCCD', 'ID not provided')
                                 }
                                 size="sm"
                             />
                         </div>
                         <p className="font-mono text-mono-xs text-on-surface-subtle uppercase tracking-[0.06em]">
-                            Hồ sơ cá nhân &amp; Định danh CCCD
+                            {tx('Hồ sơ cá nhân & Định danh CCCD', 'Personal Profile & ID Verification')}
                         </p>
                     </div>
                 </div>
@@ -287,7 +304,7 @@ export default function CustomerProfileModal({
             footer={
                 <div className="flex items-center justify-end gap-3">
                     <Button variant="secondary" onClick={onClose}>
-                        Đóng
+                        {tx('Đóng', 'Close')}
                     </Button>
                     <Button
                         type="submit"
@@ -297,12 +314,89 @@ export default function CustomerProfileModal({
                         disabled={isRefreshingProfile}
                         leftIcon={<FloppyDisk size={17} weight="regular" aria-hidden="true" />}
                     >
-                        Lưu thay đổi hồ sơ &amp; CCCD
+                        {tx('Lưu thay đổi hồ sơ & CCCD', 'Save profile & ID')}
                     </Button>
                 </div>
             }
         >
             <form ref={formRef} id={formId} noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
+                {isCustomerRole && (
+                    <section
+                        aria-label={tx('Hạng thành viên và ưu đãi', 'Loyalty tier and benefits')}
+                        className={`rounded-card p-4 sm:p-5 flex flex-col gap-3 ${loyaltyMeta.bannerClass}`}
+                    >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="flex items-start gap-2.5 min-w-0">
+                                <Crown
+                                    size={22}
+                                    weight={loyaltyMeta.id === 'VIP' || loyaltyMeta.id === 'GOLD' ? 'fill' : 'regular'}
+                                    className="shrink-0 mt-0.5"
+                                    aria-hidden="true"
+                                />
+                                <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="font-headline text-[16px] font-semibold">
+                                            {tx('Hạng thành viên hiện tại', 'Current membership tier')}
+                                        </span>
+                                        <LoyaltyTierBadge
+                                            tier={loyaltyMeta.id}
+                                            showDiscount={loyaltyMeta.discountPercent > 0}
+                                        />
+                                    </div>
+                                    <p className="font-body text-[13px] leading-[18px] mt-0.5 opacity-90">
+                                        {loyaltyMeta.discountPercent > 0
+                                            ? tx(
+                                                  `Quý khách đang được tự động chiết khấu ${loyaltyMeta.discountPercent}% tiền phòng khi đặt trực tuyến và tại quầy.`,
+                                                  `You automatically receive ${loyaltyMeta.discountPercent}% off room rates online and at the front desk.`
+                                              )
+                                            : tx(
+                                                  'Tích lũy đơn đặt phòng hoàn thành để tự động nâng hạng và nhận chiết khấu 3% – 10%.',
+                                                  'Complete stays to upgrade automatically and unlock 3%–10% discounts.'
+                                              )}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="text-left sm:text-right shrink-0">
+                                <div className="font-mono text-[11px] uppercase opacity-75">
+                                    {tx('Đã hoàn thành / Tổng thanh toán', 'Completed stays / Total spend')}
+                                </div>
+                                <div className="font-mono text-mono-md font-semibold tabular-nums">
+                                    {tx(
+                                        `${currentUser?.completedStays || 0} lần`,
+                                        `${currentUser?.completedStays || 0} stays`
+                                    )}{' '}
+                                    · {formatVND(currentUser?.totalSpent || 0)}
+                                </div>
+                            </div>
+                        </div>
+
+                        {!loyaltyProgress.isMax && loyaltyProgress.nextTier && (
+                            <div className="flex flex-col gap-1.5 pt-2 border-t border-current/15">
+                                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                                    <span>
+                                        {tx('Tiến độ lên', 'Progress to')} <strong>{loyaltyProgress.nextTier.label}</strong>
+                                        {loyaltyProgress.nextTier.discountPercent > 0
+                                            ? ` (-${loyaltyProgress.nextTier.discountPercent}%)`
+                                            : ''}
+                                    </span>
+                                    <span className="tabular-nums">
+                                        {tx(
+                                            `Còn ${loyaltyProgress.staysRemaining} lần ở hoặc ${formatVND(loyaltyProgress.spentRemaining)}`,
+                                            `${loyaltyProgress.staysRemaining} stays or ${formatVND(loyaltyProgress.spentRemaining)} to go`
+                                        )}
+                                    </span>
+                                </div>
+                                <div className="h-2 rounded-full bg-surface/65 overflow-hidden border border-hairline/40">
+                                    <div
+                                        className="h-full bg-primary transition-all duration-300"
+                                        style={{ width: `${loyaltyProgress.overallProgress}%` }}
+                                    />
+                                </div>
+                            </div>
+                        )}
+                    </section>
+                )}
+
                 {isRefreshingProfile && (
                     <div
                         role="status"
@@ -310,7 +404,7 @@ export default function CustomerProfileModal({
                         className="flex items-center gap-2 rounded-control border border-primary-border bg-primary-soft/60 px-3.5 py-2.5 text-[13px] font-body text-primary"
                     >
                         <ArrowsClockwise size={16} className="animate-spin shrink-0" aria-hidden="true" />
-                        <span>Đang đồng bộ dữ liệu hồ sơ mới nhất...</span>
+                        <span>{tx('Đang đồng bộ dữ liệu hồ sơ mới nhất...', 'Syncing latest profile data...')}</span>
                     </div>
                 )}
 
@@ -329,7 +423,7 @@ export default function CustomerProfileModal({
                             />
                             <div className="min-w-0">
                                 <p className="font-label text-label-md font-semibold">
-                                    Hồ sơ đã thay đổi ở tab/thiết bị khác
+                                    {tx('Hồ sơ đã thay đổi ở tab/thiết bị khác', 'Profile changed in another tab or device')}
                                 </p>
                                 <p className="font-body text-[13px] leading-[18px] mt-0.5">
                                     {conflictMessage}
@@ -345,7 +439,7 @@ export default function CustomerProfileModal({
                             leftIcon={<ArrowsClockwise size={14} weight="regular" aria-hidden="true" />}
                             className="shrink-0"
                         >
-                            Tải lại dữ liệu mới nhất
+                            {tx('Tải lại dữ liệu mới nhất', 'Reload latest')}
                         </Button>
                     </div>
                 )}
