@@ -10,6 +10,7 @@ import {
     FormSelect,
     ModalShell,
 } from '../../components/ui/index.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function StaffModal({
     isOpen = true,
@@ -18,6 +19,7 @@ export default function StaffModal({
     onClose,
     onSaveStaff,
 }) {
+    const { locale, isEn, tx } = useI18n();
     const formId = useId();
     const passwordInputId = useId();
     const isEdit = Boolean(staffToEdit);
@@ -51,9 +53,9 @@ export default function StaffModal({
         acc.push({
             id: canonicalId,
             name:
-                role.name && !/^ROLE_/i.test(role.name)
+                !isEn && role.name && !/^ROLE_/i.test(role.name)
                     ? role.name
-                    : getRoleDisplayName(canonicalId, rolesConfig),
+                    : getRoleDisplayName(canonicalId, rolesConfig, locale),
         });
         return acc;
     }, []);
@@ -79,20 +81,20 @@ export default function StaffModal({
         const phoneValidation = validatePhone(phone, { required: true });
 
         if (!trimmedName) {
-            nextErrors.name = 'Vui lòng nhập họ và tên nhân viên.';
+            nextErrors.name = tx('Vui lòng nhập họ và tên nhân viên.', 'Please enter the staff member\'s full name.');
         }
         if (!trimmedUsername) {
-            nextErrors.username = 'Vui lòng nhập tên đăng nhập.';
+            nextErrors.username = tx('Vui lòng nhập tên đăng nhập.', 'Please enter a username.');
         }
         if (!isEdit) {
             if (!password || password.length < 8) {
-                nextErrors.password = 'Mật khẩu khởi tạo phải có tối thiểu 8 ký tự.';
+                nextErrors.password = tx('Mật khẩu khởi tạo phải có tối thiểu 8 ký tự.', 'Initial password must be at least 8 characters.');
             }
         } else if (password && password.length < 8) {
-            nextErrors.password = 'Mật khẩu mới phải có tối thiểu 8 ký tự.';
+            nextErrors.password = tx('Mật khẩu mới phải có tối thiểu 8 ký tự.', 'New password must be at least 8 characters.');
         }
         if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-            nextErrors.email = 'Vui lòng nhập địa chỉ email nội bộ hợp lệ.';
+            nextErrors.email = tx('Vui lòng nhập địa chỉ email nội bộ hợp lệ.', 'Please enter a valid internal email address.');
         }
         if (!phoneValidation.valid) {
             nextErrors.phone = phoneValidation.error;
@@ -131,7 +133,7 @@ export default function StaffModal({
                 disabled={isSubmitting}
                 className="w-full sm:w-auto"
             >
-                Hủy
+                {tx('Hủy', 'Cancel')}
             </Button>
             <Button
                 type="submit"
@@ -149,16 +151,16 @@ export default function StaffModal({
                 }
                 className="w-full sm:w-auto"
             >
-                {isEdit ? 'Lưu thay đổi' : 'Thêm nhân sự'}
+                {isEdit ? tx('Lưu thay đổi', 'Save changes') : tx('Thêm nhân sự', 'Add staff')}
             </Button>
         </div>
     );
 
     const editTitle = isEdit
         ? isMongoObjectId(staffToEdit.id)
-            ? `Chỉnh sửa nhân sự: ${staffToEdit.name || staffToEdit.fullName || staffToEdit.username || ''}`
-            : `Chỉnh sửa nhân sự (${staffToEdit.id})`
-        : 'Thêm nhân viên mới';
+            ? tx('Chỉnh sửa nhân sự: {name}', 'Edit Staff: {name}', { name: staffToEdit.name || staffToEdit.fullName || staffToEdit.username || '' })
+            : tx('Chỉnh sửa nhân sự ({id})', 'Edit Staff ({id})', { id: staffToEdit.id })
+        : tx('Thêm nhân viên mới', 'Add New Staff Member');
 
     return (
         <ModalShell
@@ -170,8 +172,8 @@ export default function StaffModal({
             title={editTitle}
             subtitle={
                 isEdit
-                    ? 'QUẢN TRỊ NHÂN SỰ · CẬP NHẬT HỒ SƠ & VAI TRÒ'
-                    : 'QUẢN TRỊ NHÂN SỰ · CẤP TÀI KHOẢN NỘI BỘ'
+                    ? tx('QUẢN TRỊ NHÂN SỰ · CẬP NHẬT HỒ SƠ & VAI TRÒ', 'STAFF MANAGEMENT · UPDATE PROFILE & ROLE')
+                    : tx('QUẢN TRỊ NHÂN SỰ · CẤP TÀI KHOẢN NỘI BỘ', 'STAFF MANAGEMENT · PROVISION INTERNAL ACCOUNT')
             }
             className="bg-surface!"
             bodyClassName="bg-surface"
@@ -184,14 +186,14 @@ export default function StaffModal({
                 className="flex flex-col gap-4"
             >
                 <FormField
-                    label="Họ và tên nhân viên"
+                    label={tx('Họ và tên nhân viên', 'Full name')}
                     required
                     error={errors.name}
                 >
                     <FormInput
                         type="text"
                         data-autofocus="true"
-                        placeholder="VD: Vũ Hoàng Long"
+                        placeholder={tx('VD: Vũ Hoàng Long', 'e.g. Alex Tran')}
                         value={name}
                         onChange={(e) => {
                             setName(e.target.value);
@@ -202,7 +204,7 @@ export default function StaffModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
-                        label="Tên đăng nhập"
+                        label={tx('Tên đăng nhập', 'Username')}
                         required
                         mono
                         error={errors.username}
@@ -210,7 +212,7 @@ export default function StaffModal({
                         <FormInput
                             type="text"
                             mono
-                            placeholder="VD: long.vu"
+                            placeholder={tx('VD: long.vu', 'e.g. alex.tran')}
                             autoComplete="username"
                             value={username}
                             onChange={(e) => {
@@ -222,13 +224,13 @@ export default function StaffModal({
 
                     <FormField
                         id={passwordInputId}
-                        label={isEdit ? 'Mật khẩu mới' : 'Mật khẩu'}
+                        label={isEdit ? tx('Mật khẩu mới', 'New password') : tx('Mật khẩu', 'Password')}
                         required={!isEdit}
                         error={errors.password}
                         helperText={
                             isEdit
-                                ? 'Để trống nếu giữ nguyên mật khẩu hiện tại.'
-                                : 'Tối thiểu 8 ký tự.'
+                                ? tx('Để trống nếu giữ nguyên mật khẩu hiện tại.', 'Leave blank to keep the current password.')
+                                : tx('Tối thiểu 8 ký tự.', 'At least 8 characters.')
                         }
                     >
                         <div className="relative">
@@ -238,7 +240,7 @@ export default function StaffModal({
                                 error={Boolean(errors.password)}
                                 autoComplete="new-password"
                                 placeholder={
-                                    isEdit ? 'Nhập nếu muốn thay đổi' : 'Tối thiểu 8 ký tự'
+                                    isEdit ? tx('Nhập nếu muốn thay đổi', 'Enter to change') : tx('Tối thiểu 8 ký tự', 'At least 8 characters')
                                 }
                                 value={password}
                                 onChange={(e) => {
@@ -250,7 +252,7 @@ export default function StaffModal({
                             <button
                                 type="button"
                                 onClick={() => setShowPassword((prev) => !prev)}
-                                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                                aria-label={showPassword ? tx('Ẩn mật khẩu', 'Hide password') : tx('Hiện mật khẩu', 'Show password')}
                                 className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-control flex items-center justify-center text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface transition-colors cursor-pointer"
                             >
                                 {showPassword ? (
@@ -265,7 +267,7 @@ export default function StaffModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
-                        label="Email nội bộ"
+                        label={tx('Email nội bộ', 'Internal email')}
                         required
                         error={errors.email}
                     >
@@ -281,7 +283,7 @@ export default function StaffModal({
                     </FormField>
 
                     <FormField
-                        label="Số điện thoại"
+                        label={tx('Số điện thoại', 'Phone number')}
                         required
                         mono
                         error={errors.phone}
@@ -300,13 +302,13 @@ export default function StaffModal({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField label="Phân gán vai trò" required>
+                    <FormField label={tx('Phân gán vai trò', 'Assigned role')} required>
                         <FormSelect
                             value={roleId}
                             onChange={(e) => setRoleId(normalizeRoleId(e.target.value))}
                         >
                             {!hasSelectedRoleOption && roleId && (
-                                <option value={roleId}>{getRoleDisplayName(roleId, rolesConfig)}</option>
+                                <option value={roleId}>{getRoleDisplayName(roleId, rolesConfig, locale)}</option>
                             )}
                             {normalizedRoleOptions.map((r) => (
                                 <option key={r.id} value={r.id}>
@@ -316,13 +318,13 @@ export default function StaffModal({
                         </FormSelect>
                     </FormField>
 
-                    <FormField label="Trạng thái tài khoản" required>
+                    <FormField label={tx('Trạng thái tài khoản', 'Account status')} required>
                         <FormSelect
                             value={status}
                             onChange={(e) => setStatus(e.target.value)}
                         >
-                            <option value="active">Đang hoạt động</option>
-                            <option value="locked">Tạm khóa</option>
+                            <option value="active">{tx('Đang hoạt động', 'Active')}</option>
+                            <option value="locked">{tx('Tạm khóa', 'Locked')}</option>
                         </FormSelect>
                     </FormField>
                 </div>
