@@ -31,7 +31,9 @@ export const PERMISSION_GROUPS = [
     {
         groupName: '4. Thu Ngân & Sổ Quỹ Tiền Tệ',
         permissions: [
-            { key: 'manage_finances', label: 'Quản lý thu ngân & ghi nhận giao dịch', desc: 'Xem nhật ký thu tiền, thu tiền cọc và tiền mặt' }
+            { key: 'manage_finances', label: 'Quản lý thu ngân & ghi nhận giao dịch', desc: 'Xem nhật ký thu tiền, thu tiền cọc và tiền mặt' },
+            { key: 'approve_refund', label: 'Duyệt hoàn tiền & điều chỉnh phí phạt', desc: 'Quản lý duyệt yêu cầu hoàn cọc/hoàn tiền hoặc miễn phí hủy/No-Show' },
+            { key: 'process_refund', label: 'Xác nhận chi hoàn tiền (Kế toán/Thu ngân)', desc: 'Chuyển khoản hoàn trả khách và nhập mã giao dịch ngân hàng (UNC)' }
         ]
     },
     {
@@ -80,7 +82,9 @@ export const PERMISSION_GROUPS_EN = [
     {
         groupName: '4. Cashier & Financial Ledger',
         permissions: [
-            { key: 'manage_finances', label: 'Manage cashier & log transactions', desc: 'View payment logs, collect deposits and cash' }
+            { key: 'manage_finances', label: 'Manage cashier & log transactions', desc: 'View payment logs, collect deposits and cash' },
+            { key: 'approve_refund', label: 'Approve refunds & override penalty fees', desc: 'Manager approval of refund requests or fee waivers for cancellation/no-show' },
+            { key: 'process_refund', label: 'Execute refund payouts (Cashier/Finance)', desc: 'Confirm bank transfer payout with reference code (UNC)' }
         ]
     },
     {
