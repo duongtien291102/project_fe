@@ -5,6 +5,7 @@
 import { onUnauthorized } from './api/httpClient.js';
 import { authApi } from './api/authApi.js';
 import { roomsBookingsApi } from './api/roomsBookingsApi.js';
+import { bookingLifecycleApi } from './api/bookingLifecycleApi.js';
 import { financeAdminApi } from './api/financeAdminApi.js';
 import { customersApi } from './api/customersApi.js';
 import { subscribeNotifications } from './api/sseClient.js';
@@ -15,6 +16,7 @@ export const ApiService = {
     onUnauthorized,
     ...authApi,
     ...roomsBookingsApi,
+    ...bookingLifecycleApi,
     ...financeAdminApi,
     ...customersApi,
     subscribeNotifications
