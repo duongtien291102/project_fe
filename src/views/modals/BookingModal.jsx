@@ -1,7 +1,10 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { CheckCircle, QrCode } from '@phosphor-icons/react';
+import { CheckCircle, Crown, QrCode } from '@phosphor-icons/react';
+import { formatVND } from '../../models/TransactionModel.js';
 import { addDaysIso, getLocalTodayIso } from '../../utils/dateUtils.js';
+import { getLoyaltyTierMeta } from '../../utils/loyaltyUtils.js';
 import { Button, ModalShell } from '../../components/ui/index.js';
+import { LoyaltyTierBadge } from '../common/LoyaltyTierBadge.jsx';
 import { useTurnstile } from './booking/useTurnstile.js';
 import { BookingGuestForm } from './booking/BookingGuestForm.jsx';
 import { BookingConflictBanner } from './booking/BookingConflictBanner.jsx';
@@ -12,6 +15,7 @@ import {
     validateBookingDateChange,
     validateBookingSubmission,
 } from './booking/bookingUtils.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function BookingModal({
     isOpen = true,
@@ -27,6 +31,7 @@ export default function BookingModal({
     onSubmitBooking,
     onRegisterWaitlist,
 }) {
+    const { locale, tx } = useI18n();
     const formId = useId();
     const availableRooms = rooms.filter((r) => r.status === 'Trống');
     const initialRoom = room || availableRooms[0] || rooms[0] || null;
@@ -131,6 +136,13 @@ export default function BookingModal({
 
     if (!activeRoom) return null;
 
+    const isOnlineCustomer = !isWalkIn && Boolean(currentUser && !currentUser.hasAdminAccess && currentUser.role !== 'staff');
+    const activeLoyaltyTier = isOnlineCustomer ? currentUser?.loyaltyTier || 'NEW' : 'NEW';
+    const activeTierMeta = getLoyaltyTierMeta(activeLoyaltyTier, locale);
+    const activeLoyaltyDiscountPercent = isOnlineCustomer
+        ? Number(currentUser?.loyaltyDiscountPercent ?? activeTierMeta.discountPercent ?? 0) || 0
+        : 0;
+
     const {
         rawDiffDays,
         isCheckInPast,
@@ -138,6 +150,8 @@ export default function BookingModal({
         isDateRangeValid,
         nights,
         roomPriceTotal,
+        loyaltyDiscountPercent,
+        loyaltyDiscountAmount,
         addonTotal,
         grandTotal,
         depPct,
@@ -157,6 +171,7 @@ export default function BookingModal({
         depositPercent,
         isWalkIn,
         paymentMethod,
+        loyaltyDiscountPercent: activeLoyaltyDiscountPercent,
     });
 
     const roomTypeLabel = (activeRoom.type || '').toUpperCase();
@@ -271,7 +286,10 @@ export default function BookingModal({
                 setConflictInfo({
                     message:
                         res.message ||
-                        'Phòng đã có lịch đặt hoặc đang giữ chỗ trong khoảng ngày này.',
+                        tx(
+                            'Phòng đã có lịch đặt hoặc đang giữ chỗ trong khoảng ngày này.',
+                            'This room is already booked or held for the selected dates.'
+                        ),
                     ...res.conflict,
                 });
             } else if (res?.ok) {
@@ -284,10 +302,10 @@ export default function BookingModal({
     };
 
     const submitLabel = willShowQr
-        ? 'Tiến hành đặt phòng & Nhận mã QR'
+        ? tx('Tiến hành đặt phòng & Nhận mã QR', 'Reserve & Get VietQR')
         : !isWalkIn && isNoDeposit
-            ? 'Xác nhận đặt phòng (Không cọc)'
-            : 'Xác nhận đặt phòng';
+            ? tx('Xác nhận đặt phòng (Không cọc)', 'Confirm Booking (No Deposit)')
+            : tx('Xác nhận đặt phòng', 'Confirm Booking');
 
     return (
         <ModalShell
@@ -296,16 +314,16 @@ export default function BookingModal({
             size="lg"
             title={
                 isWalkIn
-                    ? 'Đặt phòng nhanh cho khách vãng lai (Walk-in)'
+                    ? tx('Đặt phòng nhanh cho khách vãng lai (Walk-in)', 'Quick Walk-in Booking')
                     : isNoDeposit
-                        ? 'Xác nhận đặt phòng'
-                        : 'Xác nhận đặt phòng & Đặt cọc'
+                        ? tx('Xác nhận đặt phòng', 'Confirm Booking')
+                        : tx('Xác nhận đặt phòng & Đặt cọc', 'Confirm Booking & Deposit')
             }
-            subtitle={`PHÒNG ${activeRoom.id}${roomTypeLabel ? ` · ${roomTypeLabel}` : ''}`}
+            subtitle={`${tx('PHÒNG', 'ROOM')} ${activeRoom.id}${roomTypeLabel ? ` · ${roomTypeLabel}` : ''}`}
             footer={
                 <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3 [@media(max-height:500px)]:gap-2">
                     <Button variant="secondary" onClick={onClose} className="[@media(max-height:500px)]:min-h-[38px]">
-                        Hủy bỏ
+                        {tx('Hủy bỏ', 'Cancel')}
                     </Button>
                     <Button
                         type="submit"
@@ -332,6 +350,49 @@ export default function BookingModal({
                 onKeyDown={handleFormKeyDown}
                 className="flex flex-col gap-5 [@media(max-height:500px)]:gap-3.5"
             >
+                {/* Online VIP / Loyalty Recognition Banner */}
+                {isOnlineCustomer && activeTierMeta.id !== 'NEW' && (
+                    <div
+                        role="status"
+                        className={`rounded-card p-3.5 sm:p-4 flex items-start gap-3 ${activeTierMeta.bannerClass}`}
+                    >
+                        <Crown
+                            size={22}
+                            weight={activeTierMeta.id === 'VIP' || activeTierMeta.id === 'GOLD' ? 'fill' : 'regular'}
+                            className="shrink-0 mt-0.5"
+                            aria-hidden="true"
+                        />
+                        <div className="min-w-0 flex-1 flex flex-col gap-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-headline text-[15px] font-semibold">
+                                    {tx(`Chào mừng khách hàng ${activeTierMeta.label}`, `Welcome ${activeTierMeta.label} Member`)}
+                                </span>
+                                <LoyaltyTierBadge
+                                    tier={activeTierMeta.id}
+                                    showDiscount={loyaltyDiscountPercent > 0}
+                                    staysCount={currentUser?.completedStays > 0 ? currentUser.completedStays : null}
+                                />
+                            </div>
+                            <p className="font-body text-[13px] leading-[18px] opacity-90">
+                                {loyaltyDiscountAmount > 0
+                                    ? tx(
+                                          `Hệ thống đã tự động áp dụng chiết khấu ${loyaltyDiscountPercent}% tiền phòng — tiết kiệm ngay ${formatVND(loyaltyDiscountAmount)} cho đơn đặt phòng này.`,
+                                          `Automatic ${loyaltyDiscountPercent}% room discount applied — saving ${formatVND(loyaltyDiscountAmount)} on this booking.`
+                                      )
+                                    : loyaltyDiscountPercent > 0
+                                      ? tx(
+                                            `Hệ thống tự động giảm ${loyaltyDiscountPercent}% tiền phòng khi quý khách chọn khoảng ngày lưu trú.`,
+                                            `Automatic ${loyaltyDiscountPercent}% room discount applies once you pick valid dates.`
+                                        )
+                                      : tx(
+                                            'Cảm ơn quý khách đã quay lại! Tiếp tục tích lũy đơn hoàn thành để nhận ưu đãi 3% – 10%.',
+                                            'Thank you for returning! Keep completing stays to unlock 3%–10% discounts.'
+                                        )}
+                            </p>
+                        </div>
+                    </div>
+                )}
+
                 <BookingGuestForm
                     isWalkIn={isWalkIn}
                     activeRoom={activeRoom}
@@ -408,6 +469,9 @@ export default function BookingModal({
                     paymentMethod={paymentMethod}
                     onPaymentMethodChange={setPaymentMethod}
                     roomPriceTotal={roomPriceTotal}
+                    loyaltyTier={activeTierMeta.id}
+                    loyaltyDiscountPercent={loyaltyDiscountPercent}
+                    loyaltyDiscountAmount={loyaltyDiscountAmount}
                     addonTotal={addonTotal}
                     grandTotal={grandTotal}
                     depPct={depPct}
