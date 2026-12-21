@@ -2,6 +2,7 @@ import React from 'react';
 import { Info, Warning, WarningCircle } from '@phosphor-icons/react';
 import ModalShell from './ModalShell.jsx';
 import Button from './Button.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const TONE_CONFIG = {
     danger: {
@@ -26,13 +27,17 @@ export function ConfirmDialog({
     onClose,
     onCancel,
     onConfirm,
-    title = 'Xác nhận thao tác',
+    title,
     description,
-    confirmLabel = 'Xác nhận',
-    cancelLabel = 'Hủy bỏ',
+    confirmLabel,
+    cancelLabel,
     tone = 'danger',
     isLoading = false,
 }) {
+    const { tx } = useI18n();
+    const resolvedTitle = title ?? tx('Xác nhận thao tác', 'Confirm action');
+    const resolvedConfirmLabel = confirmLabel ?? tx('Xác nhận', 'Confirm');
+    const resolvedCancelLabel = cancelLabel ?? tx('Hủy bỏ', 'Cancel');
     const config = TONE_CONFIG[tone] || TONE_CONFIG.danger;
     const { Icon, squircleClass, confirmVariant } = config;
 
@@ -53,7 +58,7 @@ export function ConfirmDialog({
             hideCloseButton
             closeOnBackdrop={!isLoading}
             closeOnEsc={!isLoading}
-            aria-label={title}
+            aria-label={resolvedTitle}
             footer={
                 <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">
                     <Button
@@ -63,7 +68,7 @@ export function ConfirmDialog({
                         disabled={isLoading}
                         data-autofocus={tone === 'danger' ? 'true' : undefined}
                     >
-                        {cancelLabel}
+                        {resolvedCancelLabel}
                     </Button>
                     <Button
                         variant={confirmVariant}
@@ -71,7 +76,7 @@ export function ConfirmDialog({
                         loading={isLoading}
                         onClick={onConfirm}
                     >
-                        {confirmLabel}
+                        {resolvedConfirmLabel}
                     </Button>
                 </div>
             }
@@ -85,7 +90,7 @@ export function ConfirmDialog({
 
                 <div className="min-w-0 flex-1">
                     <h2 className="font-headline text-[18px] leading-[24px] font-semibold text-on-surface text-balance">
-                        {title}
+                        {resolvedTitle}
                     </h2>
                     {description && (
                         <p className="font-body text-body-sm text-on-surface-muted mt-1.5 text-pretty">
