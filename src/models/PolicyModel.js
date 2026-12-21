@@ -261,6 +261,83 @@ const LEGAL_POLICIES = {
             },
         ],
     },
+    'cancellation-refund-policy': {
+        slug: 'cancellation-refund-policy',
+        iconKey: 'cancellation',
+        title: 'Chính sách hủy, đổi lịch & hoàn tiền',
+        docCode: 'GH-CXL-04',
+        effectiveLabel: 'Hiệu lực 2026',
+        updatedAt: '12/2026',
+        summary:
+            'Quy định minh bạch về mốc thời gian hủy miễn phí, đổi lịch nhận/trả phòng, xử lý không đến nhận phòng (No-Show) và quy trình hoàn tiền 2 lớp qua VietQR tại Grand Hotel & Resorts.',
+        highlights: [
+            { label: 'Miễn phí hủy', value: 'Trước check-in ≥ 72 giờ' },
+            { label: 'Đổi lịch trực tuyến', value: 'Trước ≥ 24 giờ · tối đa 2 lần' },
+            { label: 'Xử lý hoàn tiền', value: 'Duyệt 2 lớp · 1–3 ngày làm việc' },
+        ],
+        sections: [
+            {
+                id: 'chinh-sach-huy-theo-bac',
+                number: '01',
+                title: 'Biểu phí hủy phòng theo bậc thời gian (Gói Linh hoạt 72h)',
+                description:
+                    'Mốc tính thời gian dựa trên giờ nhận phòng tiêu chuẩn 14:00 của ngày check-in đã đặt.',
+                bullets: [
+                    'Hủy trước giờ nhận phòng từ 72 giờ trở lên: miễn phí hủy, hoàn 100% số tiền đã thanh toán hoặc bảo lưu 100% Credit.',
+                    'Hủy từ 24 giờ đến dưới 72 giờ trước giờ nhận phòng: thu phí 50% tiền đêm đầu tiên, hoàn trả phần chênh lệch còn lại.',
+                    'Hủy dưới 24 giờ trước giờ nhận phòng: thu phí 100% tiền đêm đầu tiên (tối đa bằng số tiền đã thanh toán). Gói Không hoàn tiền (Non-Refundable) giữ 100% giá trị đã thanh toán.',
+                ],
+            },
+            {
+                id: 'doi-lich-luu-tru',
+                number: '02',
+                title: 'Chính sách đổi ngày nhận/trả phòng (Reschedule)',
+                description:
+                    'Khách sạn luôn khuyến khích quý khách chủ động đổi lịch thay vì hủy phòng để giữ nguyên quyền lợi ưu đãi.',
+                bullets: [
+                    'Khách hàng được tự đổi lịch trực tuyến miễn phí trước giờ check-in ít nhất 24 giờ (tối đa 2 lần/đơn, trong vòng 90 ngày tới).',
+                    'Nếu tổng tiền lịch mới thấp hơn số tiền đã thanh toán, quý khách có thể chọn bảo lưu Credit trên đơn hoặc gửi yêu cầu hoàn phần chênh lệch.',
+                    'Trường hợp đổi lịch sát giờ (< 24 giờ) hoặc vượt số lần miễn phí, vui lòng liên hệ lễ tân để được hỗ trợ duyệt ngoại lệ.',
+                ],
+            },
+            {
+                id: 'khong-den-nhan-phong',
+                number: '03',
+                title: 'Quy định không đến nhận phòng (No-Show)',
+                description:
+                    'Thời gian giữ phòng được phân biệt rõ theo loại đơn bảo đảm hoặc thanh toán tại khách sạn.',
+                bullets: [
+                    'Đơn không đặt cọc (Thanh toán tại khách sạn): giữ phòng đến 18:00 ngày check-in, trừ khi quý khách đã cập nhật ghi chú đến muộn.',
+                    'Đơn đã đặt cọc / trả trước 100%: khách sạn giữ phòng trọn đêm đầu tiên đến 06:00 sáng hôm sau (mốc Night Audit).',
+                    'Khi xác nhận No-Show, phí áp dụng bằng 100% tiền đêm đầu tiên; các đêm còn lại đã trả trước sẽ được lập yêu cầu hoàn tiền minh bạch.',
+                ],
+            },
+            {
+                id: 'quy-trinh-hoan-tien',
+                number: '04',
+                title: 'Quy trình hoàn tiền 2 lớp qua chuyển khoản VietQR / Ngân hàng',
+                description:
+                    'Mọi khoản hoàn cọc và hoàn tiền trả trước đều được kiểm soát đối soát độc lập (Maker – Checker) để đảm bảo an toàn tài chính.',
+                bullets: [
+                    'Ngay khi xác nhận hủy đơn, phòng được giải phóng tức thì và hệ thống sinh mã yêu cầu hoàn tiền (RF-...) kèm thông tin tài khoản ngân hàng nhận hoàn.',
+                    'Quản lý phê duyệt chính sách (hoặc miễn giảm phí ngoại lệ có lưu vết), sau đó kế toán/thu ngân thực hiện chuyển khoản hoàn trả kèm mã ủy nhiệm chi (UNC).',
+                    'Thời gian tiền về tài khoản thông thường từ 1–3 ngày làm việc sau khi hoàn tất xác nhận chuyển khoản.',
+                ],
+            },
+        ],
+        faqs: [
+            {
+                question: 'Nếu tôi hủy phòng do sự cố bất khả kháng (nhập viện, bão lũ) thì có được miễn phí hủy không?',
+                answer:
+                    'Quý khách vui lòng liên hệ trực tiếp hotline (+84) 1900 8888 99 kèm chứng từ xác nhận. Quản lý khách sạn có thẩm quyền xem xét miễn hoặc giảm phí hủy (Override) theo từng trường hợp thực tế.',
+            },
+            {
+                question: 'Tôi có thể giữ lại số tiền đã thanh toán để sử dụng cho lần đặt khác không?',
+                answer:
+                    'Có. Tại bước hủy phòng hoặc đổi lịch ngắn hơn, quý khách có thể chọn Bảo lưu 100% Credit thay cho hoàn tiền về tài khoản ngân hàng.',
+            },
+        ],
+    },
 };
 
 const LEGAL_POLICIES_EN = {
@@ -514,6 +591,83 @@ const LEGAL_POLICIES_EN = {
                 question: 'Who should I contact to request data deletion or submit a privacy concern?',
                 answer:
                     'Email concierge@grandhotel.vn or call (+84) 1900 8888 99 with your booking code or registered phone number for prompt verification.',
+            },
+        ],
+    },
+    'cancellation-refund-policy': {
+        slug: 'cancellation-refund-policy',
+        iconKey: 'cancellation',
+        title: 'Cancellation, Reschedule & Refund Policy',
+        docCode: 'GH-CXL-04',
+        effectiveLabel: 'Effective 2026',
+        updatedAt: '12/2026',
+        summary:
+            'Transparent rules for free cancellation windows, stay date rescheduling, No-Show handling, and two-step VietQR bank refund payouts at Grand Hotel & Resorts.',
+        highlights: [
+            { label: 'Free cancellation', value: '≥ 72h before check-in' },
+            { label: 'Self-reschedule', value: '≥ 24h prior · up to 2 times' },
+            { label: 'Refund payout', value: '2-step approval · 1–3 business days' },
+        ],
+        sections: [
+            {
+                id: 'chinh-sach-huy-theo-bac',
+                number: '01',
+                title: 'Tiered Cancellation Fees (Flexible 72h)',
+                description:
+                    'Cutoffs are measured relative to the standard 14:00 check-in time on the reserved arrival date.',
+                bullets: [
+                    '72 hours or more before check-in: free cancellation with 100% refund or 100% credit retention.',
+                    '24 to under 72 hours before check-in: 50% of the first night fee applies; remaining balance is refunded.',
+                    'Under 24 hours before check-in: 100% of the first night fee applies (capped at amount paid). Non-Refundable rates retain 100% of paid funds.',
+                ],
+            },
+            {
+                id: 'doi-lich-luu-tru',
+                number: '02',
+                title: 'Stay Date Rescheduling',
+                description:
+                    'We encourage date modifications over cancellations to preserve your booking benefits and loyalty discount.',
+                bullets: [
+                    'Guests may reschedule online at least 24 hours before check-in (up to 2 times per booking, within 90 days).',
+                    'If the new stay costs less than what you already paid, keep the difference as Credit or request a bank refund.',
+                    'For changes inside 24 hours or beyond the self-service limit, contact our front desk for assistance.',
+                ],
+            },
+            {
+                id: 'khong-den-nhan-phong',
+                number: '03',
+                title: 'No-Show Handling',
+                description:
+                    'Room release times depend on whether the reservation is guaranteed by deposit or pay-at-hotel.',
+                bullets: [
+                    'Non-guaranteed (Pay at Hotel): rooms are held until 18:00 on check-in day unless a late-arrival note is recorded.',
+                    'Guaranteed (deposit or prepaid): rooms are held through the first night until 06:00 the next morning (Night Audit).',
+                    'No-Show fee equals 100% of the first night; any remaining prepaid nights are eligible for refund.',
+                ],
+            },
+            {
+                id: 'quy-trinh-hoan-tien',
+                number: '04',
+                title: 'Two-Step Bank / VietQR Refund Workflow',
+                description:
+                    'All refunds follow maker-checker governance to keep financial records accurate and auditable.',
+                bullets: [
+                    'Upon cancellation, rooms are released immediately and a refund request (RF-...) is queued with your bank details.',
+                    'A Manager approves the request (or documents a force-majeure fee waiver), then Finance executes the transfer and records the bank reference (UNC).',
+                    'Refunds typically arrive in 1–3 business days after transfer confirmation.',
+                ],
+            },
+        ],
+        faqs: [
+            {
+                question: 'Can cancellation fees be waived for emergencies?',
+                answer:
+                    'Yes. Contact (+84) 1900 8888 99 with supporting documentation so our duty manager can review a documented fee waiver.',
+            },
+            {
+                question: 'Can I keep my paid balance as credit instead of a bank refund?',
+                answer:
+                    'Yes. Choose Keep Credit when cancelling or shortening your stay to retain 100% of the refundable balance.',
             },
         ],
     },
