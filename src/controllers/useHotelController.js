@@ -18,6 +18,7 @@ import { useAuthController } from './useAuthController.js';
 import { useAdminRbacController } from './useAdminRbacController.js';
 import { useAtlasSync } from './useAtlasSync.js';
 import { useBookingController } from './useBookingController.js';
+import { useBookingLifecycleController } from './useBookingLifecycleController.js';
 import { useFrontDeskController } from './useFrontDeskController.js';
 
 export { ADMIN_TAB_TITLES };
@@ -76,6 +77,7 @@ export function useHotelController() {
     const activeModalRef = useRef(activeModal);
     const pendingBookingPaymentRef = useRef(pendingBookingPayment);
     const actionsRef = useRef({});
+    const lifecycleRef = useRef(null);
 
     useEffect(() => { currentUserRef.current = currentUser; }, [currentUser]);
     useEffect(() => { authTokenRef.current = authToken; }, [authToken]);
@@ -183,6 +185,7 @@ export function useHotelController() {
         setCustomers([]);
         setCustomersKpi(null);
         setCustomersError(false);
+        lifecycleRef.current?.resetRefundState?.();
         setTransactions([]);
         setFinancialSummary(null);
         setFinancialSummaryError(false);
@@ -241,6 +244,7 @@ export function useHotelController() {
         fetchSagas: atlas.fetchSagas,
         fetchAuditLogs: atlas.fetchAuditLogs,
         fetchCustomers: atlas.fetchCustomers,
+        fetchRefundRequests: (...args) => lifecycleRef.current?.fetchRefundRequests?.(...args),
         checkPermission: rbac.checkPermission,
         canAccessSagaMonitor: rbac.canAccessSagaMonitor
     };
@@ -264,6 +268,14 @@ export function useHotelController() {
         ) {
             atlas.fetchCustomers();
         }
+        if (
+            nav.viewMode === 'admin' &&
+            nav.adminTab === 'financial-ledger' &&
+            currentUser?.hasAdminAccess &&
+            (rbac.checkPermission('manage_finances') || rbac.checkPermission('approve_refund') || rbac.checkPermission('process_refund'))
+        ) {
+            lifecycleRef.current?.fetchRefundRequests?.();
+        }
     }, [nav.viewMode, nav.adminTab, currentUser?.hasAdminAccess, currentUser?.id, isSysAdminUser]);
 
     // Level-1 Domain Sub-Hooks (6–7)
@@ -283,6 +295,18 @@ export function useHotelController() {
         syncLight: atlas.syncLight, fetchAvailability: nav.fetchAvailability,
         fetchFinancialSummary: atlas.fetchFinancialSummary, fetchSagas: atlas.fetchSagas
     });
+
+    const lifecycle = useBookingLifecycleController({
+        setBookings,
+        openModal,
+        closeModal,
+        openConfirmDialog,
+        addToast,
+        syncLight: atlas.syncLight,
+        fetchAvailability: nav.fetchAvailability,
+        fetchFinancialSummary: atlas.fetchFinancialSummary
+    });
+    lifecycleRef.current = lifecycle;
 
     return {
         rooms, roomsError,
@@ -314,7 +338,7 @@ export function useHotelController() {
         refreshCurrentUserProfile: auth.refreshCurrentUserProfile, handleUpdateProfileSuccess: auth.handleUpdateProfileSuccess, handleLogout: auth.handleLogout,
         handleSelectRoomDetail: nav.handleSelectRoomDetail, handleCloseRoomDetail: nav.handleCloseRoomDetail,
         handleSelectPolicy: nav.handleSelectPolicy, handleClosePolicy: nav.handleClosePolicy,
-        ...booking, ...frontDesk,
+        ...booking, ...frontDesk, ...lifecycle,
         handleSaveStaff: rbac.handleSaveStaff, handleToggleStaffStatus: rbac.handleToggleStaffStatus, handleDeleteStaffUser: rbac.handleDeleteStaffUser,
         handleCreateRole: rbac.handleCreateRole, handleDeleteRole: rbac.handleDeleteRole, handlePermissionToggle: rbac.handlePermissionToggle,
         handleResetRolesMatrix: rbac.handleResetRolesMatrix, handleSavePermissions: rbac.handleSavePermissions,
