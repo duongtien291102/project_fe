@@ -12,6 +12,8 @@ import {
     FormSelect,
     RoomAvailabilityCalendar,
 } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
+import { translateStatus } from '../../../i18n/domainTranslations.js';
 
 export function BookingGuestForm({
     isWalkIn,
@@ -43,16 +45,17 @@ export function BookingGuestForm({
     conflictInfo,
     onSelectCalendarRange,
 }) {
+    const { locale, tx } = useI18n();
     return (
         <>
             {isWalkIn && (
                 <FormField
-                    label="Chọn phòng trống cho khách"
+                    label={tx('Chọn phòng trống cho khách', 'Select available room')}
                     required
                     labelAction={
                         <span className="inline-flex items-center gap-1 font-mono text-mono-xs text-primary">
                             <DoorOpen size={14} weight="regular" aria-hidden="true" />
-                            <span>{availableRooms.length} phòng trống</span>
+                            <span>{tx(`${availableRooms.length} phòng trống`, `${availableRooms.length} available`)}</span>
                         </span>
                     }
                 >
@@ -62,8 +65,8 @@ export function BookingGuestForm({
                     >
                         {walkInRoomList.map((r) => (
                             <option key={r.id} value={r.id}>
-                                {`Phòng ${r.id} - ${r.name} (${formatVND(r.price)}/đêm)${
-                                    r.status !== 'Trống' ? ` [${r.status}]` : ''
+                                {`${tx('Phòng', 'Room')} ${r.id} - ${r.name} (${formatVND(r.price)}/${tx('đêm', 'night')})${
+                                    r.status !== 'Trống' ? ` [${translateStatus(r.status, locale)}]` : ''
                                 }`}
                             </option>
                         ))}
@@ -86,18 +89,23 @@ export function BookingGuestForm({
                 )}
                 <div className="min-w-0 flex-1 flex flex-col gap-1">
                     <span className="font-mono text-mono-xs uppercase tracking-[0.06em] text-on-surface-subtle">
-                        {`PHÒNG ${activeRoom.id}${roomTypeLabel ? ` · ${roomTypeLabel}` : ''}`}
+                        {`${tx('PHÒNG', 'ROOM')} ${activeRoom.id}${roomTypeLabel ? ` · ${roomTypeLabel}` : ''}`}
                     </span>
                     <h3 className="font-headline text-[17px] leading-[22px] font-semibold text-on-surface truncate">
                         {activeRoom.name}
                     </h3>
                     <p className="font-mono text-mono-md font-semibold text-primary tabular-nums">
-                        {formatVND(activeRoom.price)} / đêm
+                        {formatVND(activeRoom.price)} / {tx('đêm', 'night')}
                     </p>
                     {initialGuests && (
                         <p className="inline-flex items-center gap-1.5 font-mono text-mono-xs text-on-surface-muted tabular-nums">
                             <Users size={13} weight="regular" className="text-on-surface-subtle shrink-0" aria-hidden="true" />
-                            <span>{`Số khách dự kiến: ${initialGuests} khách`}</span>
+                            <span>
+                                {tx(
+                                    `Số khách dự kiến: ${initialGuests} khách`,
+                                    `Expected guests: ${initialGuests}`
+                                )}
+                            </span>
                         </p>
                     )}
                 </div>
@@ -106,35 +114,35 @@ export function BookingGuestForm({
             {/* Guest & Date Inputs */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
-                    label="Tên quý khách"
+                    label={tx('Tên quý khách', 'Guest full name')}
                     required
                     error={customerNameError}
                     inputProps={{
                         type: 'text',
-                        placeholder: 'Nguyễn Văn An',
+                        placeholder: tx('Nguyễn Văn An', 'John Doe'),
                         value: customerName,
                         onChange: (e) => onCustomerNameChange(e.target.value),
                         'data-autofocus': true,
                     }}
                 />
                 <FormField
-                    label="Số điện thoại"
+                    label={tx('Số điện thoại', 'Phone number')}
                     required
                     mono
                     error={phoneError}
                     inputProps={{
                         type: 'tel',
-                        placeholder: '0901234567 hoặc +84 912 345 678',
+                        placeholder: tx('0901234567 hoặc +84 912 345 678', '0901234567 or +84 912 345 678'),
                         autoComplete: 'tel',
                         value: phone,
                         onChange: (e) => onPhoneChange(e.target.value),
                     }}
                 />
                 <FormField
-                    label="Số CCCD / Hộ chiếu"
+                    label={tx('Số CCCD / Hộ chiếu', 'Citizen ID / Passport No.')}
                     required
                     mono
-                    helperText="Dùng cho đăng ký tạm trú"
+                    helperText={tx('Dùng cho đăng ký tạm trú', 'Required for stay registration')}
                     inputProps={{
                         type: 'text',
                         placeholder: '079095001234',
@@ -143,7 +151,7 @@ export function BookingGuestForm({
                     }}
                 />
                 <FormField
-                    label="Ngày sinh"
+                    label={tx('Ngày sinh', 'Date of birth')}
                     required
                     mono
                     inputProps={{
@@ -153,7 +161,7 @@ export function BookingGuestForm({
                     }}
                 />
                 <FormField
-                    label="Ngày nhận phòng (Check-in)"
+                    label={tx('Ngày nhận phòng (Check-in)', 'Check-in date')}
                     required
                     mono
                     error={checkInError}
@@ -165,7 +173,7 @@ export function BookingGuestForm({
                     }}
                 />
                 <FormField
-                    label="Ngày trả phòng (Check-out)"
+                    label={tx('Ngày trả phòng (Check-out)', 'Check-out date')}
                     required
                     mono
                     error={dateError}
@@ -183,10 +191,10 @@ export function BookingGuestForm({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-label text-label-md text-on-surface flex items-center gap-1.5">
                         <CalendarBlank size={16} weight="regular" className="text-primary" aria-hidden="true" />
-                        <span>Lịch phòng trống trực quan</span>
+                        <span>{tx('Lịch phòng trống trực quan', 'Live availability calendar')}</span>
                     </span>
                     <span className="font-body text-[12px] leading-[16px] text-on-surface-subtle">
-                        Chọn ngày nhận phòng và trả phòng trực tiếp trên lịch
+                        {tx('Chọn ngày nhận phòng và trả phòng trực tiếp trên lịch', 'Tap check-in and check-out dates directly')}
                     </span>
                 </div>
                 <RoomAvailabilityCalendar
@@ -204,9 +212,9 @@ export function BookingGuestForm({
                     >
                         <WarningCircle size={18} weight="fill" className="shrink-0 mt-0.5 text-status-occupied-dot" aria-hidden="true" />
                         <span>
-                            Khoảng ngày đang chọn có đêm đã kín lịch (
+                            {tx('Khoảng ngày đang chọn có đêm đã kín lịch (', 'Selected dates include booked nights (')}
                             <span className="font-mono font-semibold">{calendarConflictDates.join(', ')}</span>
-                            ). Vui lòng chọn ngày trống trên lịch trước khi đặt phòng.
+                            {tx('). Vui lòng chọn ngày trống trên lịch trước khi đặt phòng.', '). Please pick open dates before booking.')}
                         </span>
                     </div>
                 )}
