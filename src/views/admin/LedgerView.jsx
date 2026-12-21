@@ -10,6 +10,7 @@ import PaginationView from '../common/PaginationView.jsx';
 import LedgerKpiStrip, { computeLedgerKpi, isCardMethod } from './ledger/LedgerKpiStrip.jsx';
 import LedgerDesktopTable from './ledger/LedgerDesktopTable.jsx';
 import LedgerMobileCards from './ledger/LedgerMobileCards.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const PAGE_SIZE = 15;
 
@@ -26,6 +27,7 @@ export default function LedgerView({
     onOpenManualTxModal,
     onConfirmTransaction,
 }) {
+    const { tx } = useI18n();
     const [searchVal, setSearchVal] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const [methodFilter, setMethodFilter] = useState('ALL');
@@ -255,8 +257,8 @@ export default function LedgerView({
                         />
                         <input
                             type="text"
-                            aria-label="Tìm kiếm giao dịch"
-                            placeholder="Tìm mã GD, mã đơn, tên khách..."
+                            aria-label={tx('Tìm kiếm giao dịch', 'Search transactions')}
+                            placeholder={tx('Tìm mã GD, mã đơn, tên khách...', 'Search tx ID, booking ID, guest...')}
                             value={searchVal}
                             onChange={(e) => setSearchVal(e.target.value)}
                             className="min-h-[44px] w-full rounded-control border border-hairline bg-surface pl-10 pr-3.5 font-body text-body-sm text-on-surface placeholder:text-on-surface-subtle focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
@@ -264,27 +266,27 @@ export default function LedgerView({
                     </div>
 
                     <select
-                        aria-label="Lọc theo phương thức thanh toán"
+                        aria-label={tx('Lọc theo phương thức thanh toán', 'Filter by payment method')}
                         value={methodFilter}
                         onChange={(e) => handleMethodChange(e.target.value)}
                         className="min-h-[44px] w-full sm:w-auto sm:min-w-[195px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
-                        <option value="ALL">Tất cả phương thức</option>
+                        <option value="ALL">{tx('Tất cả phương thức', 'All methods')}</option>
                         <option value="VietQR">VietQR</option>
-                        <option value="Tiền mặt">Tiền mặt</option>
-                        <option value="Thẻ tín dụng">Thẻ POS / Tín dụng</option>
+                        <option value="Tiền mặt">{tx('Tiền mặt', 'Cash')}</option>
+                        <option value="Thẻ tín dụng">{tx('Thẻ POS / Tín dụng', 'POS / Credit Card')}</option>
                     </select>
 
                     <select
-                        aria-label="Lọc theo trạng thái giao dịch"
+                        aria-label={tx('Lọc theo trạng thái giao dịch', 'Filter by transaction status')}
                         value={statusFilter}
                         onChange={(e) => handleStatusChange(e.target.value)}
                         className="min-h-[44px] w-full sm:w-auto sm:min-w-[185px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
-                        <option value="ALL">Tất cả trạng thái</option>
-                        <option value="Chờ xác nhận">Chờ xác nhận ({kpi.pendingTxCount})</option>
-                        <option value="Đã hoàn tất">Đã hoàn tất</option>
-                        <option value="Đã hủy">Đã hủy</option>
+                        <option value="ALL">{tx('Tất cả trạng thái', 'All statuses')}</option>
+                        <option value="Chờ xác nhận">{tx('Chờ xác nhận ({n})', 'Pending ({n})', { n: kpi.pendingTxCount })}</option>
+                        <option value="Đã hoàn tất">{tx('Đã hoàn tất', 'Completed')}</option>
+                        <option value="Đã hủy">{tx('Đã hủy', 'Cancelled')}</option>
                     </select>
                 </div>
 
@@ -295,7 +297,7 @@ export default function LedgerView({
                     onClick={onOpenManualTxModal}
                     className="w-full lg:w-auto"
                 >
-                    Thu tiền trực tiếp
+                    {tx('Thu tiền trực tiếp', 'Record payment')}
                 </Button>
             </div>
 
@@ -327,7 +329,7 @@ export default function LedgerView({
                         totalItems={totalItems}
                         onPageChange={handlePageChange}
                         viewMode="paginate"
-                        itemLabel="giao dịch"
+                        itemLabel={tx('giao dịch', 'transactions')}
                     />
                 </div>
             </div>
