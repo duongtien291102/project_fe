@@ -12,6 +12,7 @@ import {
     X,
 } from '@phosphor-icons/react';
 import { Button } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export const ROOM_TIER_OPTIONS = [
     { value: 'Standard', label: 'Standard' },
@@ -37,6 +38,7 @@ export default function RoomFilterBar({
     canManageRooms,
     onOpenNewRoomModal,
 }) {
+    const { tx } = useI18n();
     return (
         <>
             {actionError && (
@@ -56,7 +58,7 @@ export default function RoomFilterBar({
                     <button
                         type="button"
                         onClick={onClearError}
-                        aria-label="Đóng thông báo lỗi"
+                        aria-label={tx('Đóng thông báo lỗi', 'Dismiss error')}
                         className="w-8 h-8 rounded-control flex items-center justify-center hover:bg-surface/60 cursor-pointer shrink-0"
                     >
                         <X size={15} weight="bold" aria-hidden="true" />
@@ -76,8 +78,8 @@ export default function RoomFilterBar({
                         />
                         <input
                             type="text"
-                            aria-label="Tìm kiếm phòng"
-                            placeholder="Tìm số phòng, tên phòng hoặc khách đang ở..."
+                            aria-label={tx('Tìm kiếm phòng', 'Search rooms')}
+                            placeholder={tx('Tìm số phòng, tên phòng hoặc khách đang ở...', 'Search room number, name, or guest...')}
                             value={searchVal}
                             onChange={(e) => onSearchChange(e.target.value)}
                             className="min-h-[44px] w-full rounded-control border border-hairline bg-surface pl-10 pr-3.5 font-body text-body-sm text-on-surface placeholder:text-on-surface-subtle focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
@@ -85,26 +87,26 @@ export default function RoomFilterBar({
                     </div>
 
                     <select
-                        aria-label="Lọc theo trạng thái phòng"
+                        aria-label={tx('Lọc theo trạng thái phòng', 'Filter by room status')}
                         value={statusFilter}
                         onChange={(e) => onStatusFilterChange(e.target.value)}
                         className="min-h-[44px] w-full min-w-[180px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
-                        <option value="ALL">Tất cả trạng thái ({totalRoomsCount})</option>
-                        <option value="Trống">Trống ({statusCounts.available})</option>
-                        <option value="Đang thuê">Đang thuê ({statusCounts.occupied})</option>
-                        <option value="Đã đặt">Đã đặt ({statusCounts.reserved})</option>
-                        <option value="Đang dọn">Đang dọn ({statusCounts.cleaning})</option>
-                        <option value="Bảo trì">Bảo trì ({statusCounts.maintenance})</option>
+                        <option value="ALL">{tx('Tất cả trạng thái ({n})', 'All statuses ({n})', { n: totalRoomsCount })}</option>
+                        <option value="Trống">{tx('Trống ({n})', 'Available ({n})', { n: statusCounts.available })}</option>
+                        <option value="Đang thuê">{tx('Đang thuê ({n})', 'Occupied ({n})', { n: statusCounts.occupied })}</option>
+                        <option value="Đã đặt">{tx('Đã đặt ({n})', 'Reserved ({n})', { n: statusCounts.reserved })}</option>
+                        <option value="Đang dọn">{tx('Đang dọn ({n})', 'Cleaning ({n})', { n: statusCounts.cleaning })}</option>
+                        <option value="Bảo trì">{tx('Bảo trì ({n})', 'Maintenance ({n})', { n: statusCounts.maintenance })}</option>
                     </select>
 
                     <select
-                        aria-label="Lọc theo hạng phòng"
+                        aria-label={tx('Lọc theo hạng phòng', 'Filter by room type')}
                         value={tierFilter}
                         onChange={(e) => onTierFilterChange(e.target.value)}
                         className="min-h-[44px] w-full min-w-[170px] rounded-control border border-hairline bg-surface px-3.5 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                     >
-                        <option value="ALL">Tất cả hạng phòng ({totalRoomsCount})</option>
+                        <option value="ALL">{tx('Tất cả hạng phòng ({n})', 'All room types ({n})', { n: totalRoomsCount })}</option>
                         {ROOM_TIER_OPTIONS.map((tier) => (
                             <option key={tier.value} value={tier.value}>
                                 {tier.label} ({tierCounts[tier.value] || 0})
@@ -116,7 +118,7 @@ export default function RoomFilterBar({
                 <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-hairline/70">
                     <div
                         role="group"
-                        aria-label="Chế độ xem phòng"
+                        aria-label={tx('Chế độ xem phòng', 'Room view mode')}
                         className="inline-flex flex-wrap items-center gap-1 p-1 rounded-control bg-surface-recessed border border-hairline w-full sm:w-auto"
                     >
                         <button
@@ -131,8 +133,8 @@ export default function RoomFilterBar({
                             ].join(' ')}
                         >
                             <ListBullets size={16} weight="regular" aria-hidden="true" />
-                            <span className="sm:hidden">Danh sách</span>
-                            <span className="hidden sm:inline">Danh sách phòng</span>
+                            <span className="sm:hidden">{tx('Danh sách', 'List')}</span>
+                            <span className="hidden sm:inline">{tx('Danh sách phòng', 'Room list')}</span>
                         </button>
                         <button
                             type="button"
@@ -146,8 +148,8 @@ export default function RoomFilterBar({
                             ].join(' ')}
                         >
                             <CalendarBlank size={16} weight="regular" aria-hidden="true" />
-                            <span className="sm:hidden">Lịch 14 ngày</span>
-                            <span className="hidden sm:inline">Lịch phòng 14 ngày</span>
+                            <span className="sm:hidden">{tx('Lịch 14 ngày', '14-day chart')}</span>
+                            <span className="hidden sm:inline">{tx('Lịch phòng 14 ngày', '14-day tape chart')}</span>
                         </button>
                     </div>
 
@@ -159,7 +161,7 @@ export default function RoomFilterBar({
                             onClick={onOpenNewRoomModal}
                             className="w-full sm:w-auto shrink-0"
                         >
-                            Thêm phòng mới
+                            {tx('Thêm phòng mới', 'Add room')}
                         </Button>
                     )}
                 </div>
