@@ -22,6 +22,7 @@ import {
     ModalShell,
     RoomAvailabilityCalendar,
 } from '../../components/ui/index.js';
+import { validatePhone } from '../../utils/phoneUtils.js';
 
 function pad2(num) {
     return String(num).padStart(2, '0');
@@ -123,6 +124,8 @@ export default function BookingModal({
     const [checkOut, setCheckOut] = useState(
         () => initialCheckOut || (initialCheckIn ? addDaysIso(initialCheckIn, 1) : tomorrowStr)
     );
+    const [customerNameError, setCustomerNameError] = useState('');
+    const [phoneError, setPhoneError] = useState('');
     const [checkInError, setCheckInError] = useState('');
     const [dateError, setDateError] = useState('');
     const [conflictInfo, setConflictInfo] = useState(null);
@@ -131,6 +134,7 @@ export default function BookingModal({
     const [captchaToken, setCaptchaToken] = useState('');
     const turnstileSiteKey = import.meta?.env?.VITE_TURNSTILE_SITE_KEY || '';
     const turnstileContainerRef = useRef(null);
+    const formRef = useRef(null);
 
     useEffect(() => {
         if (!turnstileSiteKey || !isOpen || isWalkIn) return;
@@ -217,8 +221,12 @@ export default function BookingModal({
     useEffect(() => {
         if (isOpen) {
             openedAtRef.current = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            setCustomerNameError('');
+            setPhoneError('');
         } else {
             isSubmittingRef.current = false;
+            setCustomerNameError('');
+            setPhoneError('');
         }
         return () => {
             isSubmittingRef.current = false;
@@ -357,6 +365,24 @@ export default function BookingModal({
             return;
         }
 
+        const cleanCustomerName = customerName.trim();
+        const phoneCheck = validatePhone(phone);
+        let hasFieldValidationError = false;
+
+        if (!cleanCustomerName) {
+            setCustomerNameError('Vui lòng nhập tên quý khách.');
+            hasFieldValidationError = true;
+        } else {
+            setCustomerNameError('');
+        }
+
+        if (!phoneCheck.valid) {
+            setPhoneError(phoneCheck.error);
+            hasFieldValidationError = true;
+        } else {
+            setPhoneError('');
+        }
+
         let hasDateValidationError = false;
         if (!checkIn) {
             setCheckInError('Vui lòng chọn ngày nhận phòng.');
@@ -381,7 +407,11 @@ export default function BookingModal({
             setDateError('');
         }
 
-        if (hasDateValidationError || !isDateRangeValid) {
+        if (hasFieldValidationError || hasDateValidationError || !isDateRangeValid) {
+            window.requestAnimationFrame(() => {
+                const firstInvalid = formRef.current?.querySelector('[aria-invalid="true"]');
+                firstInvalid?.focus();
+            });
             return;
         }
 
@@ -399,8 +429,8 @@ export default function BookingModal({
             const res = await onSubmitBooking?.({
                 room: activeRoom,
                 isWalkIn: !!isWalkIn,
-                customerName: customerName.trim().toUpperCase(),
-                phone: phone.trim(),
+                customerName: cleanCustomerName,
+                phone: phoneCheck.normalized,
                 cccd: cccd.trim(),
                 dob,
                 checkIn,
@@ -511,6 +541,7 @@ export default function BookingModal({
             }
         >
             <form
+                ref={formRef}
                 id={formId}
                 onSubmit={handleSubmit}
                 onKeyDown={handleFormKeyDown}
@@ -583,12 +614,15 @@ export default function BookingModal({
                     <FormField
                         label="Tên quý khách"
                         required
-                        inputClassName="uppercase"
+                        error={customerNameError}
                         inputProps={{
                             type: 'text',
-                            placeholder: 'NGUYỄN VĂN AN',
+                            placeholder: 'Nguyễn Văn An',
                             value: customerName,
-                            onChange: (e) => setCustomerName(e.target.value),
+                            onChange: (e) => {
+                                setCustomerName(e.target.value);
+                                if (customerNameError) setCustomerNameError('');
+                            },
                             'data-autofocus': true,
                         }}
                     />
@@ -596,11 +630,16 @@ export default function BookingModal({
                         label="Số điện thoại"
                         required
                         mono
+                        error={phoneError}
                         inputProps={{
                             type: 'tel',
-                            placeholder: '0901234567',
+                            placeholder: '0901234567 hoặc +84 912 345 678',
+                            autoComplete: 'tel',
                             value: phone,
-                            onChange: (e) => setPhone(e.target.value),
+                            onChange: (e) => {
+                                setPhone(e.target.value);
+                                if (phoneError) setPhoneError('');
+                            },
                         }}
                     />
                     <FormField

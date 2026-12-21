@@ -20,9 +20,9 @@ import {
     ModalShell,
 } from '../../components/ui/index.js';
 import { handleImageInputChange } from './imageUploadUtils.js';
+import { validatePhone } from '../../utils/phoneUtils.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const VN_PHONE_REGEX = /^(0|\+84)[0-9]{9}$/;
 const CCCD_REGEX = /^(\d{9}|\d{12})$/;
 
 function getFirstAlnumChar(name) {
@@ -233,7 +233,8 @@ export default function AuthModal({
         if (isSubmitting) return;
 
         const cleanName = regFullName.trim();
-        const cleanPhone = regPhone.trim();
+        const phoneCheck = validatePhone(regPhone);
+        const cleanPhone = phoneCheck.normalized;
         const cleanEmail = regEmail.trim();
         const cleanNationality = regNationality.trim();
         const cleanAddress = regAddress.trim();
@@ -244,8 +245,8 @@ export default function AuthModal({
         if (!cleanName) {
             nextErrors.fullName = 'Vui lòng nhập họ và tên.';
         }
-        if (!VN_PHONE_REGEX.test(cleanPhone)) {
-            nextErrors.phone = 'Số điện thoại không hợp lệ (VD: 0901234567 hoặc +84901234567).';
+        if (!phoneCheck.valid) {
+            nextErrors.phone = phoneCheck.error;
         }
         if (!EMAIL_REGEX.test(cleanEmail)) {
             nextErrors.email = 'Email không hợp lệ (VD: ten@domain.com).';
@@ -465,7 +466,7 @@ export default function AuthModal({
                                 error={fieldErrors.phone}
                                 inputProps={{
                                     type: 'tel',
-                                    placeholder: '0901234567',
+                                    placeholder: '0901234567 hoặc +84 912 345 678',
                                     autoComplete: 'tel',
                                     value: regPhone,
                                     onChange: (e) => {

@@ -16,9 +16,9 @@ import {
     StatusPill,
 } from '../../components/ui/index.js';
 import { handleImageInputChange } from './imageUploadUtils.js';
+import { validatePhone } from '../../utils/phoneUtils.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const VN_PHONE_REGEX = /^(0|\+84)[0-9]{9}$/;
 const CCCD_REGEX = /^(\d{9}|\d{12})$/;
 
 function cleanTokens(value) {
@@ -311,7 +311,8 @@ export default function CustomerProfileModal({
         if (isSubmitting || isRefreshingProfile) return;
 
         const cleanName = name.trim();
-        const cleanPhone = phone.trim();
+        const phoneCheck = validatePhone(phone);
+        const cleanPhone = phoneCheck.normalized;
         const cleanEmail = String(email || '').trim();
         const cleanCccd = cccd.trim();
         const cleanCccdPlace = cccdPlace.trim();
@@ -320,8 +321,8 @@ export default function CustomerProfileModal({
         if (!cleanName) {
             nextErrors.name = 'Vui lòng nhập họ và tên.';
         }
-        if (!VN_PHONE_REGEX.test(cleanPhone)) {
-            nextErrors.phone = 'Số điện thoại không hợp lệ (VD: 0901234567 hoặc +84901234567).';
+        if (!phoneCheck.valid) {
+            nextErrors.phone = phoneCheck.error;
         }
         if (cleanEmail && !EMAIL_REGEX.test(cleanEmail)) {
             nextErrors.email = 'Email không hợp lệ.';
@@ -530,6 +531,8 @@ export default function CustomerProfileModal({
                             error={fieldErrors.phone}
                             inputProps={{
                                 type: 'tel',
+                                placeholder: '0901234567 hoặc +84 912 345 678',
+                                autoComplete: 'tel',
                                 value: phone,
                                 onChange: (e) => {
                                     setPhone(e.target.value);
