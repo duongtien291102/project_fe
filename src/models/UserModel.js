@@ -2,6 +2,8 @@
  * Định nghĩa thực thể người dùng, nhân sự, nhóm quyền và ma trận phân quyền (RBAC)
  */
 
+import { getLocale, isEnglish } from '../i18n/localeStore.js';
+
 export const PERMISSION_GROUPS = [
     {
         groupName: '1. Thống Kê & Báo Cáo',
@@ -39,8 +41,70 @@ export const PERMISSION_GROUPS = [
             { key: 'manage_staff', label: 'Thêm, sửa, khóa tài khoản nhân viên', desc: 'Gán vai trò và quản lý tài khoản nhân viên' },
             { key: 'config_permissions', label: 'Cấu hình chi tiết ma trận quyền hạn', desc: 'Bật/tắt các quyền của từng vai trò' }
         ]
+    },
+    {
+        groupName: '6. Quản Lý Khách Hàng & CSKH',
+        permissions: [
+            { key: 'view_customers', label: 'Xem danh bạ & Thông tin khách hàng', desc: 'Xem lịch sử đặt phòng, chi tiêu, hạng và thông tin chăm sóc khách hàng' },
+            { key: 'manage_customer_notes', label: 'Cập nhật sở thích & ghi chú CSKH', desc: 'Gắn tag sở thích phòng, kênh liên hệ, thông tin VAT và ghi chú ca trực' },
+            { key: 'manage_customers', label: 'Gắn cờ cảnh báo & xóa ghi chú CSKH', desc: 'Gắn cờ Ưu tiên đặc biệt / Cần lưu ý (Watchlist) và xóa ghi chú' },
+            { key: 'manage_customer_tier', label: 'Điều chỉnh hạng khách hàng thủ công', desc: 'Chỉ Giám đốc / Admin: nâng/hạ hạng Priority hoặc đặt lại chế độ tự động' }
+        ]
     }
 ];
+
+export const PERMISSION_GROUPS_EN = [
+    {
+        groupName: '1. Analytics & Reports',
+        permissions: [
+            { key: 'view_kpi', label: 'View hotel KPI dashboard', desc: 'Inspect vacant/occupied rooms and occupancy rate' },
+            { key: 'view_revenue', label: 'View revenue reports & financial ledger', desc: 'Inspect cumulative revenue and cash flow' }
+        ]
+    },
+    {
+        groupName: '2. Rooms Management',
+        permissions: [
+            { key: 'manage_rooms', label: 'Add / Edit room catalog', desc: 'Create new rooms and adjust nightly rates' },
+            { key: 'room_checkin_checkout', label: 'Check-in & Check-out billing', desc: 'Hand over keys and issue checkout invoices' },
+            { key: 'room_cleaning', label: 'Update housekeeping status', desc: 'Mark cleaning rooms as ready for guests' }
+        ]
+    },
+    {
+        groupName: '3. Bookings & Deposits',
+        permissions: [
+            { key: 'manage_bookings', label: 'View all bookings & guest IDs', desc: 'Inspect guest details, deposits, and ID photos' },
+            { key: 'create_booking', label: 'Create walk-in bookings', desc: 'Register new reservations for arriving guests' },
+            { key: 'cancel_booking', label: 'Cancel guest bookings', desc: 'Cancel bookings and process deposit refunds' }
+        ]
+    },
+    {
+        groupName: '4. Cashier & Financial Ledger',
+        permissions: [
+            { key: 'manage_finances', label: 'Manage cashier & log transactions', desc: 'View payment logs, collect deposits and cash' }
+        ]
+    },
+    {
+        groupName: '5. Staff & RBAC Administration',
+        permissions: [
+            { key: 'view_staff', label: 'View staff accounts', desc: 'View internal employee directory' },
+            { key: 'manage_staff', label: 'Add, edit, lock staff accounts', desc: 'Assign roles and manage staff profiles' },
+            { key: 'config_permissions', label: 'Configure permission matrix', desc: 'Toggle granular permissions per role' }
+        ]
+    },
+    {
+        groupName: '6. Customers & CRM',
+        permissions: [
+            { key: 'view_customers', label: 'View customer directory & profiles', desc: 'Inspect stay history, spend, loyalty tier, and CRM details' },
+            { key: 'manage_customer_notes', label: 'Update preferences & CRM notes', desc: 'Tag room preferences, contact channels, VAT info, and shift notes' },
+            { key: 'manage_customers', label: 'Manage flags & delete CRM notes', desc: 'Set Priority Attention / Watchlist flags and remove notes' },
+            { key: 'manage_customer_tier', label: 'Manually adjust loyalty tier', desc: 'Director / Admin only: upgrade/downgrade tier or reset auto mode' }
+        ]
+    }
+];
+
+export function getPermissionGroups(locale = getLocale()) {
+    return isEnglish(locale) ? PERMISSION_GROUPS_EN : PERMISSION_GROUPS;
+}
 
 const CANONICAL_ROLE_ORDER = [
     'ROLE_SYSADMIN',
