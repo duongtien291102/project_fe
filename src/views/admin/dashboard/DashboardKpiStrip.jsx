@@ -17,6 +17,8 @@ import { formatVND } from '../../../models/TransactionModel.js';
 import { getDefaultBaselineYears } from '../../../models/RevenueModel.js';
 import { Button } from '../../../components/ui/index.js';
 import { extractYearFromValue } from './exportDashboardExcel.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
+import { getLocale, tr } from '../../../i18n/localeStore.js';
 
 export function resolveAvailableYears(rawMonthlySource, transactions, bookings) {
     const yearSet = new Set(getDefaultBaselineYears());
@@ -46,15 +48,20 @@ export function computeYoyGrowthText({
     prevFocusYear,
     firstYear,
     yearSpanCount,
+    locale = getLocale(),
 }) {
     if (yearFilter !== 'ALL') {
         const currTotal = filteredByYear[focusYear] || 0;
         const prevTotal = filteredByYear[prevFocusYear] || 0;
         if (!availableYears.includes(prevFocusYear)) {
-            return currTotal > 0 ? 'Năm Cơ Sở' : `Chưa có dữ liệu ${focusYear}`;
+            return currTotal > 0
+                ? tr('Năm Cơ Sở', 'Base Year', null, locale)
+                : tr('Chưa có dữ liệu {y}', 'No data for {y}', { y: focusYear }, locale);
         }
         if (prevTotal <= 0) {
-            return currTotal > 0 ? `Dữ liệu thực tế ${focusYear}` : 'Chưa có dữ liệu so sánh';
+            return currTotal > 0
+                ? tr('Dữ liệu thực tế {y}', 'Actuals {y}', { y: focusYear }, locale)
+                : tr('Chưa có dữ liệu so sánh', 'No prior comparison', null, locale);
         }
         const pct = (((currTotal - prevTotal) / prevTotal) * 100).toFixed(1);
         return `${Number(pct) >= 0 ? '+' : ''}${pct}% vs ${prevFocusYear}`;
@@ -63,9 +70,9 @@ export function computeYoyGrowthText({
     const latestTotal = filteredByYear[focusYear] || 0;
     if (firstTotal > 0 && focusYear !== firstYear) {
         const pct = (((latestTotal - firstTotal) / firstTotal) * 100).toFixed(1);
-        return `${Number(pct) >= 0 ? '+' : ''}${pct}% Lũy Kế`;
+        return tr('{pct}% Lũy Kế', '{pct}% Cumulative', { pct: `${Number(pct) >= 0 ? '+' : ''}${pct}` }, locale);
     }
-    return `Tổng Hợp ${yearSpanCount} Năm`;
+    return tr('Tổng Hợp {count} Năm', '{count}-Year Summary', { count: yearSpanCount }, locale);
 }
 
 export function DashboardFallbackBanner({
@@ -74,6 +81,7 @@ export function DashboardFallbackBanner({
     isRetryingSummary,
     onRetrySummary,
 }) {
+    const { tx } = useI18n();
     if (!showFallbackWarning) return null;
 
     return (
@@ -89,7 +97,11 @@ export function DashboardFallbackBanner({
                     aria-hidden="true"
                 />
                 <div className="font-body text-body-sm text-on-surface">
-                    <strong>Cảnh báo dữ liệu chưa đầy đủ:</strong> Không thể tải số liệu tổng hợp doanh thu từ máy chủ. Thông tin hiển thị hiện đang tạm tính từ dữ liệu sẵn có và có thể chưa hoàn chỉnh.
+                    <strong>{tx('Cảnh báo dữ liệu chưa đầy đủ:', 'Partial data warning:')}</strong>{' '}
+                    {tx(
+                        'Không thể tải số liệu tổng hợp doanh thu từ máy chủ. Thông tin hiển thị hiện đang tạm tính từ dữ liệu sẵn có và có thể chưa hoàn chỉnh.',
+                        'Unable to fetch the server revenue summary. Figures below are estimated from cached records and may be incomplete.'
+                    )}
                 </div>
             </div>
             {hasRetryFn && (
@@ -101,7 +113,7 @@ export function DashboardFallbackBanner({
                     onClick={onRetrySummary}
                     className="w-full sm:w-auto shrink-0"
                 >
-                    Thử tải lại
+                    {tx('Thử tải lại', 'Retry')}
                 </Button>
             )}
         </div>
@@ -122,6 +134,7 @@ export default function DashboardKpiStrip({
     settled,
     yoyGrowthText,
 }) {
+    const { dateLocaleTag, tx } = useI18n();
     if (!canViewRev && !canViewKpi) return null;
 
     const kpiStripCols =
@@ -133,13 +146,13 @@ export default function DashboardKpiStrip({
 
     return (
         <section
-            aria-label="Chỉ số tài chính trọng yếu"
+            aria-label={tx('Chỉ số tài chính trọng yếu', 'Key financial metrics')}
             className={`bg-surface border border-hairline rounded-card grid ${kpiStripCols} divide-y md:divide-y-0 md:divide-x divide-hairline overflow-hidden`}
         >
             {canViewRev && (
                 <div className="p-4 xl:p-5 border-t-2 border-primary flex flex-col justify-between gap-2 min-w-0">
                     <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                        Tổng doanh thu thuần
+                        {tx('Tổng doanh thu thuần', 'Total net revenue')}
                     </p>
                     <p className="font-mono text-[15px] xl:text-[17px] leading-[24px] font-semibold text-primary tabular-nums whitespace-nowrap">
                         {formatVND(totalRev)}
@@ -150,7 +163,7 @@ export default function DashboardKpiStrip({
                             {yoyGrowthText}
                         </span>
                         <span className="font-mono text-mono-xs text-on-surface-subtle">
-                            Lũy kế bộ lọc
+                            {tx('Lũy kế bộ lọc', 'Filtered total')}
                         </span>
                     </div>
                 </div>
@@ -159,13 +172,13 @@ export default function DashboardKpiStrip({
             {canViewRev && (
                 <div className="p-4 xl:p-5 flex flex-col justify-between gap-2 min-w-0">
                     <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                        Tiền phòng vs Dịch vụ
+                        {tx('Tiền phòng vs Dịch vụ', 'Room vs Services')}
                     </p>
                     <p className="font-mono text-[15px] xl:text-[17px] leading-[24px] font-semibold text-on-surface tabular-nums whitespace-nowrap">
                         {formatVND(totalRoomRev)}
                     </p>
                     <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                        Dịch vụ &amp; Minibar: {formatVND(totalServiceRev)} (
+                        {tx('Dịch vụ & Minibar:', 'Services & Minibar:')} {formatVND(totalServiceRev)} (
                         {Math.round((totalServiceRev / (totalRev || 1)) * 100)}%)
                     </p>
                 </div>
@@ -174,13 +187,13 @@ export default function DashboardKpiStrip({
             {canViewKpi && (
                 <div className="p-4 xl:p-5 flex flex-col justify-between gap-2 min-w-0">
                     <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                        Số đêm phòng &amp; Lấp đầy
+                        {tx('Số đêm phòng & Lấp đầy', 'Room nights & Occupancy')}
                     </p>
                     <p className="font-mono text-[15px] xl:text-[17px] leading-[24px] font-semibold text-on-surface tabular-nums whitespace-nowrap">
-                        {totalNights.toLocaleString('vi-VN')} đêm
+                        {tx('{n} đêm', '{n} nights', { n: totalNights.toLocaleString(dateLocaleTag) })}
                     </p>
                     <p className="font-mono text-mono-xs text-status-available-text tabular-nums">
-                        Tỷ lệ lấp đầy TB: {avgOcc}%
+                        {tx('Tỷ lệ lấp đầy TB: {pct}%', 'Avg occupancy: {pct}%', { pct: avgOcc })}
                     </p>
                 </div>
             )}
@@ -188,13 +201,13 @@ export default function DashboardKpiStrip({
             {canViewRev && (
                 <div className="p-4 xl:p-5 flex flex-col justify-between gap-2 min-w-0">
                     <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                        Chỉ số ADR &amp; RevPAR
+                        {tx('Chỉ số ADR & RevPAR', 'ADR & RevPAR')}
                     </p>
                     <p className="font-mono text-[15px] xl:text-[17px] leading-[24px] font-semibold text-on-surface tabular-nums whitespace-nowrap">
                         {formatVND(adr)}
                     </p>
                     <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums whitespace-nowrap">
-                        RevPAR: {formatVND(revPar)} / phòng
+                        RevPAR: {formatVND(revPar)} / {tx('phòng', 'room')}
                     </p>
                 </div>
             )}
@@ -202,13 +215,13 @@ export default function DashboardKpiStrip({
             {canViewRev && (
                 <div className="p-4 xl:p-5 flex flex-col justify-between gap-2 min-w-0">
                     <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                        Dòng tiền cọc &amp; Thực thu
+                        {tx('Dòng tiền cọc & Thực thu', 'Deposits & Collected')}
                     </p>
                     <p className="font-mono text-[15px] xl:text-[17px] leading-[24px] font-semibold text-on-surface tabular-nums whitespace-nowrap">
                         {formatVND(totalDeposit)}
                     </p>
                     <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums whitespace-nowrap">
-                        Thực thu: {formatVND(settled)}
+                        {tx('Thực thu:', 'Collected:')} {formatVND(settled)}
                     </p>
                 </div>
             )}
@@ -231,6 +244,7 @@ export function DashboardQuickRoomKpis({
     totalDepositHolding,
     onNavigateTab,
 }) {
+    const { tx } = useI18n();
     const quickRoomCols =
         canViewKpi && canViewRev
             ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
@@ -251,11 +265,11 @@ export function DashboardQuickRoomKpis({
                             aria-hidden="true"
                         />
                         <span className="font-body text-body-sm text-on-surface">
-                            Đối soát: có{' '}
+                            {tx('Đối soát: có ', 'Reconciliation: ')}
                             <strong className="font-mono tabular-nums">{pendingDepositConfirmationCount}</strong>{' '}
-                            đơn chờ xác nhận cọc và{' '}
+                            {tx('đơn chờ xác nhận cọc và ', 'bookings awaiting deposit verification and ')}
                             <strong className="font-mono tabular-nums">{pendingTransactionCount}</strong>{' '}
-                            giao dịch chờ duyệt trên sổ cái.
+                            {tx('giao dịch chờ duyệt trên sổ cái.', 'pending ledger transactions.')}
                         </span>
                     </div>
                     <button
@@ -265,7 +279,9 @@ export function DashboardQuickRoomKpis({
                         }
                         className="min-h-[44px] px-4 py-2 rounded-control border border-primary/30 bg-surface hover:bg-primary-soft inline-flex items-center justify-center font-label text-label-md font-medium text-primary cursor-pointer whitespace-nowrap transition-colors duration-150 w-full sm:w-auto"
                     >
-                        {canManageFinances ? 'Mở Sổ quỹ đối soát' : 'Xem đơn đặt phòng'}
+                        {canManageFinances
+                            ? tx('Mở Sổ quỹ đối soát', 'Open Ledger')
+                            : tx('Xem đơn đặt phòng', 'View Bookings')}
                     </button>
                 </div>
             )}
@@ -273,7 +289,7 @@ export function DashboardQuickRoomKpis({
             {/* 4 chỉ số phòng nhanh */}
             {(canViewKpi || canViewRev) && (
                 <section
-                    aria-label="Chỉ số vận hành phòng hiện tại"
+                    aria-label={tx('Chỉ số vận hành phòng hiện tại', 'Current room operations')}
                     className={`bg-surface border border-hairline rounded-card grid ${quickRoomCols} divide-y sm:divide-y-0 sm:divide-x divide-hairline overflow-hidden`}
                 >
                     {canViewKpi && (
@@ -281,13 +297,13 @@ export function DashboardQuickRoomKpis({
                             <div className="p-4 sm:p-5 flex items-start justify-between gap-3">
                                 <div className="min-w-0">
                                     <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                                        Tổng số phòng
+                                        {tx('Tổng số phòng', 'Total rooms')}
                                     </p>
                                     <p className="font-mono text-title-md text-on-surface font-semibold tabular-nums mt-1">
                                         {totalRooms}
                                     </p>
                                     <p className="font-body text-[12px] text-on-surface-muted mt-1">
-                                        Hệ thống phòng lưu trú
+                                        {tx('Hệ thống phòng lưu trú', 'Total room inventory')}
                                     </p>
                                 </div>
                                 <span className="w-10 h-10 rounded-control bg-status-info-bg text-status-info-text flex items-center justify-center shrink-0">
@@ -298,13 +314,13 @@ export function DashboardQuickRoomKpis({
                             <div className="p-4 sm:p-5 flex items-start justify-between gap-3">
                                 <div className="min-w-0">
                                     <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                                        Phòng đang trống
+                                        {tx('Phòng đang trống', 'Available rooms')}
                                     </p>
                                     <p className="font-mono text-title-md text-status-available-text font-semibold tabular-nums mt-1">
                                         {availableRooms}
                                     </p>
                                     <p className="font-mono text-mono-xs text-on-surface-muted tabular-nums mt-1">
-                                        {reservedRooms} phòng chờ nhận
+                                        {tx('{n} phòng chờ nhận', '{n} reserved', { n: reservedRooms })}
                                     </p>
                                 </div>
                                 <span className="w-10 h-10 rounded-control bg-status-available-bg text-status-available-text flex items-center justify-center shrink-0">
@@ -315,13 +331,13 @@ export function DashboardQuickRoomKpis({
                             <div className="p-4 sm:p-5 flex items-start justify-between gap-3">
                                 <div className="min-w-0">
                                     <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                                        Phòng đang thuê
+                                        {tx('Phòng đang thuê', 'Occupied rooms')}
                                     </p>
                                     <p className="font-mono text-title-md text-status-occupied-text font-semibold tabular-nums mt-1">
                                         {occupiedRooms}
                                     </p>
                                     <p className="font-mono text-mono-xs text-on-surface-muted tabular-nums mt-1">
-                                        Tỷ lệ lấp đầy: {occRate}%
+                                        {tx('Tỷ lệ lấp đầy: {pct}%', 'Occupancy: {pct}%', { pct: occRate })}
                                     </p>
                                 </div>
                                 <span className="w-10 h-10 rounded-control bg-status-occupied-bg text-status-occupied-text flex items-center justify-center shrink-0">
@@ -335,17 +351,20 @@ export function DashboardQuickRoomKpis({
                         <div className="p-4 sm:p-5 flex items-start justify-between gap-3">
                             <div className="min-w-0">
                                 <p className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                                    Thực thu tiền về
+                                    {tx('Thực thu tiền về', 'Net cash collected')}
                                 </p>
                                 <p className="font-mono text-[15px] xl:text-[17px] leading-[24px] text-primary font-semibold tabular-nums mt-1 whitespace-nowrap">
                                     {formatVND(totalCollected)}
                                 </p>
                                 <p className="font-mono text-mono-xs text-on-surface-muted tabular-nums mt-1 whitespace-nowrap">
-                                    Cọc đang giữ: {formatVND(totalDepositHolding)}
+                                    {tx('Cọc đang giữ:', 'Deposits held:')} {formatVND(totalDepositHolding)}
                                 </p>
                                 {(pendingDepositConfirmationCount > 0 || pendingTransactionCount > 0) && (
                                     <p className="font-mono text-[11px] text-status-pending-text tabular-nums mt-1">
-                                        {pendingDepositConfirmationCount} đơn chờ xác nhận cọc · {pendingTransactionCount} GD chờ duyệt
+                                        {tx('{b} đơn chờ xác nhận cọc · {t} GD chờ duyệt', '{b} pending deposits · {t} pending tx', {
+                                            b: pendingDepositConfirmationCount,
+                                            t: pendingTransactionCount,
+                                        })}
                                     </p>
                                 )}
                             </div>
