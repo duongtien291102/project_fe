@@ -10,6 +10,7 @@ import {
 } from '@phosphor-icons/react';
 import { getRoleDisplayName } from '../../../utils/displayLabels.js';
 import { Button } from '../../../components/ui/index.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export default function PermissionsMobileEditor({
     rolesConfig = [],
@@ -24,6 +25,9 @@ export default function PermissionsMobileEditor({
     onDeleteRole,
     onRequestDeleteRole,
 }) {
+    const { locale, isEn, tx } = useI18n();
+    const resolveRoleLabel = (r) =>
+        !isEn && r.name && !/^ROLE_/i.test(r.name) ? r.name : getRoleDisplayName(r.id, rolesConfig, locale);
     return (
         <div className="md:hidden flex flex-col gap-4">
             {selectedRole && (
@@ -32,7 +36,7 @@ export default function PermissionsMobileEditor({
                         htmlFor="mobile-rbac-role-select"
                         className="font-mono text-mono-xs uppercase text-on-surface-subtle"
                     >
-                        Chọn vai trò cấu hình
+                        {tx('Chọn vai trò cấu hình', 'Select role to configure')}
                     </label>
                     <select
                         id="mobile-rbac-role-select"
@@ -42,7 +46,7 @@ export default function PermissionsMobileEditor({
                     >
                         {rolesConfig.map((r) => (
                             <option key={r.id} value={r.id}>
-                                {r.name && !/^ROLE_/i.test(r.name) ? r.name : getRoleDisplayName(r.id, rolesConfig)}
+                                {resolveRoleLabel(r)}
                             </option>
                         ))}
                     </select>
@@ -57,7 +61,7 @@ export default function PermissionsMobileEditor({
                                         selectedRole.badgeColor || '#0F5132',
                                 }}
                             />
-                            <span>{selectedRole.name}</span>
+                            <span>{resolveRoleLabel(selectedRole)}</span>
                             {selectedIsSysAdmin && (
                                 <LockSimple
                                     size={13}
@@ -69,13 +73,16 @@ export default function PermissionsMobileEditor({
                         </span>
 
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-primary-soft text-primary border border-primary-border font-mono text-mono-xs tabular-nums">
-                            {selectedGrantedCount} / {totalPermissions} quyền
+                            {tx('{granted} / {total} quyền', '{granted} / {total} perms', {
+                                granted: selectedGrantedCount,
+                                total: totalPermissions,
+                            })}
                         </span>
                     </div>
 
                     {selectedIsSysAdmin && (
                         <p className="font-body text-[12px] text-on-surface-subtle">
-                            Vai trò hệ thống này luôn giữ toàn quyền và không thể tắt quyền.
+                            {tx('Vai trò hệ thống này luôn giữ toàn quyền và không thể tắt quyền.', 'This system role always retains full permissions and cannot be disabled.')}
                         </p>
                     )}
 
@@ -87,7 +94,7 @@ export default function PermissionsMobileEditor({
                             onClick={() => onRequestDeleteRole(selectedRole)}
                             className="self-start"
                         >
-                            Xóa vai trò
+                            {tx('Xóa vai trò', 'Delete role')}
                         </Button>
                     )}
                 </div>
@@ -146,7 +153,10 @@ export default function PermissionsMobileEditor({
                                                 perm.key
                                             )
                                         }
-                                        aria-label={`${perm.label} cho vai trò ${selectedRole.name}`}
+                                        aria-label={tx('{perm} cho vai trò {role}', '{perm} for role {role}', {
+                                            perm: perm.label,
+                                            role: resolveRoleLabel(selectedRole),
+                                        })}
                                         className="w-5 h-5 rounded-[4px] border-hairline accent-[#0F5132] shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                     />
                                 </label>
