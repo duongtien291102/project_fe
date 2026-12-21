@@ -38,6 +38,8 @@ import {
     RoomDetailRelatedRooms,
 } from './room-detail/RoomDetailGalleryAndSpecs.jsx';
 import { RoomDetailBookingSidebar } from './room-detail/RoomDetailBookingSidebar.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
+import { translateAddonName } from '../../i18n/domainTranslations.js';
 
 const SPRING = { type: 'spring', stiffness: 100, damping: 20 };
 
@@ -46,11 +48,13 @@ export default function RoomDetailView({
     roomId,
     otherRooms = [],
     searchParams = null,
+    currentUser = null,
     isLoading = false,
     onBack,
     onSelectOtherRoom,
     onStartBooking,
 }) {
+    const { locale, tx } = useI18n();
     const shouldReduceMotion = useReducedMotion();
     const formId = useId();
     const todayIso = getLocalTodayIso();
@@ -211,26 +215,26 @@ export default function RoomDetailView({
     const nightlyPrice = Number(room?.price) || 0;
     const estimatedTotal = nightlyPrice * nights;
 
-    const amenities = useMemo(() => getRoomAmenities(room), [room]);
+    const amenities = useMemo(() => getRoomAmenities(room, locale), [room, locale]);
     const addonsPreview = useMemo(
         () => [
             {
                 Icon: ForkKnife,
-                name: 'Buffet Sáng Michelin',
-                priceLabel: `${formatVND(ADDON_PRICES['Buffet Sáng Michelin'])} / đêm`,
+                name: translateAddonName('Buffet Sáng Michelin', locale),
+                priceLabel: `${formatVND(ADDON_PRICES['Buffet Sáng Michelin'])} / ${tx('đêm', 'night')}`,
             },
             {
                 Icon: CarProfile,
-                name: 'Đưa Đón Sân Bay',
-                priceLabel: `${formatVND(ADDON_PRICES['Đưa Đón Sân Bay'])} / lượt`,
+                name: translateAddonName('Đưa Đón Sân Bay', locale),
+                priceLabel: `${formatVND(ADDON_PRICES['Đưa Đón Sân Bay'])} / ${tx('lượt', 'trip')}`,
             },
             {
                 Icon: FlowerLotus,
-                name: 'Lotus Spa',
-                priceLabel: `${formatVND(ADDON_PRICES['Lotus Spa'])} / gói`,
+                name: translateAddonName('Lotus Spa', locale),
+                priceLabel: `${formatVND(ADDON_PRICES['Lotus Spa'])} / ${tx('gói', 'package')}`,
             },
         ],
-        []
+        [locale, tx]
     );
 
     const relatedRooms = useMemo(() => {
@@ -294,9 +298,12 @@ export default function RoomDetailView({
                 <div className="max-w-[1400px] mx-auto px-4 md:px-8">
                     <EmptyState
                         icon={Bed}
-                        title="Không tìm thấy thông tin phòng"
-                        description={`Phòng ${roomId || ''} không tồn tại hoặc dữ liệu đang được đồng bộ lại.`}
-                        actionLabel="Quay lại danh sách phòng"
+                        title={tx('Không tìm thấy thông tin phòng', 'Room not found')}
+                        description={tx(
+                            `Phòng ${roomId || ''} không tồn tại hoặc dữ liệu đang được đồng bộ lại.`,
+                            `Room ${roomId || ''} does not exist or is currently syncing.`
+                        )}
+                        actionLabel={tx('Quay lại danh sách phòng', 'Back to rooms')}
                         onAction={() => onBack?.('#rooms')}
                     />
                 </div>
@@ -314,7 +321,7 @@ export default function RoomDetailView({
           };
 
     return (
-        <section aria-label={`Chi tiết phòng ${room.name}`} className="py-8 md:py-12 bg-canvas">
+        <section aria-label={tx(`Chi tiết phòng ${room.name}`, `${room.name} details`)} className="py-8 md:py-12 bg-canvas">
             <div className="max-w-[1400px] mx-auto px-4 md:px-8 flex flex-col gap-8">
                 {/* Top Back & Breadcrumb Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-hairline">
@@ -325,7 +332,7 @@ export default function RoomDetailView({
                         leftIcon={<ArrowLeft size={18} weight="regular" aria-hidden="true" />}
                         onClick={() => onBack?.('#rooms')}
                     >
-                        Quay lại danh sách phòng
+                        {tx('Quay lại danh sách phòng', 'Back to rooms')}
                     </Button>
 
                     <nav aria-label="Breadcrumb" className="flex items-center gap-2 font-mono text-mono-xs text-on-surface-subtle">
@@ -334,7 +341,7 @@ export default function RoomDetailView({
                             onClick={() => onBack?.('#home')}
                             className="hover:text-on-surface transition-colors cursor-pointer"
                         >
-                            Trang chủ
+                            {tx('Trang chủ', 'Home')}
                         </button>
                         <span>/</span>
                         <button
@@ -342,11 +349,11 @@ export default function RoomDetailView({
                             onClick={() => onBack?.('#rooms')}
                             className="hover:text-on-surface transition-colors cursor-pointer"
                         >
-                            Phòng nghỉ
+                            {tx('Phòng nghỉ', 'Rooms')}
                         </button>
                         <span>/</span>
                         <span className="text-on-surface font-semibold tabular-nums">
-                            Phòng {room.id}
+                            {tx('Phòng', 'Room')} {room.id}
                         </span>
                     </nav>
                 </div>
@@ -371,6 +378,7 @@ export default function RoomDetailView({
                     <RoomDetailBookingSidebar
                         room={room}
                         formId={formId}
+                        currentUser={currentUser}
                         nightlyPrice={nightlyPrice}
                         estimatedTotal={estimatedTotal}
                         nights={nights}
