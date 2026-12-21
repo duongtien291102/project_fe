@@ -4,8 +4,9 @@
 
 import React from 'react';
 import { EnvelopeSimple, IdentificationCard, MapPin, Phone, QrCode, ShieldCheck } from '@phosphor-icons/react';
-import { LEGAL_POLICY_LIST } from '../../models/PolicyModel.js';
+import { getLegalPolicyList } from '../../models/PolicyModel.js';
 import { BrandMark } from '../../components/ui/index.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const POLICY_ICONS = {
     cccd: IdentificationCard,
@@ -14,6 +15,8 @@ const POLICY_ICONS = {
 };
 
 export default function FooterView({ activePolicySlug = null, onOpenPolicy, onNavigateSection }) {
+    const { locale, tx } = useI18n();
+    const policyList = getLegalPolicyList(locale);
     const handleSectionClick = (event, href) => {
         if (onNavigateSection) {
             event.preventDefault();
@@ -53,7 +56,7 @@ export default function FooterView({ activePolicySlug = null, onOpenPolicy, onNa
                         <div className="flex flex-col gap-2 pt-1">
                             <p className="font-body text-body-sm text-on-surface-muted inline-flex items-start gap-2">
                                 <MapPin size={16} weight="regular" className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                                <span>01 Đại lộ Hoàng Gia, TP. Biển</span>
+                                <span>{tx('01 Đại lộ Hoàng Gia, TP. Biển', '01 Royal Boulevard, Coastal City')}</span>
                             </p>
                             <a
                                 href="tel:+841900888899"
@@ -75,37 +78,37 @@ export default function FooterView({ activePolicySlug = null, onOpenPolicy, onNa
                     {/* Column 2: Quick Links */}
                     <div className="flex flex-col gap-2">
                         <h3 className="font-mono text-mono-xs uppercase tracking-[0.12em] text-on-surface-subtle mb-1">
-                            Liên kết nhanh
+                            {tx('Liên kết nhanh', 'Quick links')}
                         </h3>
                         <a
                             href="#home"
                             onClick={(e) => handleSectionClick(e, '#home')}
                             className="min-h-[44px] inline-flex items-center font-body text-body-sm text-on-surface-muted hover:text-primary transition-colors duration-150 w-fit"
                         >
-                            Trang chủ
+                            {tx('Trang chủ', 'Home')}
                         </a>
                         <a
                             href="#rooms"
                             onClick={(e) => handleSectionClick(e, '#rooms')}
                             className="min-h-[44px] inline-flex items-center font-body text-body-sm text-on-surface-muted hover:text-primary transition-colors duration-150 w-fit"
                         >
-                            Bộ sưu tập phòng
+                            {tx('Bộ sưu tập phòng', 'Rooms & Suites')}
                         </a>
                         <a
                             href="#amenities"
                             onClick={(e) => handleSectionClick(e, '#amenities')}
                             className="min-h-[44px] inline-flex items-center font-body text-body-sm text-on-surface-muted hover:text-primary transition-colors duration-150 w-fit"
                         >
-                            Tiện ích &amp; Chuẩn mực
+                            {tx('Tiện ích & Chuẩn mực', 'Amenities & Standards')}
                         </a>
                     </div>
 
                     {/* Column 3: Legal & Compliance */}
                     <div className="flex flex-col gap-2">
                         <h3 className="font-mono text-mono-xs uppercase tracking-[0.12em] text-on-surface-subtle mb-1">
-                            Quy định &amp; Pháp lý
+                            {tx('Quy định & Pháp lý', 'Policies & Legal')}
                         </h3>
-                        {LEGAL_POLICY_LIST.map((policy) => {
+                        {policyList.map((policy) => {
                             const Icon = POLICY_ICONS[policy.iconKey] || ShieldCheck;
                             const isActive = activePolicySlug === policy.slug;
                             return (
@@ -131,10 +134,10 @@ export default function FooterView({ activePolicySlug = null, onOpenPolicy, onNa
 
                 <div className="mt-10 pt-6 border-t border-hairline flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-on-surface-subtle">
                     <p className="font-body text-[13px] leading-[18px]">
-                        &copy; 2026 Grand Hotel &amp; Resorts. Bảo lưu mọi quyền.
+                        &copy; 2026 Grand Hotel &amp; Resorts. {tx('Bảo lưu mọi quyền.', 'All rights reserved.')}
                     </p>
                     <p className="font-mono text-mono-xs uppercase tracking-[0.08em]">
-                        Định danh CCCD · VietQR NAPAS 24/7
+                        {tx('Định danh CCCD · VietQR NAPAS 24/7', 'Digital ID · VietQR NAPAS 24/7')}
                     </p>
                 </div>
             </div>
