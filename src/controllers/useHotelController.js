@@ -33,6 +33,10 @@ export function useHotelController() {
     const [auditLogs, setAuditLogs] = useState([]);
     const [auditLogsError, setAuditLogsError] = useState(false);
     const [isLoadingAuditLogs, setIsLoadingAuditLogs] = useState(false);
+    const [customers, setCustomers] = useState([]);
+    const [customersKpi, setCustomersKpi] = useState(null);
+    const [customersError, setCustomersError] = useState(false);
+    const [isLoadingCustomers, setIsLoadingCustomers] = useState(false);
     const [staffUsers, setStaffUsers] = useState([]);
     const [staffError, setStaffError] = useState(false);
     const [rolesConfig, setRolesConfig] = useState([]);
@@ -176,6 +180,9 @@ export function useHotelController() {
         setSagas([]);
         setAuditLogs([]);
         setAuditLogsError(false);
+        setCustomers([]);
+        setCustomersKpi(null);
+        setCustomersError(false);
         setTransactions([]);
         setFinancialSummary(null);
         setFinancialSummaryError(false);
@@ -217,7 +224,9 @@ export function useHotelController() {
         setRolesConfig, setRolesError, savedRolesSnapshotRef, setStaffUsers, setStaffError,
         setTransactions, setHistoricalRevenue, setFinancialSummary, setFinancialSummaryError,
         setTransactionsPage, setIsLoadingTransactionsPage, setSagas, setIsLoadingSagas,
-        setAuditLogs, setAuditLogsError, setIsLoadingAuditLogs, setLastSyncedAt, setIsSyncing,
+        setAuditLogs, setAuditLogsError, setIsLoadingAuditLogs,
+        setCustomers, setCustomersKpi, setCustomersError, setIsLoadingCustomers,
+        setLastSyncedAt, setIsSyncing,
         setAdminTab: nav.setAdminTab, setSelectedRoomId: nav.setSelectedRoomId,
         setSelectedPolicySlug: nav.setSelectedPolicySlug, setViewMode: nav.setViewMode,
         adminTabRef: nav.adminTabRef, clearLocalAuthState: auth.clearLocalAuthState,
@@ -231,6 +240,7 @@ export function useHotelController() {
         syncLight: atlas.syncLight,
         fetchSagas: atlas.fetchSagas,
         fetchAuditLogs: atlas.fetchAuditLogs,
+        fetchCustomers: atlas.fetchCustomers,
         checkPermission: rbac.checkPermission,
         canAccessSagaMonitor: rbac.canAccessSagaMonitor
     };
@@ -245,6 +255,14 @@ export function useHotelController() {
         }
         if (nav.viewMode === 'admin' && nav.adminTab === 'audit-logs' && currentUser?.hasAdminAccess && isSysAdminUser) {
             atlas.fetchAuditLogs();
+        }
+        if (
+            nav.viewMode === 'admin' &&
+            nav.adminTab === 'customers-management' &&
+            currentUser?.hasAdminAccess &&
+            rbac.checkPermission('view_customers')
+        ) {
+            atlas.fetchCustomers();
         }
     }, [nav.viewMode, nav.adminTab, currentUser?.hasAdminAccess, currentUser?.id, isSysAdminUser]);
 
@@ -270,6 +288,7 @@ export function useHotelController() {
         rooms, roomsError,
         availabilityRooms: nav.availabilityRooms, hasAvailabilityData: nav.hasAvailabilityData, isLoadingAvailability: nav.isLoadingAvailability,
         bookings, bookingsError, sagas, isLoadingSagas, auditLogs, auditLogsError, isLoadingAuditLogs,
+        customers, customersKpi, customersError, isLoadingCustomers,
         staffUsers, staffError, rolesConfig, rolesError, confirmDialog, isConfirmLoading, activeStaffId,
         transactions, financialSummary, financialSummaryError, transactionsPage, isLoadingTransactionsPage,
         isSavingPermissions: rbac.isSavingPermissions, dirtyRolesCount: rbac.dirtyRolesCount, historicalRevenue,
@@ -281,7 +300,12 @@ export function useHotelController() {
         setViewMode: nav.handleSetViewMode, setCurrentFilter: nav.setCurrentFilter, setSearchParams: nav.setSearchParams,
         setActiveStaffId: rbac.setActiveStaffId, addToast, checkPermission: rbac.checkPermission, openModal, closeModal,
         fetchFinancialSummary: atlas.fetchFinancialSummary, fetchTransactionsPaged: atlas.fetchTransactionsPaged,
-        fetchSagas: atlas.fetchSagas, fetchAuditLogs: atlas.fetchAuditLogs,
+        fetchSagas: atlas.fetchSagas, fetchAuditLogs: atlas.fetchAuditLogs, fetchCustomers: atlas.fetchCustomers,
+        handleOpenCustomerDetail: (customerId) => {
+            if (typeof customerId === 'string' && customerId.trim()) {
+                openModal('customerDetail', { customerId: customerId.trim() });
+            }
+        },
         retryBookings: refreshBookingsList, retryRoomsAndBookings: atlas.retryRoomsAndBookings,
         retryStaff: rbac.retryStaff, retryRoles: rbac.retryRoles,
         closeConfirmDialog, handleConfirmDialogConfirm,
