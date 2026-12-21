@@ -6,57 +6,18 @@ import {
     WarningCircle,
 } from '@phosphor-icons/react';
 import { ApiService } from '../../models/ApiService.js';
-import { formatDateVi } from '../../utils/dateUtils.js';
+import {
+    addDaysIso,
+    formatDateVi,
+    formatIsoYmd,
+    getLocalTodayIso,
+    getMondayStartOffset,
+    getMonthDaysCount,
+    pad2,
+    parseIsoYmd,
+} from '../../utils/dateUtils.js';
 
 const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-
-function pad2(num) {
-    return String(num).padStart(2, '0');
-}
-
-function formatIsoYmd(year, month, day) {
-    return `${year}-${pad2(month)}-${pad2(day)}`;
-}
-
-function parseIsoYmd(isoStr) {
-    if (!isoStr || typeof isoStr !== 'string') return null;
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr.trim());
-    if (!match) return null;
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-    const check = new Date(Date.UTC(year, month - 1, day));
-    if (
-        check.getUTCFullYear() !== year ||
-        check.getUTCMonth() + 1 !== month ||
-        check.getUTCDate() !== day
-    ) {
-        return null;
-    }
-    return { year, month, day };
-}
-
-function getLocalTodayIso() {
-    const now = new Date();
-    return formatIsoYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
-}
-
-function addDaysIso(isoStr, days) {
-    const parsed = parseIsoYmd(isoStr);
-    if (!parsed) return '';
-    const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + days));
-    return formatIsoYmd(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
-}
-
-function getMonthDaysCount(year, month) {
-    return new Date(Date.UTC(year, month, 0)).getUTCDate();
-}
-
-function getMondayStartOffset(year, month) {
-    const utcDay = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
-    return (utcDay + 6) % 7;
-}
 
 function getNextMonthYearMonth(year, month) {
     if (month === 12) return { year: year + 1, month: 1 };

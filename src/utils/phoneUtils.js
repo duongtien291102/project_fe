@@ -1,9 +1,9 @@
-export const PHONE_REGEX = /^\+?[\s(]*(?:\d[\s\-().]*){7,14}\d$/;
+const PHONE_REGEX = /^\+?[\s(]*(?:\d[\s\-().]*){7,14}\d$/;
 
-export const PHONE_ERROR_MESSAGE =
+const PHONE_ERROR_MESSAGE =
     'Số điện thoại không hợp lệ (gồm 8–15 chữ số, VD: 0901234567, +84 912 345 678 hoặc +1-555-019-2834).';
 
-export function normalizePhone(raw) {
+function normalizePhone(raw) {
     const trimmed = String(raw ?? '').trim();
     if (!trimmed) return '';
     const hasPlus = trimmed.startsWith('+');
@@ -12,7 +12,7 @@ export function normalizePhone(raw) {
     return hasPlus ? `+${digits}` : digits;
 }
 
-export function isValidPhone(raw) {
+function isValidPhone(raw) {
     const trimmed = String(raw ?? '').trim();
     if (!trimmed) return false;
     if (!PHONE_REGEX.test(trimmed)) return false;

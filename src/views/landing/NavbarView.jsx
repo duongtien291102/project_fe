@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { IdentificationCard, List, SignOut, X } from '@phosphor-icons/react';
 import { BrandMark, Button } from '../../components/ui/index.js';
+import { getAvatarInitials } from '../../utils/avatarUtils.js';
 
 const NAV_LINKS = [
     { href: '#home', label: 'Trang chủ' },
@@ -15,42 +16,6 @@ const NAV_LINKS = [
 ];
 
 const DRAWER_SPRING = { type: 'spring', stiffness: 260, damping: 28 };
-
-function sanitizeAvatarSource(text) {
-    if (!text) return '';
-    return String(text)
-        .trim()
-        .replace(/^(?:(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})\s*)+/u, '')
-        .replace(/^[^\p{L}\p{N}]+/u, '')
-        .trim();
-}
-
-function extractFirstChar(token) {
-    const match = /[\p{L}\p{N}]/u.exec(token || '');
-    return match ? match[0] : '';
-}
-
-function getInitials(user) {
-    const cleanAvatar = sanitizeAvatarSource(user?.avatar);
-    const cleanName = sanitizeAvatarSource(user?.name || user?.fullName || user?.username);
-    const source = cleanAvatar || cleanName;
-    if (!source) return 'U';
-
-    const parts = source
-        .split(/\s+/)
-        .map((token) => token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
-        .filter((token) => Boolean(extractFirstChar(token)));
-
-    if (parts.length >= 2) {
-        return `${extractFirstChar(parts[0])}${extractFirstChar(parts[parts.length - 1])}`.toUpperCase();
-    }
-
-    const chars = Array.from(source.matchAll(/[\p{L}\p{N}]/gu), (m) => m[0]);
-    if (chars.length > 0) {
-        return chars.slice(0, 2).join('').toUpperCase();
-    }
-    return 'U';
-}
 
 export default function NavbarView({
     currentUser,
@@ -84,7 +49,10 @@ export default function NavbarView({
         currentUser.role === 'admin'
     );
 
-    const initials = getInitials(currentUser);
+    const initials = getAvatarInitials(
+        currentUser?.avatar || currentUser?.name || currentUser?.fullName || currentUser?.username,
+        'U'
+    );
 
     useEffect(() => {
         if (typeof window === 'undefined') return undefined;

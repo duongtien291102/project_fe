@@ -15,7 +15,12 @@ import {
 } from '@phosphor-icons/react';
 import { ADDON_PRICES } from '../../models/BookingModel.js';
 import { formatVND } from '../../models/TransactionModel.js';
-import { formatDateVi } from '../../utils/dateUtils.js';
+import {
+    addDaysIso,
+    daysBetweenIso,
+    formatDateVi,
+    getLocalTodayIso,
+} from '../../utils/dateUtils.js';
 import {
     Button,
     FormField,
@@ -24,49 +29,6 @@ import {
     RoomAvailabilityCalendar,
 } from '../../components/ui/index.js';
 import { validatePhone } from '../../utils/phoneUtils.js';
-
-function pad2(num) {
-    return String(num).padStart(2, '0');
-}
-
-function formatLocalDate(date = new Date()) {
-    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
-}
-
-function parseIsoYmd(isoStr) {
-    if (!isoStr || typeof isoStr !== 'string') return null;
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr.trim());
-    if (!match) return null;
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-    const check = new Date(Date.UTC(year, month - 1, day));
-    if (
-        check.getUTCFullYear() !== year ||
-        check.getUTCMonth() + 1 !== month ||
-        check.getUTCDate() !== day
-    ) {
-        return null;
-    }
-    return { year, month, day };
-}
-
-function addDaysIso(isoStr, days) {
-    const parsed = parseIsoYmd(isoStr);
-    if (!parsed) return '';
-    const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + days));
-    return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
-}
-
-function daysBetweenIso(isoA, isoB) {
-    const a = parseIsoYmd(isoA);
-    const b = parseIsoYmd(isoB);
-    if (!a || !b) return null;
-    const utcA = Date.UTC(a.year, a.month - 1, a.day);
-    const utcB = Date.UTC(b.year, b.month - 1, b.day);
-    return Math.round((utcB - utcA) / 86400000);
-}
 
 function createIdempotencyKey() {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -106,7 +68,7 @@ export default function BookingModal({
             ? rooms.find((r) => r.id === selectedRoomId) || initialRoom
             : initialRoom;
 
-    const todayStr = formatLocalDate(new Date());
+    const todayStr = getLocalTodayIso();
     const tomorrowStr = addDaysIso(todayStr, 1);
 
     const [customerName, setCustomerName] = useState(
@@ -242,7 +204,7 @@ export default function BookingModal({
 
     if (!activeRoom) return null;
 
-    const rawDiffDays = checkIn && checkOut ? daysBetweenIso(checkIn, checkOut) : null;
+    const rawDiffDays = checkIn && checkOut ? daysBetweenIso(checkIn, checkOut, { fallback: null }) : null;
     const isCheckInPast = Boolean(checkIn && checkIn < todayStr);
     const isCheckOutPast = Boolean(checkOut && checkOut < todayStr);
     const isDateRangeValid =
@@ -289,7 +251,7 @@ export default function BookingModal({
         if (checkOut && checkOut < todayStr) {
             setDateError('Ngày trả phòng không được ở trong quá khứ.');
         } else if (value && checkOut) {
-            const diff = daysBetweenIso(value, checkOut);
+            const diff = daysBetweenIso(value, checkOut, { fallback: null });
             if (diff === null || diff <= 0) {
                 setDateError('Ngày trả phòng phải sau ngày nhận phòng.');
             } else {
@@ -306,7 +268,7 @@ export default function BookingModal({
         if (value && value < todayStr) {
             setDateError('Ngày trả phòng không được ở trong quá khứ.');
         } else if (checkIn && value) {
-            const diff = daysBetweenIso(checkIn, value);
+            const diff = daysBetweenIso(checkIn, value, { fallback: null });
             if (diff === null || diff <= 0) {
                 setDateError('Ngày trả phòng phải sau ngày nhận phòng.');
             } else {

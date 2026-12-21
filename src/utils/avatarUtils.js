@@ -3,7 +3,7 @@
  * đặc biệt như [TEST], (...) và định dạng nhãn chọn vai trò gọn gàng.
  */
 
-export function cleanDisplayName(rawName) {
+function cleanDisplayName(rawName) {
     if (!rawName || typeof rawName !== 'string') return '';
     const stripped = rawName
         .replace(/\[[^\]]*\]/g, ' ')

@@ -10,33 +10,3 @@ export const ADDON_PRICES = {
     'Lotus Spa': 600000,
     'Lotus Spa VIP': 450000
 };
-
-// Khởi tạo rỗng, dữ liệu nạp từ API backend
-export const INITIAL_BOOKINGS = [];
-
-export function calculateBookingPrice({ roomPrice, checkIn, checkOut, breakfast, pickup, spa, depositPercent }) {
-    let nights = 1;
-    if (checkIn && checkOut) {
-        const diffTime = new Date(checkOut) - new Date(checkIn);
-        nights = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        if (nights <= 0) nights = 1;
-    }
-
-    const roomPriceTotal = (roomPrice || 0) * nights;
-    let addonTotal = 0;
-    if (breakfast) addonTotal += 200000 * nights;
-    if (pickup) addonTotal += 450000;
-    if (spa) addonTotal += 600000;
-
-    const grandTotal = roomPriceTotal + addonTotal;
-    const depPct = Number(depositPercent) || 0;
-    const depositNeeded = Math.round((grandTotal * depPct) / 100);
-
-    return {
-        nights,
-        roomPriceTotal,
-        addonTotal,
-        grandTotal,
-        depositNeeded
-    };
-}

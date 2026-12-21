@@ -1,11 +1,10 @@
 /**
- * Thin dispatcher cho toàn bộ 13 hộp thoại tương tác của hệ thống.
+ * Thin dispatcher cho toàn bộ 12 hộp thoại tương tác của hệ thống.
  */
 
 import React from 'react';
 import AuthModal from './AuthModal.jsx';
 import CustomerProfileModal from './CustomerProfileModal.jsx';
-import RoomDetailModal from './RoomDetailModal.jsx';
 import BookingModal from './BookingModal.jsx';
 import QrPaymentModal from './QrPaymentModal.jsx';
 import MyBookingsModal from './MyBookingsModal.jsx';
@@ -44,14 +43,10 @@ export default function ModalsView({
     onRetryBookings,
     transactions = [],
     rooms,
-    availabilityRooms,
-    searchParams,
     rolesConfig,
     initialCheckIn,
     initialCheckOut,
     initialGuests,
-    onBookRoom,
-    onApplySuggestedDates,
 }) {
     if (!activeModal) return null;
 
@@ -83,19 +78,6 @@ export default function ModalsView({
                     customerProfile={modalData?.user || modalData?.customerProfile || null}
                     bookings={bookings}
                     currentUser={currentUser}
-                    onClose={onCloseModal}
-                />
-            )}
-
-            {activeModal === 'roomDetail' && (
-                <RoomDetailModal
-                    isOpen
-                    room={modalData?.room}
-                    rooms={rooms}
-                    availabilityRooms={availabilityRooms}
-                    searchParams={searchParams}
-                    onBookRoom={onBookRoom}
-                    onApplySuggestedDates={onApplySuggestedDates}
                     onClose={onCloseModal}
                 />
             )}

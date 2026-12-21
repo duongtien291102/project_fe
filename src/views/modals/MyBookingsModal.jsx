@@ -14,7 +14,7 @@ import {
     XCircle,
 } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
-import { formatDateVi } from '../../utils/dateUtils.js';
+import { formatDateVi, formatHoldExpiry } from '../../utils/dateUtils.js';
 import {
     Button,
     ConfirmDialog,
@@ -35,19 +35,6 @@ const STATUS_FILTER_OPTIONS = [
     'Đã hủy',
     'Hết hạn giữ chỗ',
 ];
-
-function formatHoldExpiry(isoStr) {
-    if (!isoStr) return '';
-    const date = new Date(isoStr);
-    if (Number.isNaN(date.getTime())) return String(isoStr);
-    return date.toLocaleString('vi-VN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        day: '2-digit',
-        month: '2-digit',
-    });
-}
 
 function resolveBookingNights(b) {
     const rawNights = Number(b?.nights);
@@ -482,7 +469,7 @@ export default function MyBookingsModal({
                                                                     {isHeld && b.holdExpiresAt && (
                                                                         <span className="inline-flex items-start gap-1 font-mono text-mono-xs text-status-info-text tabular-nums leading-[15px]">
                                                                             <Clock size={12} weight="regular" className="shrink-0 mt-[1.5px]" aria-hidden="true" />
-                                                                            <span>{`Hết hạn: ${formatHoldExpiry(b.holdExpiresAt)}`}</span>
+                                                                            <span>{`Hết hạn: ${formatHoldExpiry(b.holdExpiresAt, { includeSeconds: true })}`}</span>
                                                                         </span>
                                                                     )}
                                                                     {isPendingPayment && (
@@ -598,7 +585,7 @@ export default function MyBookingsModal({
                                                     {isHeld && b.holdExpiresAt && (
                                                         <p className="inline-flex items-center gap-1.5 font-mono text-mono-xs text-status-info-text mt-0.5 tabular-nums">
                                                             <Clock size={13} weight="regular" className="shrink-0" aria-hidden="true" />
-                                                            <span>{`Hết hạn giữ chỗ: ${formatHoldExpiry(b.holdExpiresAt)}`}</span>
+                                                            <span>{`Hết hạn giữ chỗ: ${formatHoldExpiry(b.holdExpiresAt, { includeSeconds: true })}`}</span>
                                                         </p>
                                                     )}
                                                     {isPendingPayment && (

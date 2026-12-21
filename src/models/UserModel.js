@@ -42,11 +42,6 @@ export const PERMISSION_GROUPS = [
     }
 ];
 
-// Khởi tạo rỗng, dữ liệu vai trò và nhân sự nạp từ API backend
-export const INITIAL_ROLES = [];
-
-export const INITIAL_STAFF_USERS = [];
-
 const CANONICAL_ROLE_ORDER = [
     'ROLE_SYSADMIN',
     'ROLE_ADMIN',
@@ -131,21 +126,4 @@ export function hasPermission(staffUser, rolesConfig, permKey) {
         return !!staffUser.effectivePermissions[permKey];
     }
     return false;
-}
-
-export function hasAdminAccess(user, staffUsers, rolesConfig) {
-    if (!user) return false;
-    if (user.role === 'customer' && !user.hasAdminAccess) return false;
-    const staff = staffUsers.find(s =>
-        (s.id === user.id || s.id === user.staffId || s.email === user.email) &&
-        s.status === 'active'
-    );
-    if (!staff) return false;
-    const normStaffRoleId = normalizeRoleId(staff.roleId);
-    const normStaffRoles = Array.isArray(staff.roles)
-        ? staff.roles.map(normalizeRoleId).filter(Boolean)
-        : [];
-    const role = rolesConfig.find(r => normalizeRoleId(r.id) === normStaffRoleId)
-        || rolesConfig.find(r => normStaffRoles.includes(normalizeRoleId(r.id)));
-    return !!(role && role.permissions && Object.values(role.permissions).some(Boolean));
 }

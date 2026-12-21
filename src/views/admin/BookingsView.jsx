@@ -19,7 +19,8 @@ import {
     X,
 } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
-import { formatDateVi } from '../../utils/dateUtils.js';
+import { formatDateVi, formatHoldExpiry } from '../../utils/dateUtils.js';
+import { getBookingFinancials } from '../../utils/bookingUtils.js';
 import {
     Button,
     EmptyState,
@@ -28,31 +29,6 @@ import {
     TableSkeletonRows,
 } from '../../components/ui/index.js';
 import PaginationView from '../common/PaginationView.jsx';
-
-function getBookingFinancials(booking) {
-    const paidAmt =
-        booking.paidAmount !== undefined && booking.paidAmount !== null
-            ? Math.max(0, Number(booking.paidAmount) || 0)
-            : 0;
-    const registeredDep = Math.max(0, Number(booking.depositAmount) || 0);
-    const isPendingDeposit =
-        booking.status === 'Chờ xác nhận thanh toán' ||
-        (registeredDep > 0 && registeredDep > paidAmt && booking.status === 'Đang giữ chỗ');
-    const remainingAmt =
-        booking.remainingAmount !== undefined && booking.remainingAmount !== null
-            ? Number(booking.remainingAmount)
-            : Math.max(0, (Number(booking.totalAmount) || 0) - paidAmt);
-
-    return { paidAmt, registeredDep, isPendingDeposit, remainingAmt };
-}
-
-function formatHoldExpiry(isoInstant) {
-    if (!isoInstant) return '';
-    const dt = new Date(isoInstant);
-    if (Number.isNaN(dt.getTime())) return String(isoInstant);
-    const pad2 = (n) => String(n).padStart(2, '0');
-    return `${pad2(dt.getHours())}:${pad2(dt.getMinutes())} ${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}`;
-}
 
 export default function BookingsView({
     bookings = [],

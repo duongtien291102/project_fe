@@ -28,7 +28,7 @@ const TONE_PALETTES = {
     },
 };
 
-export const STATUS_CONFIG = {
+const STATUS_CONFIG = {
     // Room statuses
     'Trống': { tone: 'available', label: 'Trống' },
     'Đang thuê': { tone: 'occupied', label: 'Đang thuê' },

@@ -3,15 +3,9 @@
  */
 
 export const STORAGE_KEYS = {
-    ROOMS: 'grand_hotel_rooms_db_v1',
-    BOOKINGS: 'grand_hotel_bookings_db_v1',
     LEGACY_USER: 'grand_hotel_current_user_db_v1',
     LEGACY_AUTH_TOKEN: 'grand_hotel_auth_token_v1',
-    STAFF_USERS: 'grand_hotel_staff_users_db_v1',
-    ROLES_CONFIG: 'grand_hotel_roles_config_db_v1',
     ACTIVE_STAFF_ID: 'grand_hotel_active_staff_id_db_v1',
-    TRANSACTIONS: 'grand_hotel_financial_transactions_db_v1',
-    HISTORICAL_REVENUE: 'grand_hotel_historical_revenue_db_v1',
     READ_NOTIFICATIONS: 'grand_hotel_read_notifications_v1'
 };
 
@@ -42,16 +36,6 @@ export const StorageService = {
         } catch (err) {
             if (import.meta.env.DEV) {
                 console.error(`[StorageService] Lỗi ghi key '${key}':`, err);
-            }
-        }
-    },
-
-    clearAll() {
-        try {
-            localStorage.clear();
-        } catch (err) {
-            if (import.meta.env.DEV) {
-                console.error('[StorageService] Lỗi xóa toàn bộ dữ liệu:', err);
             }
         }
     }

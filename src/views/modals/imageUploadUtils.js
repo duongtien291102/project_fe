@@ -3,15 +3,15 @@
  * Trả về kết quả có cấu trúc để hiển thị lỗi inline, không dùng hộp thoại trình duyệt.
  */
 
-export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-export const MAX_CCCD_FILE_BYTES = 2 * 1024 * 1024; // 2MB
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_CCCD_FILE_BYTES = 2 * 1024 * 1024; // 2MB
 
 /**
  * Kiểm tra tính hợp lệ của tệp ảnh CCCD trước khi đọc.
  * @param {File | null | undefined} file
  * @returns {{ ok: boolean, error: string | null }}
  */
-export function validateImageFile(file) {
+function validateImageFile(file) {
     if (!file) {
         return { ok: false, error: 'Chưa chọn tệp ảnh.' };
     }
@@ -35,7 +35,7 @@ export function validateImageFile(file) {
  * @param {File | null | undefined} file
  * @returns {Promise<{ ok: boolean, dataUrl: string | null, error: string | null }>}
  */
-export function readValidatedImageFile(file) {
+function readValidatedImageFile(file) {
     const validation = validateImageFile(file);
     if (!validation.ok) {
         return Promise.resolve({

@@ -21,6 +21,7 @@ import {
 } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
 import { ApiService } from '../../models/ApiService.js';
+import { daysBetweenIso, getLocalTodayIso } from '../../utils/dateUtils.js';
 import {
     Button,
     ConfirmDialog,
@@ -46,23 +47,6 @@ const ACTIVE_BOOKING_STATUSES = new Set([
     'Đang giữ chỗ',
     'Chờ xác nhận thanh toán',
 ]);
-
-function getLocalTodayIso() {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-}
-
-function daysBetweenIso(isoA, isoB) {
-    const mA = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoA || '').trim());
-    const mB = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoB || '').trim());
-    if (!mA || !mB) return Number.MAX_SAFE_INTEGER;
-    const utcA = Date.UTC(Number(mA[1]), Number(mA[2]) - 1, Number(mA[3]));
-    const utcB = Date.UTC(Number(mB[1]), Number(mB[2]) - 1, Number(mB[3]));
-    return Math.round((utcB - utcA) / 86400000);
-}
 
 export default function RoomsView({
     rooms = [],
@@ -365,8 +349,8 @@ export default function RoomsView({
                 const pendingForRoom = bookings
                     .filter((b) => String(b.roomId) === String(room.id) && b.status === 'Chờ check-in')
                     .sort((a, b) => {
-                        const diffA = a.checkIn ? Math.abs(daysBetweenIso(todayIso, a.checkIn)) : Number.MAX_SAFE_INTEGER;
-                        const diffB = b.checkIn ? Math.abs(daysBetweenIso(todayIso, b.checkIn)) : Number.MAX_SAFE_INTEGER;
+                        const diffA = a.checkIn ? Math.abs(daysBetweenIso(todayIso, a.checkIn, { fallback: Number.MAX_SAFE_INTEGER, allowPrefix: true })) : Number.MAX_SAFE_INTEGER;
+                        const diffB = b.checkIn ? Math.abs(daysBetweenIso(todayIso, b.checkIn, { fallback: Number.MAX_SAFE_INTEGER, allowPrefix: true })) : Number.MAX_SAFE_INTEGER;
                         return diffA - diffB;
                     });
                 const targetBooking = pendingForRoom[0];

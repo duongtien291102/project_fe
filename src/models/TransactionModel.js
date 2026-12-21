@@ -9,9 +9,6 @@ export const HOTEL_BANK_CONFIG = {
     template: 'compact2'
 };
 
-// Khởi tạo rỗng, dữ liệu nạp từ API backend
-export const INITIAL_TRANSACTIONS = [];
-
 export function formatVND(amount) {
     const numeric = Number(amount);
     const safeAmount = Number.isFinite(numeric) ? numeric : 0;

@@ -6,7 +6,7 @@
 
 import { HOTEL_BANK_CONFIG } from './TransactionModel.js';
 
-export const LEGAL_POLICIES = {
+const LEGAL_POLICIES = {
     'cccd-policy': {
         slug: 'cccd-policy',
         iconKey: 'cccd',

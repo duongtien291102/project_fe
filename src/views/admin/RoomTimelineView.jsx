@@ -18,7 +18,17 @@ import {
     X,
 } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
-import { formatDateVi } from '../../utils/dateUtils.js';
+import {
+    addDaysIso,
+    daysBetweenIso,
+    formatDateVi,
+    formatDdMm,
+    formatDdMmYyyy,
+    formatHoldExpiry,
+    getLocalTodayIso,
+    parseIsoYmd,
+} from '../../utils/dateUtils.js';
+import { getBookingFinancials } from '../../utils/bookingUtils.js';
 import { Button, EmptyState, StatusPill } from '../../components/ui/index.js';
 
 const WINDOW_DAYS = 14;
@@ -30,88 +40,11 @@ const ACTIVE_TIMELINE_STATUSES = new Set([
     'Đã check-in',
 ]);
 
-function pad2(num) {
-    return String(num).padStart(2, '0');
-}
-
-function getLocalTodayIso() {
-    const now = new Date();
-    return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-}
-
-function parseIsoYmd(isoStr) {
-    if (!isoStr || typeof isoStr !== 'string') return null;
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoStr.trim());
-    if (!match) return null;
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-    const check = new Date(Date.UTC(year, month - 1, day));
-    if (
-        check.getUTCFullYear() !== year ||
-        check.getUTCMonth() + 1 !== month ||
-        check.getUTCDate() !== day
-    ) {
-        return null;
-    }
-    return { year, month, day, iso: `${match[1]}-${match[2]}-${match[3]}` };
-}
-
-function addDaysIso(isoStr, delta) {
-    const parsed = parseIsoYmd(isoStr);
-    if (!parsed) return '';
-    const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + delta));
-    return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
-}
-
-function daysBetweenIso(isoA, isoB) {
-    const a = parseIsoYmd(isoA);
-    const b = parseIsoYmd(isoB);
-    if (!a || !b) return 0;
-    const utcA = Date.UTC(a.year, a.month - 1, a.day);
-    const utcB = Date.UTC(b.year, b.month - 1, b.day);
-    return Math.round((utcB - utcA) / 86400000);
-}
-
-function formatDdMm(isoStr) {
-    const parsed = parseIsoYmd(isoStr);
-    if (!parsed) return '---';
-    return `${pad2(parsed.day)}/${pad2(parsed.month)}`;
-}
-
-function formatDdMmYyyy(isoStr) {
-    const parsed = parseIsoYmd(isoStr);
-    if (!parsed) return '---';
-    return `${pad2(parsed.day)}/${pad2(parsed.month)}/${parsed.year}`;
-}
-
 function getWeekdayVi(isoStr) {
     const parsed = parseIsoYmd(isoStr);
     if (!parsed) return '';
     const dayIdx = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day)).getUTCDay();
     return WEEKDAY_VI[dayIdx] || '';
-}
-
-function formatHoldExpiry(isoInstant) {
-    if (!isoInstant) return '';
-    const dt = new Date(isoInstant);
-    if (Number.isNaN(dt.getTime())) return String(isoInstant);
-    return `${pad2(dt.getHours())}:${pad2(dt.getMinutes())} ${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}`;
-}
-
-function getBookingFinancials(booking) {
-    const totalAmount = Number(booking?.totalAmount) || 0;
-    const paidAmt =
-        booking?.paidAmount !== undefined && booking?.paidAmount !== null
-            ? Number(booking.paidAmount)
-            : 0;
-    const remainingAmt =
-        booking?.remainingAmount !== undefined && booking?.remainingAmount !== null
-            ? Number(booking.remainingAmount)
-            : Math.max(0, totalAmount - paidAmt);
-
-    return { totalAmount, paidAmt, remainingAmt };
 }
 
 function getBarToneClasses(status) {
@@ -187,10 +120,10 @@ export default function RoomTimelineView({
 
         bookings.forEach((b) => {
             if (!b || !b.roomId || !ACTIVE_TIMELINE_STATUSES.has(b.status)) return;
-            const parsedStart = parseIsoYmd(b.checkIn);
+            const parsedStart = parseIsoYmd(b.checkIn, { allowPrefix: true });
             if (!parsedStart) return;
             const bStart = parsedStart.iso;
-            const parsedEnd = parseIsoYmd(b.checkOut);
+            const parsedEnd = parseIsoYmd(b.checkOut, { allowPrefix: true });
             let bEnd =
                 parsedEnd && parsedEnd.iso > bStart ? parsedEnd.iso : addDaysIso(bStart, 1);
 

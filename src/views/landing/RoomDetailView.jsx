@@ -9,7 +9,6 @@ import { motion, useReducedMotion } from 'motion/react';
 import {
     ArrowLeft,
     ArrowRight,
-    Bathtub,
     Bed,
     Buildings,
     CalendarBlank,
@@ -22,24 +21,33 @@ import {
     Compass,
     FlowerLotus,
     ForkKnife,
-    IdentificationCard,
     LockSimple,
     QrCode,
     Ruler,
     ShieldCheck,
-    Sparkle,
-    SwimmingPool,
-    Television,
     Users,
     WarningCircle,
-    WifiHigh,
-    Wind,
 } from '@phosphor-icons/react';
 import { ApiService } from '../../models/ApiService.js';
 import { SESSION_STORAGE_KEYS } from '../../models/StorageService.js';
 import { ADDON_PRICES } from '../../models/BookingModel.js';
 import { formatVND } from '../../models/TransactionModel.js';
-import { formatDateVi } from '../../utils/dateUtils.js';
+import {
+    addDaysIso,
+    daysBetweenIso,
+    formatDateVi,
+    formatIsoYmd,
+    getLocalTodayIso,
+    getMondayStartOffset,
+    getMonthDaysCount,
+    pad2,
+    parseIsoYmd,
+} from '../../utils/dateUtils.js';
+import {
+    getRoomAmenities,
+    getRoomDescription,
+    resolveAvailabilityState,
+} from '../../utils/roomUtils.js';
 import {
     Button,
     EmptyState,
@@ -48,22 +56,8 @@ import {
 } from '../../components/ui/index.js';
 
 const SPRING = { type: 'spring', stiffness: 100, damping: 20 };
-const AVAILABILITY_STATES = new Set(['AVAILABLE', 'HELD', 'BOOKED', 'OCCUPIED', 'CLEANING', 'MAINTENANCE']);
 const SESSION_SELECTION_KEY = SESSION_STORAGE_KEYS.ROOM_DETAIL_SELECTION;
 const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-
-const ROOM_FALLBACK_DESCRIPTIONS = {
-    '301': 'Không gian Suite tầng cao sở hữu phòng khách tiếp đón riêng biệt, ban công thoáng rộng đón nắng sớm và nội thất gỗ óc chó kết hợp đá tự nhiên chuẩn 5 sao.',
-    '302': 'Phòng Suite thiết kế mở tối ưu tầm nhìn hoàng hôn trên vịnh, tích hợp khu làm việc yên tĩnh, bồn tắm ngâm đá cẩm thạch và trải nghiệm nghỉ dưỡng riêng tư.',
-};
-
-function pad2(num) {
-    return String(num).padStart(2, '0');
-}
-
-function formatIsoYmd(year, month, day) {
-    return `${year}-${pad2(month)}-${pad2(day)}`;
-}
 
 function monthKeyFromYearMonth(year, month) {
     return `${year}-${pad2(month)}`;
@@ -79,15 +73,6 @@ function parseMonthKey(monthKey) {
     const match = /^(\d{4})-(\d{2})$/.exec(monthKey || '');
     if (!match) return null;
     return { year: Number(match[1]), month: Number(match[2]) };
-}
-
-function getMonthDaysCount(year, month) {
-    return new Date(Date.UTC(year, month, 0)).getUTCDate();
-}
-
-function getMondayStartOffset(year, month) {
-    const utcDay = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
-    return (utcDay + 6) % 7;
 }
 
 function getNextMonthYearMonth(year, month) {
@@ -121,46 +106,6 @@ function listMonthKeysBetween(startIso, endIsoExclusive) {
         guard += 1;
     }
     return keys;
-}
-
-function getLocalTodayIso() {
-    const now = new Date();
-    return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-}
-
-function parseIsoYmd(isoStr) {
-    if (!isoStr || typeof isoStr !== 'string') return null;
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr.trim());
-    if (!match) return null;
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-    const check = new Date(Date.UTC(year, month - 1, day));
-    if (
-        check.getUTCFullYear() !== year ||
-        check.getUTCMonth() + 1 !== month ||
-        check.getUTCDate() !== day
-    ) {
-        return null;
-    }
-    return { year, month, day };
-}
-
-function addDaysIso(isoStr, days) {
-    const parsed = parseIsoYmd(isoStr);
-    if (!parsed) return '';
-    const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + days));
-    return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
-}
-
-function daysBetweenIso(checkIn, checkOut) {
-    const a = parseIsoYmd(checkIn);
-    const b = parseIsoYmd(checkOut);
-    if (!a || !b) return 0;
-    const utcA = Date.UTC(a.year, a.month - 1, a.day);
-    const utcB = Date.UTC(b.year, b.month - 1, b.day);
-    return Math.round((utcB - utcA) / 86400000);
 }
 
 function readPersistedSelection(targetRoomId, searchParams, todayIso, tomorrowIso) {
@@ -234,72 +179,6 @@ function savePersistedSelection(payload) {
     } catch {
         // Ignore storage quota/access errors
     }
-}
-
-function resolveAvailabilityState(room) {
-    if (room?.availabilityState && AVAILABILITY_STATES.has(room.availabilityState)) {
-        return room.availabilityState;
-    }
-    if (room?.status === 'Bảo trì') return 'MAINTENANCE';
-    if (room?.status === 'Đang dọn') return 'CLEANING';
-    if (room?.status === 'Đang thuê') return 'OCCUPIED';
-    if (room?.status === 'Đã đặt') return 'BOOKED';
-    if (room?.status === 'Trống') return 'AVAILABLE';
-    return 'BOOKED';
-}
-
-function getRoomDescription(room) {
-    if (room?.description) return room.description;
-    if (room?.desc) return room.desc;
-    const roomIdKey = room?.id != null ? String(room.id) : '';
-    if (roomIdKey && ROOM_FALLBACK_DESCRIPTIONS[roomIdKey]) {
-        return ROOM_FALLBACK_DESCRIPTIONS[roomIdKey];
-    }
-
-    const detailFragments = [
-        room?.size ? `diện tích ${room.size}` : '',
-        room?.beds ? `trang bị ${room.beds.toLowerCase()}` : '',
-        room?.view ? `tầm nhìn ${room.view.toLowerCase()}` : '',
-    ].filter(Boolean);
-    const detailSuffix =
-        detailFragments.length > 0 ? ` (${detailFragments.join(', ')}).` : '.';
-
-    if (room?.type === 'Villa') {
-        return `Biệt thự nghỉ dưỡng biệt lập với hồ bơi riêng, sân hiên gỗ tự nhiên hướng thẳng ra vịnh biển và không gian phòng khách mở đón trọn ánh sáng ban mai${detailSuffix}`;
-    }
-    if (room?.type === 'Suite') {
-        return `Không gian Suite rộng thoáng với khu vực tiếp khách riêng biệt, ban công toàn cảnh và vật liệu đá tự nhiên cao cấp đạt chuẩn 5 sao${detailSuffix}`;
-    }
-    if (room?.type === 'Superior') {
-        return `Phòng Superior cân bằng hoàn hảo giữa thiết kế tối giản hiện đại, ban công thoáng đãng và trải nghiệm nghỉ dưỡng yên tĩnh tuyệt đối${detailSuffix}`;
-    }
-    return `Không gian lưu trú tiêu chuẩn 5 sao với vật liệu tự nhiên, hệ thống cách âm tiêu chuẩn quốc tế và đầy đủ tiện nghi nghỉ dưỡng${detailSuffix}`;
-}
-
-function getRoomAmenities(room) {
-    const base = [
-        { Icon: WifiHigh, label: 'Wi-Fi tốc độ cao riêng biệt' },
-        { Icon: Wind, label: 'Điều hòa trung tâm 2 chiều' },
-        { Icon: Television, label: 'Smart TV 55" & âm thanh Hi-Fi' },
-        { Icon: Bathtub, label: 'Phòng tắm đá tự nhiên & bồn tắm' },
-        { Icon: IdentificationCard, label: 'Định danh CCCD điện tử không chờ' },
-        { Icon: QrCode, label: 'Thanh toán VietQR NAPAS 0% phụ phí' },
-    ];
-
-    if (room?.type === 'Villa') {
-        return [
-            { Icon: SwimmingPool, label: 'Hồ bơi vô cực riêng & sân hiên gỗ' },
-            { Icon: Sparkle, label: 'Quản gia riêng phục vụ 24/7' },
-            ...base,
-        ];
-    }
-    if (room?.type === 'Suite') {
-        return [
-            { Icon: Sparkle, label: 'Phòng khách riêng & bàn làm việc' },
-            ...base,
-        ];
-    }
-    return base;
 }
 
 function RoomDetailPhoto({ src, alt, className = '' }) {

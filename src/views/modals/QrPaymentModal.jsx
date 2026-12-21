@@ -20,25 +20,10 @@ import {
     ModalShell,
     StatusPill,
 } from '../../components/ui/index.js';
+import { copyTextToClipboard } from '../../utils/clipboardUtils.js';
 
 const DEFAULT_HOLD_TTL_MS = 120 * 1000;
 const WARNING_THRESHOLD_MS = 20 * 1000;
-
-async function copyTextToClipboard(text) {
-    if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        return;
-    }
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'absolute';
-    textarea.style.left = '-9999px';
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    document.body.removeChild(textarea);
-}
 
 export default function QrPaymentModal({
     isOpen = true,
@@ -145,34 +130,28 @@ export default function QrPaymentModal({
     const qrUrl = generateVietQRUrl(amount, transferContent);
 
     const handleCopyAccount = async () => {
-        try {
-            await copyTextToClipboard(HOTEL_BANK_CONFIG.accountNo);
-            setCopied(true);
-            if (copyTimerRef.current) {
-                clearTimeout(copyTimerRef.current);
-            }
-            copyTimerRef.current = setTimeout(() => {
-                setCopied(false);
-            }, 2000);
-        } catch {
-            // Clipboard access may be denied in restricted contexts
+        const copiedOk = await copyTextToClipboard(HOTEL_BANK_CONFIG.accountNo);
+        if (!copiedOk) return;
+        setCopied(true);
+        if (copyTimerRef.current) {
+            clearTimeout(copyTimerRef.current);
         }
+        copyTimerRef.current = setTimeout(() => {
+            setCopied(false);
+        }, 2000);
     };
 
     const handleCopyContent = async () => {
         if (!transferContent) return;
-        try {
-            await copyTextToClipboard(transferContent);
-            setCopiedContent(true);
-            if (copyContentTimerRef.current) {
-                clearTimeout(copyContentTimerRef.current);
-            }
-            copyContentTimerRef.current = setTimeout(() => {
-                setCopiedContent(false);
-            }, 2000);
-        } catch {
-            // Clipboard access may be denied in restricted contexts
+        const copiedOk = await copyTextToClipboard(transferContent);
+        if (!copiedOk) return;
+        setCopiedContent(true);
+        if (copyContentTimerRef.current) {
+            clearTimeout(copyContentTimerRef.current);
         }
+        copyContentTimerRef.current = setTimeout(() => {
+            setCopiedContent(false);
+        }, 2000);
     };
 
     const handleConfirm = async () => {

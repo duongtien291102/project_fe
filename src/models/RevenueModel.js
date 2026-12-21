@@ -5,8 +5,9 @@
  */
 
 import { isConfirmedTransaction } from './TransactionModel.js';
+import { pad2 } from '../utils/dateUtils.js';
 
-export const SERVICE_TYPE_REGEX = /dịch vụ|minibar|mini-bar|ẩm thực|spa|buffet|giặt ủi|đưa đón/i;
+const SERVICE_TYPE_REGEX = /dịch vụ|minibar|mini-bar|ẩm thực|spa|buffet|giặt ủi|đưa đón/i;
 const HOTEL_TIMEZONE = 'Asia/Ho_Chi_Minh';
 const NON_STAY_BOOKING_STATUSES = new Set(['Đã hủy', 'Hết hạn giữ chỗ', 'Đang giữ chỗ']);
 
@@ -61,10 +62,6 @@ const VN_DATETIME_FORMATTER = new Intl.DateTimeFormat('en-GB', {
     hour12: false,
     hourCycle: 'h23'
 });
-
-function pad2(value) {
-    return String(value).padStart(2, '0');
-}
 
 function parseInstantPartsInVn(value) {
     if (!value) return null;
@@ -178,7 +175,7 @@ export function formatTransactionDateTime(txOrRaw) {
 /**
  * Số ngày thực tế trong tháng (tính chính xác năm nhuận).
  */
-export function getDaysInMonth(year, month) {
+function getDaysInMonth(year, month) {
     const y = Number(year);
     const m = Number(month);
     if (!Number.isInteger(y) || y <= 0 || !Number.isInteger(m) || m < 1 || m > 12) {
@@ -190,7 +187,7 @@ export function getDaysInMonth(year, month) {
 /**
  * Tổng số đêm phòng khả dụng thực tế trong tháng.
  */
-export function getAvailableRoomNightsForMonth(roomCount, year, month) {
+function getAvailableRoomNightsForMonth(roomCount, year, month) {
     const safeRooms = Math.max(0, Number(roomCount) || 0);
     return safeRooms > 0 ? safeRooms * getDaysInMonth(year, month) : 0;
 }
@@ -200,7 +197,7 @@ export function getAvailableRoomNightsForMonth(roomCount, year, month) {
  * - ADR = RoomRevenue / Nights (chỉ tính tiền phòng, không gộp dịch vụ/minibar)
  * - RevPAR = RoomRevenue / ActualAvailableRoomNights (không làm tròn kép ADR * Occ%)
  */
-export function computeRevenueMetrics({
+function computeRevenueMetrics({
     roomRevenue = 0,
     nights = 0,
     availableRoomNights = 0,

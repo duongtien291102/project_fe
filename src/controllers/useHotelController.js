@@ -11,7 +11,7 @@ import { formatVND } from '../models/TransactionModel.js';
 import { generateDefaultHistoricalRevenue, buildDynamicHistoricalRevenue } from '../models/RevenueModel.js';
 import { ApiService } from '../models/ApiService.js';
 import { getAvatarInitials } from '../utils/avatarUtils.js';
-import { formatDateVi } from '../utils/dateUtils.js';
+import { addDaysIso, daysBetweenIso, formatDateVi, getLocalTodayIso } from '../utils/dateUtils.js';
 import { getRoleDisplayName } from '../utils/displayLabels.js';
 
 const SESSION_HINT_KEY = 'grand_hotel_session_hint_v1';
@@ -54,43 +54,6 @@ function buildRolesSnapshot(roles) {
         }
     });
     return map;
-}
-
-function formatLocalDate(date = new Date()) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-}
-
-function parseIsoParts(isoStr) {
-    if (!isoStr || typeof isoStr !== 'string') return null;
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr.trim());
-    if (!match) return null;
-    return {
-        year: Number(match[1]),
-        month: Number(match[2]),
-        day: Number(match[3])
-    };
-}
-
-function addDaysToIso(isoStr, days) {
-    const parsed = parseIsoParts(isoStr);
-    if (!parsed) return '';
-    const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + days));
-    const y = dt.getUTCFullYear();
-    const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
-    const d = String(dt.getUTCDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-}
-
-function daysBetweenIso(isoA, isoB) {
-    const a = parseIsoParts(isoA);
-    const b = parseIsoParts(isoB);
-    if (!a || !b) return 0;
-    const utcA = Date.UTC(a.year, a.month - 1, a.day);
-    const utcB = Date.UTC(b.year, b.month - 1, b.day);
-    return Math.round((utcB - utcA) / 86400000);
 }
 
 function checkIsSysAdmin(user) {
@@ -1248,8 +1211,8 @@ export function useHotelController() {
     const [pendingBookingPayment, setPendingBookingPayment] = useState(null);
 
     // Search Filter State (Landing Hero)
-    const todayStr = formatLocalDate(new Date());
-    const tomorrowStr = addDaysToIso(todayStr, 1);
+    const todayStr = getLocalTodayIso();
+    const tomorrowStr = addDaysIso(todayStr, 1);
     const [searchParams, setSearchParams] = useState({
         checkIn: todayStr,
         checkOut: tomorrowStr,
@@ -1554,7 +1517,7 @@ export function useHotelController() {
 
     // Business Logic: Search
     const handleSearch = async () => {
-        const todayStr = formatLocalDate(new Date());
+        const todayStr = getLocalTodayIso();
         if (!searchParams.checkIn || !searchParams.checkOut || searchParams.checkIn >= searchParams.checkOut) {
             addToast('Ngày không hợp lệ', 'Ngày trả phòng phải sau ngày nhận phòng.', 'danger');
             return;
@@ -1582,7 +1545,7 @@ export function useHotelController() {
     const handleApplySuggestedDates = async (nextCheckIn, nights = 1) => {
         if (!nextCheckIn) return;
         const safeNights = Math.max(1, Number(nights) || 1);
-        const nextCheckOut = addDaysToIso(nextCheckIn, safeNights);
+        const nextCheckOut = addDaysIso(nextCheckIn, safeNights);
         if (!nextCheckOut) return;
 
         const nextParams = {
@@ -1943,7 +1906,7 @@ export function useHotelController() {
                 remainingAmount: grandTotal - paidAmount,
                 status: bookingStatus,
             } : {}),
-            createdAt: formatLocalDate(new Date())
+            createdAt: getLocalTodayIso()
         };
 
         const res = await ApiService.createBooking(newBooking, {
@@ -2253,7 +2216,7 @@ export function useHotelController() {
 
         if (!targetBooking) {
             targetRoomId = maybeRoomId || bookingIdOrRoomId;
-            const today = formatLocalDate(new Date());
+            const today = getLocalTodayIso();
             const candidates = bookings.filter(
                 b => b.roomId === targetRoomId && b.status === 'Chờ check-in'
             );
@@ -2532,8 +2495,8 @@ export function useHotelController() {
             return { ok: false };
         }
 
-        const simCheckIn = addDaysToIso(formatLocalDate(new Date()), 30);
-        const simCheckOut = addDaysToIso(simCheckIn, 1);
+        const simCheckIn = addDaysIso(getLocalTodayIso(), 30);
+        const simCheckOut = addDaysIso(simCheckIn, 1);
         const price = Number(targetRoom.price) || 1000000;
         const simBooking = {
             id: generateUniqueId('BK-SIM'),
@@ -2556,7 +2519,7 @@ export function useHotelController() {
             paidAmount: 0,
             remainingAmount: price,
             status: 'Chờ check-in',
-            createdAt: formatLocalDate(new Date())
+            createdAt: getLocalTodayIso()
         };
 
         const res = await ApiService.createBooking(simBooking, {

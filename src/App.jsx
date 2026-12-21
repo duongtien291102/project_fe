@@ -345,14 +345,10 @@ export default function App() {
                 onRetryBookings={ctrl.retryBookings}
                 transactions={ctrl.transactions}
                 rooms={ctrl.rooms}
-                availabilityRooms={ctrl.availabilityRooms}
-                searchParams={ctrl.searchParams}
                 rolesConfig={ctrl.rolesConfig}
                 initialCheckIn={ctrl.searchParams.checkIn}
                 initialCheckOut={ctrl.searchParams.checkOut}
                 initialGuests={ctrl.searchParams.guests}
-                onBookRoom={ctrl.handleBookRoomClick}
-                onApplySuggestedDates={ctrl.handleApplySuggestedDates}
             />
 
             <ConfirmDialog

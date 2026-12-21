@@ -22,6 +22,7 @@ import {
 } from '@phosphor-icons/react';
 import { LEGAL_POLICY_LIST, getPolicyBySlug } from '../../models/PolicyModel.js';
 import { Button, EmptyState, StatusPill } from '../../components/ui/index.js';
+import { copyTextToClipboard } from '../../utils/clipboardUtils.js';
 
 const POLICY_ICONS = {
     cccd: IdentificationCard,
@@ -70,37 +71,7 @@ export default function PolicyDetailView({
 
     const handleCopyAccount = async (accountNo) => {
         if (!accountNo) return;
-        let success = false;
-        try {
-            if (navigator?.clipboard?.writeText) {
-                await navigator.clipboard.writeText(accountNo);
-                success = true;
-            } else {
-                const textarea = document.createElement('textarea');
-                textarea.value = accountNo;
-                textarea.setAttribute('readonly', '');
-                textarea.style.position = 'absolute';
-                textarea.style.left = '-9999px';
-                document.body.appendChild(textarea);
-                textarea.select();
-                success = document.execCommand('copy');
-                document.body.removeChild(textarea);
-            }
-        } catch {
-            try {
-                const textarea = document.createElement('textarea');
-                textarea.value = accountNo;
-                textarea.setAttribute('readonly', '');
-                textarea.style.position = 'absolute';
-                textarea.style.left = '-9999px';
-                document.body.appendChild(textarea);
-                textarea.select();
-                success = document.execCommand('copy');
-                document.body.removeChild(textarea);
-            } catch {
-                success = false;
-            }
-        }
+        const success = await copyTextToClipboard(accountNo);
 
         if (success) {
             setCopiedAccount(true);

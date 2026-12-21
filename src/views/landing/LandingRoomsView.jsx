@@ -17,7 +17,8 @@ import {
     Users,
 } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
-import { formatDateVi } from '../../utils/dateUtils.js';
+import { daysBetweenIso, formatDateVi, getLocalTodayIso } from '../../utils/dateUtils.js';
+import { getRoomDescription, resolveAvailabilityState } from '../../utils/roomUtils.js';
 import { Button, EmptyState, RoomCardSkeleton, StatusPill } from '../../components/ui/index.js';
 
 const FILTER_OPTIONS = [
@@ -29,78 +30,6 @@ const FILTER_OPTIONS = [
 ];
 
 const SPRING = { type: 'spring', stiffness: 100, damping: 20 };
-
-const AVAILABILITY_STATES = new Set(['AVAILABLE', 'HELD', 'BOOKED', 'OCCUPIED', 'CLEANING', 'MAINTENANCE']);
-
-function getLocalTodayIso() {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-}
-
-function parseIsoYmd(isoStr) {
-    if (!isoStr || typeof isoStr !== 'string') return null;
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr.trim());
-    if (!match) return null;
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-    const check = new Date(Date.UTC(year, month - 1, day));
-    if (
-        check.getUTCFullYear() !== year ||
-        check.getUTCMonth() + 1 !== month ||
-        check.getUTCDate() !== day
-    ) {
-        return null;
-    }
-    return { year, month, day };
-}
-
-function daysBetweenIso(checkIn, checkOut) {
-    const start = parseIsoYmd(checkIn);
-    const end = parseIsoYmd(checkOut);
-    if (!start || !end) return 1;
-    const utcStart = Date.UTC(start.year, start.month - 1, start.day);
-    const utcEnd = Date.UTC(end.year, end.month - 1, end.day);
-    const diff = Math.round((utcEnd - utcStart) / 86400000);
-    return Math.max(1, diff);
-}
-
-function resolveAvailabilityState(room) {
-    if (room?.availabilityState && AVAILABILITY_STATES.has(room.availabilityState)) {
-        return room.availabilityState;
-    }
-    if (room?.status === 'Bảo trì') return 'MAINTENANCE';
-    if (room?.status === 'Đang dọn') return 'CLEANING';
-    if (room?.status === 'Đang thuê') return 'OCCUPIED';
-    if (room?.status === 'Đã đặt') return 'BOOKED';
-    if (room?.status === 'Trống') return 'AVAILABLE';
-    return 'BOOKED';
-}
-
-const ROOM_FALLBACK_DESCRIPTIONS = {
-    '301': 'Không gian Suite tầng cao sở hữu phòng khách tiếp đón riêng biệt, ban công thoáng rộng đón nắng sớm và nội thất gỗ óc chó kết hợp đá tự nhiên chuẩn 5 sao.',
-    '302': 'Phòng Suite thiết kế mở tối ưu tầm nhìn hoàng hôn trên vịnh, tích hợp khu làm việc yên tĩnh, bồn tắm ngâm đá cẩm thạch và trải nghiệm nghỉ dưỡng riêng tư.',
-};
-
-function getLeadDescription(room) {
-    if (room?.description) return room.description;
-    if (room?.desc) return room.desc;
-    const roomIdKey = room?.id != null ? String(room.id) : '';
-    if (roomIdKey && ROOM_FALLBACK_DESCRIPTIONS[roomIdKey]) {
-        return ROOM_FALLBACK_DESCRIPTIONS[roomIdKey];
-    }
-    if (room?.type === 'Villa') {
-        return 'Biệt thự hồ bơi riêng với sân hiên đá tự nhiên và phòng khách mở hướng thẳng ra vịnh biển.';
-    }
-    if (room?.type === 'Suite') {
-        return 'Không gian phòng Suite rộng thoáng đón ánh sáng tự nhiên cùng phòng tiếp khách riêng biệt.';
-    }
-    return 'Không gian nghỉ dưỡng tối giản vật liệu tự nhiên, cách âm chuẩn 5 sao và đầy đủ tiện nghi lưu trú.';
-}
 
 function selectLeadIndex(rooms) {
     if (!Array.isArray(rooms) || rooms.length === 0) return -1;
@@ -214,7 +143,7 @@ export default function LandingRoomsView({
 
     const nights = useMemo(() => {
         if (searchParams?.checkIn && searchParams?.checkOut) {
-            return daysBetweenIso(searchParams.checkIn, searchParams.checkOut);
+            return Math.max(1, daysBetweenIso(searchParams.checkIn, searchParams.checkOut, { fallback: 1 }));
         }
         const fromRoom = sourceRooms.find((r) => Number(r?.nights) > 0)?.nights;
         return Math.max(1, Number(fromRoom) || 1);
@@ -659,7 +588,7 @@ export default function LandingRoomsView({
                                         )}
 
                                         <p className="font-body text-body-sm text-on-surface-muted text-pretty">
-                                            {getLeadDescription(leadRoom)}
+                                            {getRoomDescription(leadRoom, { compact: true })}
                                         </p>
 
                                         <div className="pt-1">
