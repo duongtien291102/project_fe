@@ -18,6 +18,7 @@ import {
     StatusPill,
 } from '../../../components/ui/index.js';
 import BookingRowActions from './BookingRowActions.jsx';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export default function BookingsMobileCards({
     visibleBookings = [],
@@ -34,14 +35,15 @@ export default function BookingsMobileCards({
     onCancelBooking,
     onOpenCheckoutModal,
 }) {
+    const { tx } = useI18n();
     return (
         <div className="md:hidden flex flex-col gap-3">
             {visibleBookings.length === 0 ? (
                 <EmptyState
                     icon={CalendarBlank}
-                    title="Không tìm thấy đơn đặt phòng nào"
-                    description="Không có đơn đặt phòng phù hợp với từ khóa hoặc trạng thái đang chọn."
-                    actionLabel={hasActiveFilter ? 'Đặt lại bộ lọc' : undefined}
+                    title={tx('Không tìm thấy đơn đặt phòng nào', 'No bookings found')}
+                    description={tx('Không có đơn đặt phòng phù hợp với từ khóa hoặc trạng thái đang chọn.', 'No bookings match your search or selected status.')}
+                    actionLabel={hasActiveFilter ? tx('Đặt lại bộ lọc', 'Reset filters') : undefined}
                     onAction={hasActiveFilter ? onResetFilters : undefined}
                 />
             ) : (
@@ -68,7 +70,7 @@ export default function BookingsMobileCards({
                                                 aria-hidden="true"
                                             />
                                             <span>
-                                                Giữ đến: {formatHoldExpiry(b.holdExpiresAt)}
+                                                {tx('Giữ đến', 'Held until')}: {formatHoldExpiry(b.holdExpiresAt)}
                                             </span>
                                         </span>
                                     )}
@@ -79,15 +81,15 @@ export default function BookingsMobileCards({
                                 <p className="font-body text-body-sm font-medium text-on-surface">
                                     {b.customerName} ·{' '}
                                     <span className="font-mono text-on-surface-muted">
-                                        Phòng {b.roomId}
+                                        {tx('Phòng {room}', 'Room {room}', { room: b.roomId })}
                                     </span>
                                 </p>
                                 <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                                    SĐT: {b.phone || '---'} · CCCD: {b.cccd || '---'}
+                                    {tx('SĐT', 'Phone')}: {b.phone || '---'} · {tx('CCCD', 'ID')}: {b.cccd || '---'}
                                 </p>
                                 {(b.checkIn || b.checkOut) && (
                                     <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                                        Lưu trú: {formatDateVi(b.checkIn)} – {formatDateVi(b.checkOut)}
+                                        {tx('Lưu trú', 'Stay')}: {formatDateVi(b.checkIn)} – {formatDateVi(b.checkOut)}
                                     </p>
                                 )}
                             </div>
@@ -97,7 +99,7 @@ export default function BookingsMobileCards({
                                     <div className="bg-canvas border border-hairline rounded-control p-2.5 grid grid-cols-3 gap-2">
                                         <div className="min-w-0">
                                             <div className="font-mono text-[10px] uppercase text-on-surface-subtle">
-                                                Tổng tiền
+                                                {tx('Tổng tiền', 'Total')}
                                             </div>
                                             <div className="font-mono text-mono-xs font-semibold text-on-surface tabular-nums mt-0.5 truncate">
                                                 {formatVND(b.totalAmount)}
@@ -105,7 +107,7 @@ export default function BookingsMobileCards({
                                         </div>
                                         <div className="min-w-0">
                                             <div className="font-mono text-[10px] uppercase text-on-surface-subtle">
-                                                {b.status === 'Đã hoàn thành' ? 'Đã thanh toán' : 'Đã thu'}
+                                                {b.status === 'Đã hoàn thành' ? tx('Đã thanh toán', 'Paid') : tx('Đã thu', 'Collected')}
                                             </div>
                                             <div className="font-mono text-mono-xs font-semibold text-primary tabular-nums mt-0.5 truncate">
                                                 {formatVND(paidAmt)}
@@ -113,7 +115,7 @@ export default function BookingsMobileCards({
                                         </div>
                                         <div className="min-w-0">
                                             <div className="font-mono text-[10px] uppercase text-on-surface-subtle">
-                                                Còn lại
+                                                {tx('Còn lại', 'Due')}
                                             </div>
                                             <div
                                                 className={`font-mono text-mono-xs font-semibold tabular-nums mt-0.5 truncate ${
@@ -136,7 +138,7 @@ export default function BookingsMobileCards({
                                                 aria-hidden="true"
                                             />
                                             <span>
-                                                Chờ duyệt cọc: {formatVND(registeredDep)}
+                                                {tx('Chờ duyệt cọc', 'Pending deposit')}: {formatVND(registeredDep)}
                                             </span>
                                         </div>
                                     )}
@@ -157,7 +159,7 @@ export default function BookingsMobileCards({
                                     onClick={() => onOpenCccdView(b)}
                                     className="flex-1"
                                 >
-                                    Xem CCCD
+                                    {tx('Xem CCCD', 'View ID')}
                                 </Button>
                                 {showActionColumn && (
                                     <BookingRowActions
