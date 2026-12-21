@@ -13,6 +13,8 @@ import {
     StatusPill,
 } from '../../../components/ui/index.js';
 import { renderMethodBadge } from './LedgerDesktopTable.jsx';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
+import { translateTransactionType } from '../../../i18n/domainTranslations.js';
 
 export default function LedgerMobileCards({
     visibleTransactions = [],
@@ -22,6 +24,7 @@ export default function LedgerMobileCards({
     onResetFilters,
     onConfirmClick,
 }) {
+    const { locale, tx } = useI18n();
     return (
         <div className="md:hidden flex flex-col gap-3">
             {showSkeletons ? (
@@ -48,9 +51,9 @@ export default function LedgerMobileCards({
             ) : visibleTransactions.length === 0 ? (
                 <EmptyState
                     icon={Receipt}
-                    title="Không tìm thấy giao dịch nào"
-                    description="Không có giao dịch thu chi phù hợp với từ khóa hoặc bộ lọc đang chọn."
-                    actionLabel={hasActiveFilter ? 'Đặt lại bộ lọc' : undefined}
+                    title={tx('Không tìm thấy giao dịch nào', 'No transactions found')}
+                    description={tx('Không có giao dịch thu chi phù hợp với từ khóa hoặc bộ lọc đang chọn.', 'No ledger transactions match your search or filters.')}
+                    actionLabel={hasActiveFilter ? tx('Đặt lại bộ lọc', 'Reset filters') : undefined}
                     onAction={hasActiveFilter ? onResetFilters : undefined}
                 />
             ) : (
@@ -79,7 +82,7 @@ export default function LedgerMobileCards({
                                     <span className="font-mono text-mono-md font-semibold text-on-surface tabular-nums">
                                         {t.id}
                                     </span>
-                                    {renderMethodBadge(t.method)}
+                                    {renderMethodBadge(t.method, locale)}
                                 </div>
                                 <StatusPill status={resolvedStatus} size="sm" />
                             </div>
@@ -90,10 +93,10 @@ export default function LedgerMobileCards({
                                         {t.customerName || '---'}
                                     </div>
                                     <div className="font-mono text-mono-xs text-on-surface-subtle tabular-nums mt-0.5">
-                                        Đơn: {t.bookingId || '---'}
+                                        {tx('Đơn', 'Booking')}: {t.bookingId || '---'}
                                     </div>
                                     <div className="font-body text-[13px] text-on-surface-muted mt-1">
-                                        {t.type || '---'}
+                                        {t.type ? translateTransactionType(t.type, locale) : '---'}
                                     </div>
                                 </div>
                                 <div
@@ -108,7 +111,7 @@ export default function LedgerMobileCards({
                                 <span className="whitespace-nowrap">
                                     {formatTransactionDateTime(t)}
                                 </span>
-                                <span className="truncate">NV: {t.staff || '---'}</span>
+                                <span className="truncate">{tx('NV', 'Staff')}: {t.staff || '---'}</span>
                             </div>
 
                             {canConfirmPayment && isPendingTx && (
@@ -121,7 +124,7 @@ export default function LedgerMobileCards({
                                     }
                                     onClick={() => onConfirmClick(t.id)}
                                 >
-                                    Xác nhận đã thu
+                                    {tx('Xác nhận đã thu', 'Confirm received')}
                                 </Button>
                             )}
                         </article>
