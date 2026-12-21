@@ -1,12 +1,12 @@
 import React from 'react';
-import { Clock, Phone, QrCode, User, XCircle } from '@phosphor-icons/react';
+import { CalendarPlus, Clock, Phone, QrCode, User, XCircle } from '@phosphor-icons/react';
 import { formatVND } from '../../../models/TransactionModel.js';
 import { formatDateVi, formatHoldExpiry } from '../../../utils/dateUtils.js';
 import { Button, StatusPill } from '../../../components/ui/index.js';
 import { getBookingDisplayState } from './bookingDisplayUtils.js';
 import { useI18n } from '../../../i18n/I18nContext.jsx';
 
-export function MyBookingCard({ booking: b, onResumeQrPayment, onRequestCancel }) {
+export function MyBookingCard({ booking: b, onResumeQrPayment, onRequestCancel, onRequestReschedule }) {
     const { locale, tx } = useI18n();
     const {
         paidAmt,
@@ -18,6 +18,7 @@ export function MyBookingCard({ booking: b, onResumeQrPayment, onRequestCancel }
         pendingDepositToneClass,
         isNoDeposit,
         canCancelBooking,
+        canRescheduleBooking,
     } = getBookingDisplayState(b, locale);
 
     return (
@@ -26,7 +27,12 @@ export function MyBookingCard({ booking: b, onResumeQrPayment, onRequestCancel }
                 <span className="font-mono text-mono-md font-semibold text-on-surface whitespace-nowrap">
                     {b.id}
                 </span>
-                <StatusPill status={b.status} size="sm" />
+                <div className="flex flex-wrap items-center gap-1.5 justify-end">
+                    <StatusPill status={b.status} size="sm" />
+                    {b.refundStatus && b.refundStatus !== 'NONE' && (
+                        <StatusPill status={b.refundStatus} size="sm" />
+                    )}
+                </div>
             </div>
 
             <div className="flex flex-col gap-1">
@@ -145,18 +151,32 @@ export function MyBookingCard({ booking: b, onResumeQrPayment, onRequestCancel }
                 </div>
             )}
 
-            {canCancelBooking && (
-                <div className="pt-3 border-t border-hairline flex sm:justify-end">
-                    <Button
-                        variant="danger"
-                        size="md"
-                        fullWidth
-                        onClick={() => onRequestCancel?.(b)}
-                        leftIcon={<XCircle size={16} weight="regular" aria-hidden="true" />}
-                        className="min-h-[44px] sm:w-auto sm:min-w-[160px] whitespace-nowrap"
-                    >
-                        {tx('Hủy đơn', 'Cancel')}
-                    </Button>
+            {(canCancelBooking || canRescheduleBooking) && (
+                <div className="pt-3 border-t border-hairline flex flex-col sm:flex-row sm:justify-end gap-2">
+                    {canRescheduleBooking && onRequestReschedule && (
+                        <Button
+                            variant="secondary"
+                            size="md"
+                            fullWidth
+                            onClick={() => onRequestReschedule(b)}
+                            leftIcon={<CalendarPlus size={16} weight="regular" aria-hidden="true" />}
+                            className="min-h-[44px] sm:w-auto sm:min-w-[140px] whitespace-nowrap"
+                        >
+                            {tx('Đổi lịch', 'Reschedule')}
+                        </Button>
+                    )}
+                    {canCancelBooking && (
+                        <Button
+                            variant="danger"
+                            size="md"
+                            fullWidth
+                            onClick={() => onRequestCancel?.(b)}
+                            leftIcon={<XCircle size={16} weight="regular" aria-hidden="true" />}
+                            className="min-h-[44px] sm:w-auto sm:min-w-[140px] whitespace-nowrap"
+                        >
+                            {tx('Hủy đơn', 'Cancel')}
+                        </Button>
+                    )}
                 </div>
             )}
         </article>
