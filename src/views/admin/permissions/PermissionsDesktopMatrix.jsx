@@ -10,6 +10,7 @@ import {
 } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../../models/UserModel.js';
 import { getRoleDisplayName } from '../../../utils/displayLabels.js';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
 export const PROTECTED_SYSTEM_ROLES = new Set([
     'ROLE_SYSADMIN',
@@ -28,12 +29,13 @@ export default function PermissionsDesktopMatrix({
     onDeleteRole,
     onRequestDeleteRole,
 }) {
+    const { locale, isEn, tx } = useI18n();
     return (
         <div className="hidden md:block bg-surface border border-hairline rounded-card overflow-hidden">
             <div
                 tabIndex={0}
                 role="region"
-                aria-label="Ma trận phân quyền vai trò"
+                aria-label={tx('Ma trận phân quyền vai trò', 'Role permission matrix')}
                 className="overflow-x-auto"
             >
                 <table
@@ -43,16 +45,16 @@ export default function PermissionsDesktopMatrix({
                     <thead>
                         <tr className="bg-surface-recessed border-b border-hairline">
                             <th className="sticky left-0 z-20 bg-surface-recessed border-r border-hairline px-3.5 py-2.5 w-[232px] min-w-[216px] max-w-[250px] font-mono text-mono-xs uppercase text-on-surface-muted">
-                                Nhóm &amp; Quyền hạn
+                                {tx('Nhóm & Quyền hạn', 'Group & Permission')}
                             </th>
                             {rolesConfig.map((r) => {
                                 const canonicalId = normalizeRoleId(r.id);
                                 const isSysAdmin = canonicalId === 'ROLE_SYSADMIN';
                                 const isCustomRole = !PROTECTED_SYSTEM_ROLES.has(canonicalId);
                                 const roleLabel =
-                                    r.name && !/^ROLE_/i.test(r.name)
+                                    !isEn && r.name && !/^ROLE_/i.test(r.name)
                                         ? r.name
-                                        : getRoleDisplayName(r.id, rolesConfig);
+                                        : getRoleDisplayName(r.id, rolesConfig, locale);
                                 return (
                                     <th
                                         key={r.id}
@@ -79,7 +81,7 @@ export default function PermissionsDesktopMatrix({
                                                         <LockSimple
                                                             size={11}
                                                             weight="fill"
-                                                            aria-label="Vai trò được bảo vệ"
+                                                            aria-label={tx('Vai trò được bảo vệ', 'Protected role')}
                                                             className="text-primary shrink-0"
                                                         />
                                                     )}
@@ -88,8 +90,8 @@ export default function PermissionsDesktopMatrix({
                                                     <button
                                                         type="button"
                                                         onClick={() => onRequestDeleteRole(r)}
-                                                        title={`Xóa vai trò tùy chỉnh ${roleLabel}`}
-                                                        aria-label={`Xóa vai trò ${roleLabel}`}
+                                                        title={tx('Xóa vai trò tùy chỉnh {name}', 'Delete custom role {name}', { name: roleLabel })}
+                                                        aria-label={tx('Xóa vai trò {name}', 'Delete role {name}', { name: roleLabel })}
                                                         className="w-6 h-6 rounded-[6px] inline-flex items-center justify-center text-on-surface-subtle hover:text-status-occupied-text hover:bg-status-occupied-bg transition-colors shrink-0 cursor-pointer"
                                                     >
                                                         <Trash
@@ -162,8 +164,8 @@ export default function PermissionsDesktopMatrix({
                                                         ].join(' ')}
                                                         title={
                                                             isSysAdmin
-                                                                ? 'Quản trị hệ thống luôn giữ toàn quyền'
-                                                                : `${r.name}: ${perm.label}`
+                                                                ? tx('Quản trị hệ thống luôn giữ toàn quyền', 'System Administrator always retains full access')
+                                                                : `${getRoleDisplayName(r.id, rolesConfig, locale)}: ${perm.label}`
                                                         }
                                                     >
                                                         <input
@@ -176,7 +178,10 @@ export default function PermissionsDesktopMatrix({
                                                                     perm.key
                                                                 )
                                                             }
-                                                            aria-label={`${perm.label} cho vai trò ${r.name}`}
+                                                            aria-label={tx('{perm} cho vai trò {role}', '{perm} for role {role}', {
+                                                                perm: perm.label,
+                                                                role: getRoleDisplayName(r.id, rolesConfig, locale),
+                                                            })}
                                                             className="w-[18px] h-[18px] rounded-[4px] border-hairline accent-[#0F5132] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                                         />
                                                     </label>
