@@ -28,6 +28,7 @@ import {
     DashboardRecentBookingsTable,
     buildDashboardMatrix,
 } from './dashboard/DashboardTables.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const SELECT_CLASS =
     'min-h-[44px] rounded-control border border-hairline bg-surface px-3 py-2 text-on-surface transition-[border-color,box-shadow] duration-150 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer';
@@ -44,6 +45,7 @@ export default function DashboardView({
     onNavigateTab,
     addToast,
 }) {
+    const { locale, tx } = useI18n();
     const currentYear = new Date().getFullYear();
     const [yearFilter, setYearFilter] = useState(String(currentYear));
     const [periodFilter, setPeriodFilter] = useState('ALL');
@@ -128,6 +130,7 @@ export default function DashboardView({
         prevFocusYear,
         firstYear,
         yearSpanCount,
+        locale,
     });
 
     // Quick room KPIs
@@ -165,7 +168,11 @@ export default function DashboardView({
 
     const handleExportExcel = async (mode) => {
         if (!canViewRev) {
-            addToast?.('Từ chối quyền hạn', 'Tài khoản không có quyền trích xuất dữ liệu doanh thu.', 'danger');
+            addToast?.(
+                tx('Từ chối quyền hạn', 'Access denied'),
+                tx('Tài khoản không có quyền trích xuất dữ liệu doanh thu.', 'Your account does not have permission to export revenue reports.'),
+                'danger'
+            );
             return;
         }
         const fileName = await exportDashboardExcel({
@@ -181,8 +188,13 @@ export default function DashboardView({
             bookings,
             transactions,
             currentYear,
+            locale,
         });
-        addToast?.('Xuất Excel Thành Công', `Đã tải xuống bảng tính: ${fileName}`, 'success');
+        addToast?.(
+            tx('Xuất Excel Thành Công', 'Excel exported'),
+            tx('Đã tải xuống bảng tính: {file}', 'Downloaded spreadsheet: {file}', { file: fileName }),
+            'success'
+        );
     };
 
     const { matrixRows, grandByYear, grandGrowth } = buildDashboardMatrix({
@@ -210,11 +222,17 @@ export default function DashboardView({
                         <div className="flex items-center gap-2">
                             <ChartLineUp size={20} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
                             <h2 className="font-headline text-[17px] leading-[24px] font-semibold text-on-surface">
-                                Báo cáo doanh thu &amp; chỉ số tài chính {yearSpanCount} năm ({yearRangeLabel})
+                                {tx('Báo cáo doanh thu & chỉ số tài chính {count} năm ({range})', '{count}-year revenue & financial report ({range})', {
+                                    count: yearSpanCount,
+                                    range: yearRangeLabel,
+                                })}
                             </h2>
                         </div>
                         <p className="font-body text-body-sm text-on-surface-muted">
-                            Thống kê lũy kế thời gian thực từ sổ cái giao dịch, đối soát tăng trưởng và trích xuất kiểm toán Excel.
+                            {tx(
+                                'Thống kê lũy kế thời gian thực từ sổ cái giao dịch, đối soát tăng trưởng và trích xuất kiểm toán Excel.',
+                                'Real-time cumulative metrics from the transaction ledger, growth reconciliation, and Excel audit exports.'
+                            )}
                         </p>
                     </div>
 
@@ -223,13 +241,13 @@ export default function DashboardView({
                             <select
                                 value={yearFilter}
                                 onChange={(e) => setYearFilter(e.target.value)}
-                                aria-label="Chọn năm thống kê"
+                                aria-label={tx('Chọn năm thống kê', 'Select reporting year')}
                                 className={`${SELECT_CLASS} font-mono text-mono-xs`}
                             >
-                                <option value="ALL">Năm: ALL ({yearRangeLabel})</option>
+                                <option value="ALL">{tx('Năm: ALL ({range})', 'Year: ALL ({range})', { range: yearRangeLabel })}</option>
                                 {[...availableYears].reverse().map((y) => (
                                     <option key={y} value={String(y)}>
-                                        Năm: {y}
+                                        {tx('Năm: {y}', 'Year: {y}', { y })}
                                     </option>
                                 ))}
                             </select>
@@ -237,23 +255,23 @@ export default function DashboardView({
                             <select
                                 value={periodFilter}
                                 onChange={(e) => setPeriodFilter(e.target.value)}
-                                aria-label="Chọn kỳ báo cáo"
+                                aria-label={tx('Chọn kỳ báo cáo', 'Select reporting period')}
                                 className={`${SELECT_CLASS} font-mono text-mono-xs`}
                             >
-                                <option value="ALL">Kỳ: Cả năm (12 tháng)</option>
-                                <option value="Q1">Quý 1 (T1–T3)</option>
-                                <option value="Q2">Quý 2 (T4–T6)</option>
-                                <option value="Q3">Quý 3 (T7–T9)</option>
-                                <option value="Q4">Quý 4 (T10–T12)</option>
+                                <option value="ALL">{tx('Kỳ: Cả năm (12 tháng)', 'Period: Full year (12 months)')}</option>
+                                <option value="Q1">{tx('Quý 1 (T1–T3)', 'Q1 (Jan–Mar)')}</option>
+                                <option value="Q2">{tx('Quý 2 (T4–T6)', 'Q2 (Apr–Jun)')}</option>
+                                <option value="Q3">{tx('Quý 3 (T7–T9)', 'Q3 (Jul–Sep)')}</option>
+                                <option value="Q4">{tx('Quý 4 (T10–T12)', 'Q4 (Oct–Dec)')}</option>
                             </select>
 
                             <select
                                 value={roomTypeFilter}
                                 onChange={(e) => setRoomTypeFilter(e.target.value)}
-                                aria-label="Chọn hạng phòng"
+                                aria-label={tx('Chọn hạng phòng', 'Select room type')}
                                 className={`${SELECT_CLASS} font-body text-body-sm`}
                             >
-                                <option value="ALL">Hạng phòng: Tất cả</option>
+                                <option value="ALL">{tx('Hạng phòng: Tất cả', 'Room type: All')}</option>
                                 <option value="Villa">Villa</option>
                                 <option value="Suite">Suite</option>
                                 <option value="Superior">Superior</option>
@@ -267,9 +285,9 @@ export default function DashboardView({
                                 size="md"
                                 leftIcon={<FileXls size={18} weight="regular" aria-hidden="true" />}
                                 onClick={() => handleExportExcel('summary')}
-                                title={`Tải xuống bảng tổng hợp doanh thu ${yearSpanCount} năm định dạng chuẩn Excel .xlsx`}
+                                title={tx('Tải xuống bảng tổng hợp doanh thu {count} năm định dạng chuẩn Excel .xlsx', 'Download {count}-year revenue summary as Excel .xlsx', { count: yearSpanCount })}
                             >
-                                Xuất Excel {yearSpanCount} năm (.xlsx)
+                                {tx('Xuất Excel {count} năm (.xlsx)', 'Export {count}-year Excel (.xlsx)', { count: yearSpanCount })}
                             </Button>
 
                             <Button
@@ -277,9 +295,9 @@ export default function DashboardView({
                                 size="md"
                                 leftIcon={<DownloadSimple size={18} weight="regular" aria-hidden="true" />}
                                 onClick={() => handleExportExcel('detailed')}
-                                title="Xuất toàn bộ danh sách giao dịch khách lưu trú"
+                                title={tx('Xuất toàn bộ danh sách giao dịch khách lưu trú', 'Export full transaction ledger')}
                             >
-                                Xuất chi tiết giao dịch
+                                {tx('Xuất chi tiết giao dịch', 'Export transactions')}
                             </Button>
                         </div>
                     </div>
