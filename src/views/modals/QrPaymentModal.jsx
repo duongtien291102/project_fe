@@ -21,6 +21,7 @@ import {
     StatusPill,
 } from '../../components/ui/index.js';
 import { copyTextToClipboard } from '../../utils/clipboardUtils.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const DEFAULT_HOLD_TTL_MS = 120 * 1000;
 const WARNING_THRESHOLD_MS = 20 * 1000;
@@ -32,6 +33,7 @@ export default function QrPaymentModal({
     onConfirmQrPaid,
     onCancelHold,
 }) {
+    const { tx } = useI18n();
     const [copied, setCopied] = useState(false);
     const [copiedContent, setCopiedContent] = useState(false);
     const [isConfirming, setIsConfirming] = useState(false);
@@ -175,15 +177,15 @@ export default function QrPaymentModal({
     };
 
     const headerBadge = isExpired ? (
-        <StatusPill tone="occupied" label="Hết hạn giữ chỗ" size="sm" />
+        <StatusPill tone="occupied" label={tx('Hết hạn giữ chỗ', 'Hold expired')} size="sm" />
     ) : hasHoldTimer ? (
         <StatusPill
             tone={isWarning ? 'occupied' : 'info'}
-            label={`Giữ chỗ · ${formattedCountdown}`}
+            label={tx(`Giữ chỗ · ${formattedCountdown}`, `Held · ${formattedCountdown}`)}
             size="sm"
         />
     ) : (
-        <StatusPill tone="info" label="Chờ quét mã" size="sm" />
+        <StatusPill tone="info" label={tx('Chờ quét mã', 'Awaiting scan')} size="sm" />
     );
 
     return (
@@ -191,13 +193,13 @@ export default function QrPaymentModal({
             isOpen={isOpen}
             onClose={onClose}
             size="md"
-            title="Thanh toán VietQR"
+            title={tx('Thanh toán VietQR', 'VietQR Payment')}
             subtitle="MB BANK · NAPAS 24/7"
             headerBadge={headerBadge}
             footer={
                 isExpired ? (
                     <Button variant="primary" fullWidth onClick={onClose}>
-                        Đóng & chọn lại
+                        {tx('Đóng & chọn lại', 'Close & pick again')}
                     </Button>
                 ) : (
                     <div>
@@ -220,7 +222,7 @@ export default function QrPaymentModal({
                                 }
                                 className="sm:flex-1"
                             >
-                                {copied ? 'Đã sao chép' : 'Sao chép số TK'}
+                                {copied ? tx('Đã sao chép', 'Copied') : tx('Sao chép số TK', 'Copy account')}
                             </Button>
                             <Button
                                 variant="primary"
@@ -230,7 +232,7 @@ export default function QrPaymentModal({
                                 leftIcon={<CheckCircle size={18} weight="fill" aria-hidden="true" />}
                                 className="sm:flex-[1.35]"
                             >
-                                Tôi đã chuyển khoản xong
+                                {tx('Tôi đã chuyển khoản xong', 'I have transferred')}
                             </Button>
                         </div>
                         <div className="mt-2.5 [@media(max-height:500px)]:mt-1.5">
@@ -243,7 +245,7 @@ export default function QrPaymentModal({
                                 onClick={handleCancelHold}
                                 leftIcon={<XCircle size={16} weight="regular" aria-hidden="true" />}
                             >
-                                Hủy giữ chỗ
+                                {tx('Hủy giữ chỗ', 'Release hold')}
                             </Button>
                         </div>
                     </div>
@@ -264,7 +266,10 @@ export default function QrPaymentModal({
                                 aria-hidden="true"
                             />
                             <span className="font-body text-body-sm font-medium">
-                                Đã hết thời gian giữ chỗ — phòng đã tự động mở lại cho khách khác
+                                {tx(
+                                    'Đã hết thời gian giữ chỗ — phòng đã tự động mở lại cho khách khác',
+                                    'Hold time expired — this room has been automatically released.'
+                                )}
                             </span>
                         </div>
                     ) : (
@@ -284,7 +289,7 @@ export default function QrPaymentModal({
                                     ].join(' ')}
                                 >
                                     <ClockCountdown size={17} weight="fill" className="shrink-0" aria-hidden="true" />
-                                    <span>Thời gian giữ chỗ VietQR còn lại</span>
+                                    <span>{tx('Thời gian giữ chỗ VietQR còn lại', 'Remaining VietQR hold time')}</span>
                                 </span>
                                 <span
                                     className={[
@@ -308,7 +313,10 @@ export default function QrPaymentModal({
                     ))}
 
                 <p className="font-body text-body-sm text-on-surface-muted">
-                    Vui lòng mở ứng dụng ngân hàng bất kỳ để quét mã thanh toán tức thì.
+                    {tx(
+                        'Vui lòng mở ứng dụng ngân hàng bất kỳ để quét mã thanh toán tức thì.',
+                        'Open any Vietnamese banking app to scan and complete your instant transfer.'
+                    )}
                 </p>
 
                 {/* Khung QR Studio Trắng */}
@@ -327,7 +335,7 @@ export default function QrPaymentModal({
                             className="text-primary shrink-0"
                             aria-hidden="true"
                         />
-                        <span>Cổng thanh toán chuẩn NAPAS 24/7</span>
+                        <span>{tx('Cổng thanh toán chuẩn NAPAS 24/7', 'NAPAS 24/7 Payment Gateway')}</span>
                     </div>
 
                     <div className="w-56 h-56 sm:w-60 sm:h-60 [@media(max-height:500px)]:w-40 [@media(max-height:500px)]:h-40 rounded-control bg-surface border border-hairline p-2.5 flex items-center justify-center overflow-hidden">
@@ -335,13 +343,16 @@ export default function QrPaymentModal({
                             <div className="flex flex-col items-center justify-center gap-2 text-on-surface-muted p-3">
                                 <QrCode size={48} weight="regular" aria-hidden="true" />
                                 <span className="font-mono text-mono-xs">
-                                    Không tải được ảnh QR. Vui lòng chuyển khoản thủ công theo số tài khoản bên dưới.
+                                    {tx(
+                                        'Không tải được ảnh QR. Vui lòng chuyển khoản thủ công theo số tài khoản bên dưới.',
+                                        'Could not load QR image. Please transfer manually using the details below.'
+                                    )}
                                 </span>
                             </div>
                         ) : (
                             <img
                                 src={qrUrl}
-                                alt={`Mã VietQR đặt cọc đơn ${bookingId}`}
+                                alt={tx(`Mã VietQR đặt cọc đơn ${bookingId}`, `VietQR deposit code for ${bookingId}`)}
                                 onError={() => setQrLoadError(true)}
                                 className="w-full h-full object-contain"
                             />
@@ -353,7 +364,7 @@ export default function QrPaymentModal({
                             {formatVND(amount)}
                         </div>
                         <p className="font-mono text-mono-xs text-on-surface-muted">
-                            {`Nội dung: ${transferContent}${customerName ? ` (${customerName})` : ''}`}
+                            {`${tx('Nội dung', 'Note')}: ${transferContent}${customerName ? ` (${customerName})` : ''}`}
                         </p>
                     </div>
                 </div>
@@ -362,15 +373,15 @@ export default function QrPaymentModal({
                 <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-3 bg-canvas border border-hairline rounded-control p-4 text-left">
                     <div className="flex flex-col gap-0.5">
                         <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                            Ngân hàng thụ hưởng
+                            {tx('Ngân hàng thụ hưởng', 'Beneficiary bank')}
                         </span>
                         <span className="font-label text-label-md text-on-surface font-semibold">
-                            MB Bank (Quân Đội)
+                            MB Bank (Military Bank)
                         </span>
                     </div>
                     <div className="flex flex-col gap-0.5">
                         <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                            Số tài khoản
+                            {tx('Số tài khoản', 'Account number')}
                         </span>
                         <span className="font-mono text-mono-md font-semibold text-primary tabular-nums">
                             {HOTEL_BANK_CONFIG.accountNo}
@@ -378,7 +389,7 @@ export default function QrPaymentModal({
                     </div>
                     <div className="flex flex-col gap-0.5">
                         <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                            Chủ tài khoản
+                            {tx('Chủ tài khoản', 'Account holder')}
                         </span>
                         <span className="font-mono text-mono-xs font-medium text-on-surface">
                             {HOTEL_BANK_CONFIG.accountName}
@@ -386,7 +397,7 @@ export default function QrPaymentModal({
                     </div>
                     <div className="flex flex-col gap-0.5">
                         <span className="font-mono text-mono-xs uppercase text-on-surface-subtle">
-                            Cú pháp chuyển khoản
+                            {tx('Cú pháp chuyển khoản', 'Transfer reference')}
                         </span>
                         <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono text-mono-xs font-semibold text-on-surface break-all">
@@ -395,7 +406,7 @@ export default function QrPaymentModal({
                             <button
                                 type="button"
                                 onClick={handleCopyContent}
-                                aria-label="Sao chép nội dung chuyển khoản"
+                                aria-label={tx('Sao chép nội dung chuyển khoản', 'Copy transfer reference')}
                                 className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-hairline bg-surface hover:bg-surface-recessed text-on-surface-muted hover:text-on-surface font-label text-[11px] leading-[14px] whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                             >
                                 {copiedContent ? (
@@ -403,7 +414,7 @@ export default function QrPaymentModal({
                                 ) : (
                                     <Copy size={12} weight="regular" aria-hidden="true" />
                                 )}
-                                <span>{copiedContent ? 'Đã sao chép' : 'Sao chép'}</span>
+                                <span>{copiedContent ? tx('Đã sao chép', 'Copied') : tx('Sao chép', 'Copy')}</span>
                             </button>
                         </div>
                     </div>
