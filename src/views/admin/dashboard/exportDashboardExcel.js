@@ -7,6 +7,8 @@ import {
     formatTransactionDateTime,
     isServiceTransaction,
 } from '../../../models/RevenueModel.js';
+import { getDateLocaleTag, getLocale, isEnglish } from '../../../i18n/localeStore.js';
+import { translatePaymentMethod, translateStatus } from '../../../i18n/domainTranslations.js';
 
 export function sanitizeExcelCell(val) {
     if (val === null || val === undefined) return '';
@@ -36,24 +38,44 @@ export async function exportDashboardExcel({
     bookings = [],
     transactions = [],
     currentYear,
+    locale = getLocale(),
 }) {
+    const en = isEnglish(locale);
+    const dateTag = getDateLocaleTag(locale);
     const wb = new ExcelJS.Workbook();
     wb.creator = 'Grand Hotel & Resorts';
     wb.created = new Date();
 
     const summarySheetData = [
         ['THE GRAND HORIZON LUXURY RESORT & HOTEL'],
-        [`BÁO CÁO KẾT QUẢ KINH DOANH & TỔNG HỢP DOANH THU ${yearSpanCount} NĂM (${firstYear} - ${lastYear})`],
-        [`Thời gian xuất: ${new Date().toLocaleString('vi-VN')} | Đơn vị tính: VNĐ | Kiểm toán: Ban Tài Chính Khách Sạn`],
-        [],
         [
-            'Tháng / Kỳ Báo Cáo',
-            ...availableYears.map((y) => `Doanh Thu ${y} (VNĐ)`),
-            `Tăng Trưởng ${focusYear} vs ${prevFocusYear}`,
-            `Đêm Phòng (${focusYear})`,
-            `Tỷ Lệ Lấp Đầy (${focusYear})`,
-            `Giá TB ADR (${focusYear}) (VNĐ)`,
+            en
+                ? `OPERATING & ${yearSpanCount}-YEAR REVENUE SUMMARY (${firstYear} - ${lastYear})`
+                : `BÁO CÁO KẾT QUẢ KINH DOANH & TỔNG HỢP DOANH THU ${yearSpanCount} NĂM (${firstYear} - ${lastYear})`,
         ],
+        [
+            en
+                ? `Exported at: ${new Date().toLocaleString(dateTag)} | Currency: VND | Finance Audit`
+                : `Thời gian xuất: ${new Date().toLocaleString(dateTag)} | Đơn vị tính: VNĐ | Kiểm toán: Ban Tài Chính Khách Sạn`,
+        ],
+        [],
+        en
+            ? [
+                  'Month / Period',
+                  ...availableYears.map((y) => `Revenue ${y} (VND)`),
+                  `Growth ${focusYear} vs ${prevFocusYear}`,
+                  `Room Nights (${focusYear})`,
+                  `Occupancy (${focusYear})`,
+                  `Avg ADR (${focusYear}) (VND)`,
+              ]
+            : [
+                  'Tháng / Kỳ Báo Cáo',
+                  ...availableYears.map((y) => `Doanh Thu ${y} (VNĐ)`),
+                  `Tăng Trưởng ${focusYear} vs ${prevFocusYear}`,
+                  `Đêm Phòng (${focusYear})`,
+                  `Tỷ Lệ Lấp Đầy (${focusYear})`,
+                  `Giá TB ADR (${focusYear}) (VNĐ)`,
+              ],
     ];
 
     const totalsByYear = {};
@@ -80,7 +102,7 @@ export async function exportDashboardExcel({
             : 'N/A';
 
         summarySheetData.push([
-            `Tháng ${m < 10 ? '0' + m : m}`,
+            en ? `Month ${m < 10 ? '0' + m : m}` : `Tháng ${m < 10 ? '0' + m : m}`,
             ...yearTotals,
             growthStr,
             focusCell.nights,
@@ -94,7 +116,7 @@ export async function exportDashboardExcel({
     const grandGrowthStr = grandPrev > 0 ? (((grandCurr - grandPrev) / grandPrev) * 100).toFixed(1) + '%' : 'N/A';
 
     summarySheetData.push([
-        'TỔNG CỘNG CẢ NĂM',
+        en ? 'FULL-YEAR TOTAL' : 'TỔNG CỘNG CẢ NĂM',
         ...availableYears.map((y) => totalsByYear[y] || 0),
         grandGrowthStr,
         annualFocusYear.totalNights,
@@ -102,7 +124,7 @@ export async function exportDashboardExcel({
         annualFocusYear.adr,
     ]);
 
-    const wsSummary = wb.addWorksheet(`BaoCao_${firstYear}_${lastYear}`);
+    const wsSummary = wb.addWorksheet(en ? `Report_${firstYear}_${lastYear}` : `BaoCao_${firstYear}_${lastYear}`);
     summarySheetData.forEach((row) => {
         wsSummary.addRow(row.map(sanitizeExcelCell));
     });
@@ -135,35 +157,53 @@ export async function exportDashboardExcel({
             customerName: t.customerName || b?.customerName || '---',
             cccd: b?.cccd || '---',
             phone: b?.phone || '---',
-            roomName: b?.roomName || (isSvc ? 'Dịch vụ / Minibar' : '---'),
+            roomName: b?.roomName || (isSvc ? (en ? 'Service / Minibar' : 'Dịch vụ / Minibar') : '---'),
             nights: isSvc ? 0 : nights,
             roomAmount,
             serviceAmount,
             depositAmount: isSvc ? 0 : (b?.depositAmount || 0),
             totalAmount,
-            method: t.method || '---',
-            status: t.status || b?.status || t.type || 'Đã ghi nhận',
+            method: t.method ? translatePaymentMethod(t.method, locale) : '---',
+            status: translateStatus(t.status || b?.status || t.type || (en ? 'Recorded' : 'Đã ghi nhận'), locale),
         };
     });
 
     const txSheetData = [
-        [
-            'Mã Giao Dịch',
-            'Mã Booking',
-            'Thời Gian',
-            'Năm',
-            'Họ Tên Khách',
-            'Số CCCD',
-            'Số ĐT',
-            'Hạng Phòng',
-            'Đêm',
-            'Tiền Phòng',
-            'Dịch Vụ',
-            'Tiền Cọc',
-            'Tổng Tiền',
-            'Phương Thức',
-            'Trạng Thái',
-        ],
+        en
+            ? [
+                  'Transaction ID',
+                  'Booking ID',
+                  'Timestamp',
+                  'Year',
+                  'Guest Name',
+                  'ID / Passport',
+                  'Phone',
+                  'Room',
+                  'Nights',
+                  'Room Charge',
+                  'Services',
+                  'Deposit',
+                  'Total',
+                  'Method',
+                  'Status',
+              ]
+            : [
+                  'Mã Giao Dịch',
+                  'Mã Booking',
+                  'Thời Gian',
+                  'Năm',
+                  'Họ Tên Khách',
+                  'Số CCCD',
+                  'Số ĐT',
+                  'Hạng Phòng',
+                  'Đêm',
+                  'Tiền Phòng',
+                  'Dịch Vụ',
+                  'Tiền Cọc',
+                  'Tổng Tiền',
+                  'Phương Thức',
+                  'Trạng Thái',
+              ],
     ];
     allTx.forEach((t) => {
         txSheetData.push([
@@ -185,15 +225,19 @@ export async function exportDashboardExcel({
         ]);
     });
 
-    const wsTx = wb.addWorksheet('ChiTiet_GiaoDich');
+    const wsTx = wb.addWorksheet(en ? 'Transactions_Detail' : 'ChiTiet_GiaoDich');
     txSheetData.forEach((row) => {
         wsTx.addRow(row.map(sanitizeExcelCell));
     });
 
     const fileName =
         mode === 'detailed'
-            ? `Grand_Hotel_Chi_Tiet_Giao_Dich_${firstYear}_${lastYear}.xlsx`
-            : `Grand_Hotel_Bao_Cao_Doanh_Thu_${firstYear}_${lastYear}.xlsx`;
+            ? en
+                ? `Grand_Hotel_Transactions_${firstYear}_${lastYear}.xlsx`
+                : `Grand_Hotel_Chi_Tiet_Giao_Dich_${firstYear}_${lastYear}.xlsx`
+            : en
+              ? `Grand_Hotel_Revenue_Report_${firstYear}_${lastYear}.xlsx`
+              : `Grand_Hotel_Bao_Cao_Doanh_Thu_${firstYear}_${lastYear}.xlsx`;
 
     const buffer = await wb.xlsx.writeBuffer();
     const blob = new Blob([buffer], {
