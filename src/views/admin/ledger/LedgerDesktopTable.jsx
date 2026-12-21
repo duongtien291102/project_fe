@@ -136,6 +136,9 @@ export default function LedgerDesktopTable({
                         visibleTransactions.map((t) => {
                             const isPendingTx = t.status === 'Chờ xác nhận';
                             const isCancelledTx = t.status === 'Đã hủy';
+                            const isOutflowTx =
+                                String(t.direction || '').toUpperCase() === 'OUT' ||
+                                String(t.category || '').toUpperCase() === 'REFUND';
                             const resolvedStatus = isPendingTx
                                 ? 'Chờ xác nhận'
                                 : isCancelledTx
@@ -146,7 +149,9 @@ export default function LedgerDesktopTable({
                                 ? 'text-status-pending-text'
                                 : isCancelledTx
                                   ? 'text-on-surface-subtle line-through'
-                                  : 'text-primary';
+                                  : isOutflowTx
+                                    ? 'text-status-occupied-text'
+                                    : 'text-primary';
 
                             const formattedDate = formatTransactionDateTime(t);
 
@@ -179,7 +184,12 @@ export default function LedgerDesktopTable({
                                         title={t.type ? translateTransactionType(t.type, locale) : ''}
                                         className="px-3 py-3 max-w-[190px] font-body text-body-sm text-on-surface-muted truncate"
                                     >
-                                        {t.type ? translateTransactionType(t.type, locale) : '---'}
+                                        <div>{t.type ? translateTransactionType(t.type, locale) : '---'}</div>
+                                        {t.referenceCode && (
+                                            <div className="font-mono text-[11px] text-on-surface-subtle truncate">
+                                                UNC: {t.referenceCode}
+                                            </div>
+                                        )}
                                     </td>
                                     <td className="px-3 py-3 whitespace-nowrap">
                                         {renderMethodBadge(t.method, locale)}
@@ -187,7 +197,7 @@ export default function LedgerDesktopTable({
                                     <td
                                         className={`px-3 py-3 min-w-[128px] font-mono text-mono-md font-semibold tabular-nums text-right whitespace-nowrap ${amountCls}`}
                                     >
-                                        {isCancelledTx ? '' : '+ '}
+                                        {isCancelledTx ? '' : isOutflowTx ? '- ' : '+ '}
                                         {formatVND(t.amount)}
                                     </td>
                                     <td className="px-3 py-3 whitespace-nowrap">
