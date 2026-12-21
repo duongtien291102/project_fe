@@ -18,31 +18,32 @@ import {
     StatusPill,
 } from '../../components/ui/index.js';
 import PaginationView from '../common/PaginationView.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const PAGE_SIZE = 20;
 
 const ENTITY_OPTIONS = [
-    { value: 'ALL', label: 'Tất cả phân hệ' },
-    { value: 'ROOM', label: 'Phòng' },
-    { value: 'BOOKING', label: 'Đặt phòng' },
-    { value: 'TRANSACTION', label: 'Sổ quỹ / Giao dịch' },
-    { value: 'STAFF', label: 'Nhân sự' },
-    { value: 'ROLE', label: 'Phân quyền' },
+    { value: 'ALL', labelVi: 'Tất cả phân hệ', labelEn: 'All modules' },
+    { value: 'ROOM', labelVi: 'Phòng', labelEn: 'Rooms' },
+    { value: 'BOOKING', labelVi: 'Đặt phòng', labelEn: 'Bookings' },
+    { value: 'TRANSACTION', labelVi: 'Sổ quỹ / Giao dịch', labelEn: 'Ledger / Transactions' },
+    { value: 'STAFF', labelVi: 'Nhân sự', labelEn: 'Staff' },
+    { value: 'ROLE', labelVi: 'Phân quyền', labelEn: 'Roles' },
 ];
 
 const ENTITY_LABELS = {
-    ROOM: { label: 'Phòng', tone: 'info' },
-    BOOKING: { label: 'Đặt phòng', tone: 'available' },
-    TRANSACTION: { label: 'Sổ quỹ', tone: 'pending' },
-    STAFF: { label: 'Nhân sự', tone: 'neutral' },
-    ROLE: { label: 'Phân quyền', tone: 'occupied' },
+    ROOM: { labelVi: 'Phòng', labelEn: 'Room', tone: 'info' },
+    BOOKING: { labelVi: 'Đặt phòng', labelEn: 'Booking', tone: 'available' },
+    TRANSACTION: { labelVi: 'Sổ quỹ', labelEn: 'Ledger', tone: 'pending' },
+    STAFF: { labelVi: 'Nhân sự', labelEn: 'Staff', tone: 'neutral' },
+    ROLE: { labelVi: 'Phân quyền', labelEn: 'Role', tone: 'occupied' },
 };
 
-function formatLogTime(value) {
+function formatLogTime(value, dateLocaleTag) {
     if (!value) return '---';
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return String(value);
-    return d.toLocaleString('vi-VN', {
+    return d.toLocaleString(dateLocaleTag, {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
@@ -59,6 +60,7 @@ export default function AuditLogsView({
     isLoading = false,
     onRefresh,
 }) {
+    const { locale, dateLocaleTag, tx } = useI18n();
     const [searchText, setSearchText] = useState('');
     const [entityFilter, setEntityFilter] = useState('ALL');
     const [currentPage, setCurrentPage] = useState(1);
@@ -70,8 +72,8 @@ export default function AuditLogsView({
                 return false;
             }
             if (!q) return true;
-            const actionLabel = getAuditActionLabel(item.action);
-            const cleanedSummary = sanitizeTechnicalCopy(item.summary, rolesConfig);
+            const actionLabel = getAuditActionLabel(item.action, locale);
+            const cleanedSummary = sanitizeTechnicalCopy(item.summary, rolesConfig, locale);
             const safeEntityId = sanitizeEntityIdForDisplay(item.entityId);
             return (
                 (item.actorUsername || '').toLowerCase().includes(q) ||
@@ -82,7 +84,7 @@ export default function AuditLogsView({
                 cleanedSummary.toLowerCase().includes(q)
             );
         });
-    }, [auditLogs, entityFilter, searchText, rolesConfig]);
+    }, [auditLogs, entityFilter, searchText, rolesConfig, locale]);
 
     useEffect(() => {
         setCurrentPage(1);
@@ -122,7 +124,7 @@ export default function AuditLogsView({
                 >
                     <div className="flex items-center gap-2.5 text-status-occupied-text font-body text-body-sm">
                         <WarningCircle size={18} weight="fill" className="shrink-0" aria-hidden="true" />
-                        <span>Không thể tải nhật ký hoạt động mới nhất từ máy chủ.</span>
+                        <span>{tx('Không thể tải nhật ký hoạt động mới nhất từ máy chủ.', 'Unable to refresh audit logs from the server.')}</span>
                     </div>
                     {onRefresh && (
                         <Button
@@ -132,7 +134,7 @@ export default function AuditLogsView({
                             leftIcon={<ArrowsClockwise size={15} weight="regular" aria-hidden="true" />}
                             onClick={() => onRefresh()}
                         >
-                            Thử lại
+                            {tx('Thử lại', 'Retry')}
                         </Button>
                     )}
                 </div>
@@ -150,10 +152,10 @@ export default function AuditLogsView({
                         />
                         <input
                             type="text"
-                            aria-label="Tìm kiếm nhật ký hoạt động"
+                            aria-label={tx('Tìm kiếm nhật ký hoạt động', 'Search audit logs')}
                             value={searchText}
                             onChange={e => setSearchText(e.target.value)}
-                            placeholder="Tìm theo người thực hiện, mã đối tượng, nội dung..."
+                            placeholder={tx('Tìm theo người thực hiện, mã đối tượng, nội dung...', 'Search actor, entity ID, summary...')}
                             className="w-full min-h-[44px] pl-9 pr-3 rounded-control border border-hairline bg-canvas text-[14px] text-on-surface placeholder:text-on-surface-subtle focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
                         />
                     </div>
@@ -161,12 +163,12 @@ export default function AuditLogsView({
                     <select
                         value={entityFilter}
                         onChange={e => setEntityFilter(e.target.value)}
-                        aria-label="Lọc theo phân hệ"
+                        aria-label={tx('Lọc theo phân hệ', 'Filter by module')}
                         className="min-h-[44px] px-3 rounded-control border border-hairline bg-canvas text-[14px] text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary cursor-pointer"
                     >
                         {ENTITY_OPTIONS.map(opt => (
                             <option key={opt.value} value={opt.value}>
-                                {opt.label}
+                                {tx(opt.labelVi, opt.labelEn)}
                             </option>
                         ))}
                     </select>
@@ -174,7 +176,7 @@ export default function AuditLogsView({
 
                 <div className="flex items-center justify-between sm:justify-end gap-3">
                     <span className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
-                        {filteredLogs.length} bản ghi
+                        {tx('{n} bản ghi', '{n} entries', { n: filteredLogs.length })}
                     </span>
                     <Button
                         variant="secondary"
@@ -184,7 +186,7 @@ export default function AuditLogsView({
                         onClick={() => onRefresh?.()}
                         className="min-h-[40px] sm:min-h-[36px]"
                     >
-                        Làm mới
+                        {tx('Làm mới', 'Refresh')}
                     </Button>
                 </div>
             </div>
@@ -195,8 +197,8 @@ export default function AuditLogsView({
                     <div className="bg-surface border border-hairline rounded-card md:border-0 md:rounded-none p-8">
                         <EmptyState
                             icon={WarningCircle}
-                            title="Không thể tải nhật ký hoạt động"
-                            description="Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại."
+                            title={tx('Không thể tải nhật ký hoạt động', 'Unable to load audit logs')}
+                            description={tx('Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại.', 'A server connection error occurred. Please try again.')}
                             action={
                                 onRefresh ? (
                                     <Button
@@ -206,7 +208,7 @@ export default function AuditLogsView({
                                         leftIcon={<ArrowsClockwise size={16} weight="regular" aria-hidden="true" />}
                                         onClick={() => onRefresh()}
                                     >
-                                        Thử lại
+                                        {tx('Thử lại', 'Retry')}
                                     </Button>
                                 ) : undefined
                             }
@@ -222,9 +224,9 @@ export default function AuditLogsView({
                     <div className="bg-surface border border-hairline rounded-card md:border-0 md:rounded-none p-8">
                         <EmptyState
                             icon={ClockCounterClockwise}
-                            title="Chưa có nhật ký hoạt động phù hợp"
-                            description="Mọi thao tác quản lý phòng, đặt phòng, duyệt giao dịch, nhân sự và phân quyền sẽ được ghi lại tại đây."
-                            actionLabel={hasActiveFilter ? 'Đặt lại bộ lọc' : undefined}
+                            title={tx('Chưa có nhật ký hoạt động phù hợp', 'No matching audit entries')}
+                            description={tx('Mọi thao tác quản lý phòng, đặt phòng, duyệt giao dịch, nhân sự và phân quyền sẽ được ghi lại tại đây.', 'Changes to rooms, bookings, transactions, staff, and roles are recorded here.')}
+                            actionLabel={hasActiveFilter ? tx('Đặt lại bộ lọc', 'Reset filters') : undefined}
                             onAction={hasActiveFilter ? handleResetFilters : undefined}
                         />
                     </div>
@@ -234,59 +236,60 @@ export default function AuditLogsView({
                         <div
                             tabIndex={0}
                             role="region"
-                            aria-label="Nhật ký hoạt động hệ thống"
+                            aria-label={tx('Nhật ký hoạt động hệ thống', 'System audit logs')}
                             className="hidden md:block overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                             <table className="w-full text-left border-collapse">
                                 <thead>
                                     <tr className="border-b border-hairline bg-canvas/70">
                                         <th className="py-3 px-4 font-mono text-mono-xs uppercase tracking-wider text-on-surface-subtle whitespace-nowrap">
-                                            Thời gian
+                                            {tx('Thời gian', 'Time')}
                                         </th>
                                         <th className="py-3 px-4 font-mono text-mono-xs uppercase tracking-wider text-on-surface-subtle whitespace-nowrap">
-                                            Người thao tác
+                                            {tx('Người thao tác', 'Actor')}
                                         </th>
                                         <th className="py-3 px-4 font-mono text-mono-xs uppercase tracking-wider text-on-surface-subtle whitespace-nowrap">
-                                            Phân hệ
+                                            {tx('Phân hệ', 'Module')}
                                         </th>
                                         <th className="py-3 px-4 font-mono text-mono-xs uppercase tracking-wider text-on-surface-subtle whitespace-nowrap">
-                                            Hành động
+                                            {tx('Hành động', 'Action')}
                                         </th>
                                         <th className="py-3 px-4 font-mono text-mono-xs uppercase tracking-wider text-on-surface-subtle">
-                                            Chi tiết thay đổi
+                                            {tx('Chi tiết thay đổi', 'Summary')}
                                         </th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-hairline">
                                     {visibleLogs.map(log => {
                                         const badge = ENTITY_LABELS[(log.entityType || '').toUpperCase()] || {
-                                            label: 'Khác',
+                                            labelVi: 'Khác',
+                                            labelEn: 'Other',
                                             tone: 'neutral',
                                         };
-                                        const actionLabel = getAuditActionLabel(log.action);
+                                        const actionLabel = getAuditActionLabel(log.action, locale);
                                         const roleLabel = log.actorRole
-                                            ? getRoleDisplayName(log.actorRole, rolesConfig)
+                                            ? getRoleDisplayName(log.actorRole, rolesConfig, locale)
                                             : '';
                                         const safeEntityId = sanitizeEntityIdForDisplay(log.entityId);
-                                        const cleanedSummary = sanitizeTechnicalCopy(log.summary, rolesConfig);
+                                        const cleanedSummary = sanitizeTechnicalCopy(log.summary, rolesConfig, locale);
                                         return (
                                             <tr key={log.id} className="hover:bg-canvas/50 transition-colors">
                                                 <td className="py-3 px-4 font-mono text-mono-xs text-on-surface-muted whitespace-nowrap tabular-nums">
-                                                    {formatLogTime(log.createdAt)}
+                                                    {formatLogTime(log.createdAt, dateLocaleTag)}
                                                 </td>
                                                 <td className="py-3 px-4">
                                                     <div className="flex flex-col">
                                                         <span className="font-body text-[14px] font-medium text-on-surface">
-                                                            {log.actorName || log.actorUsername || 'Hệ thống'}
+                                                            {log.actorName || log.actorUsername || tx('Hệ thống', 'System')}
                                                         </span>
                                                         <span className="font-body text-[12px] text-on-surface-subtle">
-                                                            {log.actorUsername ? `@${log.actorUsername}` : 'Hệ thống'}
+                                                            {log.actorUsername ? `@${log.actorUsername}` : tx('Hệ thống', 'System')}
                                                             {roleLabel ? ` · ${roleLabel}` : ''}
                                                         </span>
                                                     </div>
                                                 </td>
                                                 <td className="py-3 px-4 whitespace-nowrap">
-                                                    <StatusPill tone={badge.tone} label={badge.label} />
+                                                    <StatusPill tone={badge.tone} label={tx(badge.labelVi, badge.labelEn)} />
                                                 </td>
                                                 <td className="py-3 px-4 whitespace-nowrap">
                                                     <span className="font-label text-[12px] font-medium px-2.5 py-1 rounded-full bg-surface-recessed text-on-surface">
@@ -300,7 +303,7 @@ export default function AuditLogsView({
                                                         </span>
                                                         {(safeEntityId || log.ipAddress) && (
                                                             <span className="font-mono text-mono-xs text-on-surface-subtle">
-                                                                {safeEntityId ? `Mã: ${safeEntityId}` : ''}
+                                                                {safeEntityId ? `${tx('Mã', 'ID')}: ${safeEntityId}` : ''}
                                                                 {safeEntityId && log.ipAddress ? ' · ' : ''}
                                                                 {log.ipAddress ? `IP: ${log.ipAddress}` : ''}
                                                             </span>
@@ -318,24 +321,25 @@ export default function AuditLogsView({
                         <div className="md:hidden flex flex-col gap-3">
                             {visibleLogs.map(log => {
                                 const badge = ENTITY_LABELS[(log.entityType || '').toUpperCase()] || {
-                                    label: 'Khác',
+                                    labelVi: 'Khác',
+                                    labelEn: 'Other',
                                     tone: 'neutral',
                                 };
-                                const actionLabel = getAuditActionLabel(log.action);
+                                const actionLabel = getAuditActionLabel(log.action, locale);
                                 const roleLabel = log.actorRole
-                                    ? getRoleDisplayName(log.actorRole, rolesConfig)
+                                    ? getRoleDisplayName(log.actorRole, rolesConfig, locale)
                                     : '';
                                 const safeEntityId = sanitizeEntityIdForDisplay(log.entityId);
-                                const cleanedSummary = sanitizeTechnicalCopy(log.summary, rolesConfig);
+                                const cleanedSummary = sanitizeTechnicalCopy(log.summary, rolesConfig, locale);
                                 return (
                                     <article
                                         key={log.id}
                                         className="bg-surface border border-hairline rounded-card p-4 flex flex-col gap-2.5"
                                     >
                                         <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <StatusPill tone={badge.tone} label={badge.label} size="sm" />
+                                            <StatusPill tone={badge.tone} label={tx(badge.labelVi, badge.labelEn)} size="sm" />
                                             <span className="font-mono text-[11px] text-on-surface-subtle tabular-nums">
-                                                {formatLogTime(log.createdAt)}
+                                                {formatLogTime(log.createdAt, dateLocaleTag)}
                                             </span>
                                         </div>
 
@@ -351,7 +355,7 @@ export default function AuditLogsView({
 
                                         <div className="pt-2 border-t border-hairline flex flex-col gap-1">
                                             <div className="font-body text-[13px] font-medium text-on-surface">
-                                                {log.actorName || log.actorUsername || 'Hệ thống'}{' '}
+                                                {log.actorName || log.actorUsername || tx('Hệ thống', 'System')}{' '}
                                                 <span className="font-body text-[12px] font-normal text-on-surface-subtle">
                                                     {log.actorUsername ? `@${log.actorUsername}` : ''}
                                                     {roleLabel ? ` · ${roleLabel}` : ''}
@@ -359,7 +363,7 @@ export default function AuditLogsView({
                                             </div>
                                             {(safeEntityId || log.ipAddress) && (
                                                 <div className="font-mono text-[11px] text-on-surface-subtle break-all">
-                                                    {safeEntityId ? `Mã: ${safeEntityId}` : ''}
+                                                    {safeEntityId ? `${tx('Mã', 'ID')}: ${safeEntityId}` : ''}
                                                     {safeEntityId && log.ipAddress ? ' · ' : ''}
                                                     {log.ipAddress ? `IP: ${log.ipAddress}` : ''}
                                                 </div>
@@ -378,7 +382,7 @@ export default function AuditLogsView({
                                 totalItems={filteredLogs.length}
                                 onPageChange={handlePageChange}
                                 viewMode="paginate"
-                                itemLabel="bản ghi"
+                                itemLabel={tx('bản ghi', 'entries')}
                             />
                         </div>
                     </>
