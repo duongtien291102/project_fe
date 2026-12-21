@@ -18,6 +18,7 @@ import {
     SquaresFour,
 } from '@phosphor-icons/react';
 import Button from '../../components/ui/Button.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const PAGE_NAV_BTN_BASE =
     'min-h-[36px] min-w-[36px] px-2.5 rounded-control border font-mono text-mono-xs tabular-nums inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:opacity-45 disabled:cursor-not-allowed';
@@ -36,8 +37,10 @@ export default function PaginationView({
     isLoadingMore = false,
     viewMode = 'paginate', // 'paginate' | 'lazy'
     onToggleViewMode,
-    itemLabel = 'dữ liệu',
+    itemLabel,
 }) {
+    const { tx } = useI18n();
+    const resolvedItemLabel = itemLabel ?? tx('dữ liệu', 'items');
     const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
 
     const startRecord =
@@ -77,23 +80,25 @@ export default function PaginationView({
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 min-w-0">
                 <p className="font-mono text-mono-xs text-on-surface-subtle tabular-nums">
                     {totalItems === 0 ? (
-                        <span>Không có {itemLabel} nào</span>
+                        <span>
+                            {tx('Không có {label} nào', 'No {label} found', { label: resolvedItemLabel })}
+                        </span>
                     ) : viewMode === 'paginate' ? (
                         <span>
-                            Hiển thị{' '}
+                            {tx('Hiển thị', 'Showing')}{' '}
                             <strong className="font-semibold text-on-surface">
                                 {startRecord}–{endRecord}
                             </strong>{' '}
                             /{' '}
                             <strong className="font-semibold text-on-surface">{totalItems}</strong>{' '}
-                            {itemLabel} (Trang {currentPage}/{totalPages})
+                            {resolvedItemLabel} ({tx('Trang', 'Page')} {currentPage}/{totalPages})
                         </span>
                     ) : (
                         <span>
-                            Đã nạp{' '}
+                            {tx('Đã nạp', 'Loaded')}{' '}
                             <strong className="font-semibold text-on-surface">{endRecord}</strong> /{' '}
                             <strong className="font-semibold text-on-surface">{totalItems}</strong>{' '}
-                            {itemLabel} (Lazy load +{pageSize})
+                            {resolvedItemLabel} ({tx('Lazy load', 'Lazy load')} +{pageSize})
                         </span>
                     )}
                 </p>
@@ -102,7 +107,7 @@ export default function PaginationView({
                     <div
                         className="flex flex-wrap items-center gap-1.5"
                         role="group"
-                        aria-label="Chọn phương thức hiển thị dữ liệu"
+                        aria-label={tx('Chọn phương thức hiển thị dữ liệu', 'Select display mode')}
                     >
                         <button
                             type="button"
@@ -115,7 +120,11 @@ export default function PaginationView({
                             }`}
                         >
                             <SquaresFour size={15} weight="regular" aria-hidden="true" />
-                            <span>Phân trang ({pageSize}/trang)</span>
+                            <span>
+                                {tx('Phân trang ({size}/trang)', 'Paginated ({size}/page)', {
+                                    size: pageSize,
+                                })}
+                            </span>
                         </button>
                         <button
                             type="button"
@@ -128,7 +137,11 @@ export default function PaginationView({
                             }`}
                         >
                             <CaretDoubleDown size={15} weight="regular" aria-hidden="true" />
-                            <span>Cuộn Lazy Load (+{pageSize})</span>
+                            <span>
+                                {tx('Cuộn Lazy Load (+{size})', 'Lazy Load (+{size})', {
+                                    size: pageSize,
+                                })}
+                            </span>
                         </button>
                     </div>
                 )}
@@ -136,13 +149,13 @@ export default function PaginationView({
 
             <div className="flex items-center justify-start lg:justify-end">
                 {viewMode === 'paginate' ? (
-                    <nav aria-label="Điều hướng phân trang" className="flex flex-wrap items-center gap-1.5">
+                    <nav aria-label={tx('Điều hướng phân trang', 'Pagination navigation')} className="flex flex-wrap items-center gap-1.5">
                         <button
                             type="button"
                             onClick={() => onPageChange?.(1)}
                             disabled={currentPage <= 1}
-                            aria-label="Về trang đầu tiên"
-                            title="Về trang đầu tiên"
+                            aria-label={tx('Về trang đầu tiên', 'First page')}
+                            title={tx('Về trang đầu tiên', 'First page')}
                             className={`${PAGE_NAV_BTN_BASE} hidden sm:inline-flex bg-surface border-hairline text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface`}
                         >
                             <CaretDoubleLeft size={14} weight="regular" aria-hidden="true" />
@@ -152,12 +165,12 @@ export default function PaginationView({
                             type="button"
                             onClick={() => onPageChange?.(currentPage - 1)}
                             disabled={currentPage <= 1}
-                            aria-label="Trang trước"
-                            title="Trang trước"
+                            aria-label={tx('Trang trước', 'Previous page')}
+                            title={tx('Trang trước', 'Previous page')}
                             className={`${PAGE_NAV_BTN_BASE} bg-surface border-hairline text-on-surface hover:bg-surface-recessed`}
                         >
                             <CaretLeft size={14} weight="regular" aria-hidden="true" />
-                            <span className="hidden sm:inline font-label">Trước</span>
+                            <span className="hidden sm:inline font-label">{tx('Trước', 'Prev')}</span>
                         </button>
 
                         {getPageNumbers().map((p, idx) => {
@@ -180,7 +193,7 @@ export default function PaginationView({
                                     type="button"
                                     onClick={() => onPageChange?.(p)}
                                     aria-current={isActive ? 'page' : undefined}
-                                    aria-label={`Trang ${p}`}
+                                    aria-label={tx('Trang {page}', 'Page {page}', { page: p })}
                                     className={`${PAGE_NAV_BTN_BASE} ${
                                         isActive
                                             ? 'bg-primary text-on-primary border-primary font-semibold'
@@ -196,11 +209,11 @@ export default function PaginationView({
                             type="button"
                             onClick={() => onPageChange?.(currentPage + 1)}
                             disabled={currentPage >= totalPages}
-                            aria-label="Trang kế tiếp"
-                            title="Trang kế tiếp"
+                            aria-label={tx('Trang kế tiếp', 'Next page')}
+                            title={tx('Trang kế tiếp', 'Next page')}
                             className={`${PAGE_NAV_BTN_BASE} bg-surface border-hairline text-on-surface hover:bg-surface-recessed`}
                         >
-                            <span className="hidden sm:inline font-label">Sau</span>
+                            <span className="hidden sm:inline font-label">{tx('Sau', 'Next')}</span>
                             <CaretRight size={14} weight="regular" aria-hidden="true" />
                         </button>
 
@@ -208,8 +221,8 @@ export default function PaginationView({
                             type="button"
                             onClick={() => onPageChange?.(totalPages)}
                             disabled={currentPage >= totalPages}
-                            aria-label="Đến trang cuối cùng"
-                            title="Đến trang cuối cùng"
+                            aria-label={tx('Đến trang cuối cùng', 'Last page')}
+                            title={tx('Đến trang cuối cùng', 'Last page')}
                             className={`${PAGE_NAV_BTN_BASE} hidden sm:inline-flex bg-surface border-hairline text-on-surface-muted hover:bg-surface-recessed hover:text-on-surface`}
                         >
                             <CaretDoubleRight size={14} weight="regular" aria-hidden="true" />
@@ -230,14 +243,23 @@ export default function PaginationView({
                                 }
                             >
                                 {isLoadingMore
-                                    ? `Đang tải thêm ${pageSize} ${itemLabel}...`
-                                    : `Tải thêm ${pageSize} ${itemLabel}`}
+                                    ? tx('Đang tải thêm {size} {label}...', 'Loading {size} more {label}...', {
+                                          size: pageSize,
+                                          label: resolvedItemLabel,
+                                      })
+                                    : tx('Tải thêm {size} {label}', 'Load {size} more {label}', {
+                                          size: pageSize,
+                                          label: resolvedItemLabel,
+                                      })}
                             </Button>
                         ) : (
                             <span className="inline-flex items-center gap-1.5 font-mono text-mono-xs text-status-available-text tabular-nums">
                                 <CheckCircle size={16} weight="fill" aria-hidden="true" />
                                 <span>
-                                    Đã hiển thị toàn bộ {totalItems} {itemLabel}
+                                    {tx('Đã hiển thị toàn bộ {total} {label}', 'Showing all {total} {label}', {
+                                        total: totalItems,
+                                        label: resolvedItemLabel,
+                                    })}
                                 </span>
                             </span>
                         )}
