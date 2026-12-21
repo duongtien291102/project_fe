@@ -22,23 +22,29 @@ import {
     TableSkeletonRows,
 } from '../../../components/ui/index.js';
 import PaginationView from '../../common/PaginationView.jsx';
+import { useI18n } from '../../../i18n/I18nContext.jsx';
 
-function buildRoomMeta(room) {
-    return [room.type, room.size, room.maxGuests ? `${room.maxGuests} khách` : null]
+function buildRoomMeta(room, tx) {
+    return [
+        room.type,
+        room.size,
+        room.maxGuests ? tx('{n} khách', '{n} guests', { n: room.maxGuests }) : null,
+    ]
         .filter(Boolean)
         .join(' · ');
 }
 
 function UpcomingBadge({ count, onClick }) {
+    const { tx } = useI18n();
     if (count <= 0) return null;
     return (
         <button
             type="button"
             onClick={onClick}
-            title="Xem lịch phòng 14 ngày"
+            title={tx('Xem lịch phòng 14 ngày', 'View 14-day room timeline')}
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-info-bg text-status-info-text font-mono text-[11px] font-medium tabular-nums hover:opacity-85 transition-opacity cursor-pointer"
         >
-            +{count} lịch sắp tới
+            {tx('+{n} lịch sắp tới', '+{n} upcoming', { n: count })}
         </button>
     );
 }
@@ -75,6 +81,7 @@ export default function RoomTableAndCards({
     onLoadMore,
     onToggleViewMode,
 }) {
+    const { tx } = useI18n();
     const totalCols = showActionColumn ? 6 : 5;
 
     const renderRoomAction = (room, isMobile = false) => {
@@ -102,7 +109,7 @@ export default function RoomTableAndCards({
 
                 operationalNode = (
                     <Button variant="secondary" size={size} leftIcon={<Key size={15} weight="regular" aria-hidden="true" />} onClick={() => (targetBooking ? onConfirmCheckIn(targetBooking.id, room.id) : onConfirmCheckIn(room.id))}>
-                        Giao chìa khóa
+                        {tx('Giao chìa khóa', 'Check in')}
                     </Button>
                 );
             }
@@ -110,7 +117,7 @@ export default function RoomTableAndCards({
             if (canCheckInOut) {
                 operationalNode = (
                     <Button variant="secondary" size={size} leftIcon={<Receipt size={15} weight="regular" aria-hidden="true" />} onClick={() => onOpenCheckoutModal(room.id)}>
-                        Trả phòng &amp; Bill
+                        {tx('Trả phòng & Bill', 'Check out & Bill')}
                     </Button>
                 );
             }
@@ -118,7 +125,7 @@ export default function RoomTableAndCards({
             if (canClean) {
                 operationalNode = (
                     <Button variant="ghost" size={size} leftIcon={<Sparkle size={15} weight="regular" aria-hidden="true" />} onClick={() => onCompleteCleaning(room.id)} className="bg-primary-soft! text-primary! border! border-primary-border! hover:bg-primary! hover:text-on-primary!">
-                        Đã dọn xong
+                        {tx('Đã dọn xong', 'Mark clean')}
                     </Button>
                 );
             }
@@ -130,17 +137,17 @@ export default function RoomTableAndCards({
 
         const isProtected = isRoomProtectedFromDelete(room);
         const deleteTitle = isProtected
-            ? 'Không thể xóa phòng đang thuê, đã đặt hoặc còn đơn đặt phòng hoạt động'
-            : `Xóa phòng ${room.id}`;
+            ? tx('Không thể xóa phòng đang thuê, đã đặt hoặc còn đơn đặt phòng hoạt động', 'Cannot delete an occupied, reserved, or booked room')
+            : tx('Xóa phòng {id}', 'Delete Room {id}', { id: room.id });
 
         return (
             <div className={isMobile ? 'flex flex-wrap items-center justify-end gap-2 w-full' : 'inline-flex items-center justify-end gap-1.5 flex-wrap'}>
                 {operationalNode}
-                <Button variant="secondary" size={size} leftIcon={<PencilSimple size={15} weight="regular" aria-hidden="true" />} onClick={() => onEditClick(room)} aria-label={`Sửa phòng ${room.id}`} title={`Sửa thông tin phòng ${room.id}`}>
-                    Sửa
+                <Button variant="secondary" size={size} leftIcon={<PencilSimple size={15} weight="regular" aria-hidden="true" />} onClick={() => onEditClick(room)} aria-label={tx('Sửa phòng {id}', 'Edit Room {id}', { id: room.id })} title={tx('Sửa thông tin phòng {id}', 'Edit Room {id}', { id: room.id })}>
+                    {tx('Sửa', 'Edit')}
                 </Button>
-                <Button variant="ghost" size={size} disabled={isProtected} leftIcon={<Trash size={15} weight="regular" aria-hidden="true" />} onClick={() => onRequestDeleteRoom(room)} aria-label={`Xóa phòng ${room.id}`} title={deleteTitle} className="text-status-occupied-text hover:bg-status-occupied-bg hover:text-status-occupied-text">
-                    Xóa
+                <Button variant="ghost" size={size} disabled={isProtected} leftIcon={<Trash size={15} weight="regular" aria-hidden="true" />} onClick={() => onRequestDeleteRoom(room)} aria-label={tx('Xóa phòng {id}', 'Delete Room {id}', { id: room.id })} title={deleteTitle} className="text-status-occupied-text hover:bg-status-occupied-bg hover:text-status-occupied-text">
+                    {tx('Xóa', 'Delete')}
                 </Button>
             </div>
         );
@@ -154,23 +161,23 @@ export default function RoomTableAndCards({
                     <thead>
                         <tr className="bg-surface-recessed border-b border-hairline">
                             <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
-                                Mã phòng
+                                {tx('Mã phòng', 'Room ID')}
                             </th>
                             <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
-                                Tên &amp; Hạng
+                                {tx('Tên & Hạng', 'Name & Type')}
                             </th>
                             <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
-                                Giá / đêm
+                                {tx('Giá / đêm', 'Rate / night')}
                             </th>
                             <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
-                                Khách hiện tại
+                                {tx('Khách hiện tại', 'Current guest')}
                             </th>
                             <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted">
-                                Trạng thái
+                                {tx('Trạng thái', 'Status')}
                             </th>
                             {showActionColumn && (
                                 <th className="px-4 py-3 font-mono text-mono-xs uppercase tracking-wider text-on-surface-muted text-right">
-                                    Thao tác vận hành
+                                    {tx('Thao tác vận hành', 'Actions')}
                                 </th>
                             )}
                         </tr>
@@ -182,16 +189,16 @@ export default function RoomTableAndCards({
                                     <EmptyState
                                         compact
                                         icon={DoorOpen}
-                                        title="Không tìm thấy phòng phù hợp"
-                                        description="Thử thay đổi từ khóa tìm kiếm hoặc chọn trạng thái phòng khác."
-                                        actionLabel={hasActiveFilter ? 'Đặt lại bộ lọc' : undefined}
+                                        title={tx('Không tìm thấy phòng phù hợp', 'No matching rooms')}
+                                        description={tx('Thử thay đổi từ khóa tìm kiếm hoặc chọn trạng thái phòng khác.', 'Try adjusting your search or selecting another room status.')}
+                                        actionLabel={hasActiveFilter ? tx('Đặt lại bộ lọc', 'Reset filters') : undefined}
                                         onAction={hasActiveFilter ? onResetFilters : undefined}
                                     />
                                 </td>
                             </tr>
                         ) : (
                             visibleRooms.map((room) => {
-                                const meta = buildRoomMeta(room);
+                                const meta = buildRoomMeta(room, tx);
                                 const actionNode = showActionColumn ? renderRoomAction(room, false) : null;
                                 const upcomingCount = upcomingCountByRoom.get(String(room.id)) || 0;
 
@@ -265,14 +272,14 @@ export default function RoomTableAndCards({
                 {visibleRooms.length === 0 ? (
                     <EmptyState
                         icon={DoorOpen}
-                        title="Không tìm thấy phòng phù hợp"
-                        description="Thử thay đổi từ khóa tìm kiếm hoặc chọn trạng thái phòng khác."
-                        actionLabel={hasActiveFilter ? 'Đặt lại bộ lọc' : undefined}
+                        title={tx('Không tìm thấy phòng phù hợp', 'No matching rooms')}
+                        description={tx('Thử thay đổi từ khóa tìm kiếm hoặc chọn trạng thái phòng khác.', 'Try adjusting your search or selecting another room status.')}
+                        actionLabel={hasActiveFilter ? tx('Đặt lại bộ lọc', 'Reset filters') : undefined}
                         onAction={hasActiveFilter ? onResetFilters : undefined}
                     />
                 ) : (
                     visibleRooms.map((room) => {
-                        const meta = buildRoomMeta(room);
+                        const meta = buildRoomMeta(room, tx);
                         const actionNode = showActionColumn ? renderRoomAction(room, true) : null;
                         const upcomingCount = upcomingCountByRoom.get(String(room.id)) || 0;
 
@@ -300,7 +307,7 @@ export default function RoomTableAndCards({
 
                                 {room.currentGuest && (
                                     <p className="font-body text-body-sm text-on-surface-muted">
-                                        Khách:{' '}
+                                        {tx('Khách:', 'Guest:')}{' '}
                                         <strong className="font-medium text-on-surface">
                                             {room.currentGuest}
                                         </strong>
@@ -311,7 +318,7 @@ export default function RoomTableAndCards({
                                     <span className="font-mono text-mono-md font-medium text-on-surface tabular-nums">
                                         {formatVND(room.price)}
                                         <span className="text-mono-xs text-on-surface-subtle font-normal">
-                                            /đêm
+                                            {tx('/đêm', '/night')}
                                         </span>
                                     </span>
                                     {actionNode}
@@ -358,7 +365,7 @@ export default function RoomTableAndCards({
                     isLoadingMore={isLoadingMore}
                     viewMode={viewMode}
                     onToggleViewMode={onToggleViewMode}
-                    itemLabel="phòng"
+                    itemLabel={tx('phòng', 'rooms')}
                 />
             </div>
         </div>
