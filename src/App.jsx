@@ -254,7 +254,17 @@ export default function App() {
                                     onConfirmCheckIn={ctrl.handleConfirmCheckIn}
                                     onOpenCheckoutModal={ctrl.handleOpenCheckoutModal}
                                     onOpenChangeRoomModal={ctrl.handleOpenChangeRoomModal}
-                                    onCancelBooking={ctrl.handleCancelBooking}
+                                    onOpenRescheduleModal={b => ctrl.handleOpenRescheduleModal(b, { isStaff: true })}
+                                    onOpenNoShowModal={ctrl.handleOpenNoShowModal}
+                                    onReinstateNoShow={ctrl.handleReinstateNoShow}
+                                    onCancelBooking={b => {
+                                        const bookingObj = typeof b === 'object' ? b : ctrl.bookings.find(item => item.id === b);
+                                        if (bookingObj && bookingObj.status !== 'Đang giữ chỗ') {
+                                            ctrl.handleOpenCancelModal(bookingObj, { isStaff: true });
+                                        } else {
+                                            ctrl.handleCancelBooking(typeof b === 'object' ? b.id : b);
+                                        }
+                                    }}
                                 />
                             )}
 
@@ -282,6 +292,13 @@ export default function App() {
                                     checkPermission={ctrl.checkPermission}
                                     onOpenManualTxModal={() => ctrl.openModal('manualTx')}
                                     onConfirmTransaction={ctrl.handleConfirmTransaction}
+                                    refundRequests={ctrl.refundRequests}
+                                    isLoadingRefunds={ctrl.isLoadingRefunds}
+                                    refundsError={ctrl.refundsError}
+                                    onRefreshRefunds={() => ctrl.fetchRefundRequests()}
+                                    onApproveRefund={ctrl.handleApproveRefund}
+                                    onCompleteRefund={ctrl.handleCompleteRefund}
+                                    onRejectRefund={ctrl.handleRejectRefund}
                                 />
                             )}
 
@@ -346,6 +363,12 @@ export default function App() {
                 onResumeQrPayment={ctrl.handleResumeHeldBookingQr}
                 onFinalizeCheckout={ctrl.handleFinalizeCheckout}
                 onConfirmChangeRoom={ctrl.handleConfirmChangeRoom}
+                onOpenCancelModal={ctrl.handleOpenCancelModal}
+                onConfirmCancelWithPolicy={ctrl.handleConfirmCancelWithPolicy}
+                onOpenRescheduleModal={ctrl.handleOpenRescheduleModal}
+                onConfirmReschedule={ctrl.handleConfirmReschedule}
+                onConfirmNoShow={ctrl.handleConfirmNoShow}
+                onReturnToMyBookings={() => ctrl.openModal('myBookings')}
                 onCreateManualTx={ctrl.handleCreateManualTx}
                 onCreateRoom={ctrl.handleCreateRoom}
                 onUpdateRoom={ctrl.handleUpdateRoom}
