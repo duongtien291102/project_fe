@@ -8,8 +8,10 @@
  */
 
 import React from 'react';
-import { useHotelController, ADMIN_TAB_TITLES } from './controllers/useHotelController.js';
-import { PERMISSION_GROUPS } from './models/UserModel.js';
+import { useHotelController } from './controllers/useHotelController.js';
+import { getPermissionGroups } from './models/UserModel.js';
+import { useI18n } from './i18n/I18nContext.jsx';
+import { translateAdminTabTitle } from './i18n/domainTranslations.js';
 
 // Views
 import ToastView from './views/common/ToastView.jsx';
@@ -26,7 +28,7 @@ import AdminTopbarView from './views/admin/AdminTopbarView.jsx';
 import DashboardView from './views/admin/DashboardView.jsx';
 import RoomsView from './views/admin/RoomsView.jsx';
 import BookingsView from './views/admin/BookingsView.jsx';
-import SagaMonitorView from './views/admin/SagaMonitorView.jsx';
+import CustomersView from './views/admin/CustomersView.jsx';
 import LedgerView from './views/admin/LedgerView.jsx';
 import StaffView from './views/admin/StaffView.jsx';
 import PermissionsView from './views/admin/PermissionsView.jsx';
@@ -35,6 +37,7 @@ import ModalsView from './views/modals/ModalsView.jsx';
 import { ConfirmDialog } from './components/ui/index.js';
 
 export default function App() {
+    const { locale, tx } = useI18n();
     const ctrl = useHotelController();
     const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
 
@@ -45,8 +48,15 @@ export default function App() {
     React.useEffect(() => {
         if (!isAdminView) {
             setIsSidebarOpen(false);
+            return undefined;
         }
-    }, [isAdminView]);
+        if (typeof window === 'undefined') return undefined;
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        const rafId = window.requestAnimationFrame(() => {
+            window.scrollTo({ top: 0, behavior: 'instant' });
+        });
+        return () => window.cancelAnimationFrame(rafId);
+    }, [isAdminView, ctrl.adminTab]);
 
     const pendingBookingsCount = ctrl.bookings.filter(
         b => b.status === 'Chờ check-in' || b.status === 'Đang giữ chỗ'
@@ -71,8 +81,8 @@ export default function App() {
         ctrl.setActiveStaffId(id);
         const targetStaff = ctrl.staffUsers.find(s => s.id === id);
         ctrl.addToast(
-            'Chuyển vai trò thành công',
-            `Đang thao tác với tư cách: ${targetStaff?.name || id}`,
+            tx('Chuyển vai trò thành công', 'Switched role preview'),
+            tx('Đang thao tác với tư cách: {name}', 'Acting as: {name}', { name: targetStaff?.name || id }),
             'info'
         );
     };
@@ -118,6 +128,7 @@ export default function App() {
                                 roomId={ctrl.selectedRoomId}
                                 otherRooms={landingRoomSource}
                                 searchParams={ctrl.searchParams}
+                                currentUser={ctrl.currentUser}
                                 isLoading={ctrl.isSyncing && ctrl.rooms.length === 0}
                                 onBack={ctrl.handleCloseRoomDetail}
                                 onSelectOtherRoom={ctrl.handleSelectRoomDetail}
@@ -178,7 +189,7 @@ export default function App() {
 
                     <div className="flex-1 min-w-0 flex flex-col min-h-[100dvh]">
                         <AdminTopbarView
-                            title={ADMIN_TAB_TITLES[ctrl.adminTab] || 'Quản Trị'}
+                            title={translateAdminTabTitle(ctrl.adminTab, locale)}
                             staffUsers={ctrl.staffUsers}
                             rolesConfig={ctrl.rolesConfig}
                             activeStaffId={ctrl.activeStaffId}
@@ -247,14 +258,14 @@ export default function App() {
                                 />
                             )}
 
-                            {ctrl.adminTab === 'saga-monitor' && (
-                                <SagaMonitorView
-                                    sagas={ctrl.sagas}
-                                    rooms={ctrl.rooms}
-                                    isLoading={ctrl.isLoadingSagas}
-                                    isSysAdminUser={ctrl.isSysAdminUser}
-                                    onRefresh={ctrl.fetchSagas}
-                                    onSimulateRollback={ctrl.handleSimulateSagaRollback}
+                            {ctrl.adminTab === 'customers-management' && (
+                                <CustomersView
+                                    customers={ctrl.customers}
+                                    kpi={ctrl.customersKpi}
+                                    error={ctrl.customersError}
+                                    isLoading={ctrl.isLoadingCustomers}
+                                    onRetry={() => ctrl.fetchCustomers()}
+                                    onOpenCustomerDetail={ctrl.handleOpenCustomerDetail}
                                 />
                             )}
 
@@ -291,7 +302,7 @@ export default function App() {
                             {ctrl.adminTab === 'permissions-config' && (
                                 <PermissionsView
                                     rolesConfig={ctrl.rolesConfig}
-                                    permissionGroups={PERMISSION_GROUPS}
+                                    permissionGroups={getPermissionGroups(locale)}
                                     error={ctrl.rolesError}
                                     onRetry={ctrl.retryRoles}
                                     onPermissionToggle={ctrl.handlePermissionToggle}
@@ -346,6 +357,12 @@ export default function App() {
                 transactions={ctrl.transactions}
                 rooms={ctrl.rooms}
                 rolesConfig={ctrl.rolesConfig}
+                checkPermission={ctrl.checkPermission}
+                isSysAdminUser={ctrl.isSysAdminUser}
+                addToast={ctrl.addToast}
+                onCustomerUpdated={() => {
+                    ctrl.fetchCustomers();
+                }}
                 initialCheckIn={ctrl.searchParams.checkIn}
                 initialCheckOut={ctrl.searchParams.checkOut}
                 initialGuests={ctrl.searchParams.guests}
