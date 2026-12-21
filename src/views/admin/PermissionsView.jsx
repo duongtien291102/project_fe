@@ -17,6 +17,7 @@ import PermissionsDesktopMatrix, {
     PROTECTED_SYSTEM_ROLES,
 } from './permissions/PermissionsDesktopMatrix.jsx';
 import PermissionsMobileEditor from './permissions/PermissionsMobileEditor.jsx';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function PermissionsView({
     rolesConfig = [],
@@ -31,6 +32,7 @@ export default function PermissionsView({
     isSavingPermissions = false,
     dirtyRolesCount = 0,
 }) {
+    const { tx } = useI18n();
     const [selectedRoleId, setSelectedRoleId] = useState('');
     const [rolePendingDelete, setRolePendingDelete] = useState(null);
     const [isDeletingRole, setIsDeletingRole] = useState(false);
@@ -111,7 +113,7 @@ export default function PermissionsView({
                 >
                     <div className="flex items-center gap-2.5 text-status-occupied-text font-body text-body-sm">
                         <WarningCircle size={18} weight="fill" className="shrink-0" aria-hidden="true" />
-                        <span>Không thể cập nhật cấu hình phân quyền mới nhất từ máy chủ.</span>
+                        <span>{tx('Không thể cập nhật cấu hình phân quyền mới nhất từ máy chủ.', 'Unable to refresh permissions from the server.')}</span>
                     </div>
                     {onRetry && (
                         <Button
@@ -121,7 +123,7 @@ export default function PermissionsView({
                             leftIcon={<ArrowsClockwise size={15} weight="regular" aria-hidden="true" />}
                             onClick={handleRetry}
                         >
-                            Thử lại
+                            {tx('Thử lại', 'Retry')}
                         </Button>
                     )}
                 </div>
@@ -132,19 +134,23 @@ export default function PermissionsView({
                 <div className="min-w-0 flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2.5">
                         <h2 className="font-headline text-title-md text-on-surface">
-                            Ma trận phân quyền vai trò
+                            {tx('Ma trận phân quyền vai trò', 'Role Permission Matrix')}
                         </h2>
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-recessed border border-hairline font-mono text-mono-xs text-on-surface-muted tabular-nums">
-                            {totalPermissions} quyền · {permissionGroups.length} nhóm · {rolesConfig.length} vai trò
+                            {tx('{p} quyền · {g} nhóm · {r} vai trò', '{p} perms · {g} groups · {r} roles', {
+                                p: totalPermissions,
+                                g: permissionGroups.length,
+                                r: rolesConfig.length,
+                            })}
                         </span>
                         {dirtyRolesCount > 0 && (
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-status-pending-bg border border-status-pending-dot/40 font-mono text-mono-xs font-semibold text-status-pending-text tabular-nums">
-                                {dirtyRolesCount} vai trò chưa lưu
+                                {tx('{n} vai trò chưa lưu', '{n} unsaved roles', { n: dirtyRolesCount })}
                             </span>
                         )}
                     </div>
                     <p className="font-body text-body-sm text-on-surface-muted">
-                        7 vai trò mặc định được bảo vệ khỏi xóa; Quản trị hệ thống luôn giữ toàn quyền.
+                        {tx('7 vai trò mặc định được bảo vệ khỏi xóa; Quản trị hệ thống luôn giữ toàn quyền.', 'The 7 default roles cannot be deleted; System Administrator always retains full access.')}
                     </p>
                 </div>
 
@@ -155,7 +161,7 @@ export default function PermissionsView({
                         leftIcon={<Plus size={16} weight="bold" aria-hidden="true" />}
                         onClick={onOpenNewRoleModal}
                     >
-                        Tạo vai trò mới
+                        {tx('Tạo vai trò mới', 'New role')}
                     </Button>
                     <Button
                         variant="secondary"
@@ -169,7 +175,7 @@ export default function PermissionsView({
                         }
                         onClick={onResetRolesMatrix}
                     >
-                        Khôi phục gốc
+                        {tx('Khôi phục gốc', 'Reset defaults')}
                     </Button>
                     <Button
                         variant="primary"
@@ -178,7 +184,7 @@ export default function PermissionsView({
                         leftIcon={<FloppyDisk size={16} weight="regular" aria-hidden="true" />}
                         onClick={onSavePermissions}
                     >
-                        Lưu cấu hình
+                        {tx('Lưu cấu hình', 'Save changes')}
                     </Button>
                 </div>
             </div>
@@ -187,8 +193,8 @@ export default function PermissionsView({
                 <div className="bg-surface border border-hairline rounded-card p-6">
                     <EmptyState
                         icon={WarningCircle}
-                        title="Không thể tải cấu hình phân quyền"
-                        description="Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại."
+                        title={tx('Không thể tải cấu hình phân quyền', 'Unable to load permissions')}
+                        description={tx('Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại.', 'A server connection error occurred. Please try again.')}
                         action={
                             onRetry ? (
                                 <Button
@@ -198,7 +204,7 @@ export default function PermissionsView({
                                     leftIcon={<ArrowsClockwise size={16} weight="regular" aria-hidden="true" />}
                                     onClick={handleRetry}
                                 >
-                                    Thử lại
+                                    {tx('Thử lại', 'Retry')}
                                 </Button>
                             ) : undefined
                         }
@@ -207,8 +213,8 @@ export default function PermissionsView({
             ) : rolesConfig.length === 0 ? (
                 <EmptyState
                     icon={ShieldCheck}
-                    title="Chưa tải được cấu hình phân quyền"
-                    description="Danh sách vai trò hiện đang trống. Hãy đồng bộ lại từ máy chủ hoặc tạo vai trò chức danh mới."
+                    title={tx('Chưa tải được cấu hình phân quyền', 'No role configuration loaded')}
+                    description={tx('Danh sách vai trò hiện đang trống. Hãy đồng bộ lại từ máy chủ hoặc tạo vai trò chức danh mới.', 'The role list is empty. Reset defaults or create a new role.')}
                     action={
                         <div className="flex flex-wrap items-center justify-center gap-2.5">
                             <Button
@@ -223,7 +229,7 @@ export default function PermissionsView({
                                 }
                                 onClick={onResetRolesMatrix}
                             >
-                                Khôi phục gốc
+                                {tx('Khôi phục gốc', 'Reset defaults')}
                             </Button>
                             <Button
                                 variant="primary"
@@ -231,7 +237,7 @@ export default function PermissionsView({
                                 leftIcon={<Plus size={16} weight="bold" aria-hidden="true" />}
                                 onClick={onOpenNewRoleModal}
                             >
-                                Tạo vai trò mới
+                                {tx('Tạo vai trò mới', 'New role')}
                             </Button>
                         </div>
                     }
@@ -271,16 +277,20 @@ export default function PermissionsView({
                 tone="danger"
                 title={
                     rolePendingDelete
-                        ? `Xóa vai trò "${rolePendingDelete.name}"?`
-                        : 'Xóa vai trò?'
+                        ? tx('Xóa vai trò "{name}"?', 'Delete role "{name}"?', { name: rolePendingDelete.name })
+                        : tx('Xóa vai trò?', 'Delete role?')
                 }
                 description={
                     rolePendingDelete
-                        ? `Bạn có chắc muốn xóa vai trò tùy chỉnh "${rolePendingDelete.name}"? Thao tác sẽ bị từ chối nếu vẫn còn nhân sự hoặc tài khoản đang sử dụng vai trò này.`
+                        ? tx(
+                              'Bạn có chắc muốn xóa vai trò tùy chỉnh "{name}"? Thao tác sẽ bị từ chối nếu vẫn còn nhân sự hoặc tài khoản đang sử dụng vai trò này.',
+                              'Are you sure you want to delete the custom role "{name}"? Deletion is blocked if any accounts still use it.',
+                              { name: rolePendingDelete.name }
+                          )
                         : ''
                 }
-                confirmLabel="Xóa vai trò"
-                cancelLabel="Hủy bỏ"
+                confirmLabel={tx('Xóa vai trò', 'Delete role')}
+                cancelLabel={tx('Hủy bỏ', 'Cancel')}
                 isLoading={isDeletingRole}
             />
         </div>
