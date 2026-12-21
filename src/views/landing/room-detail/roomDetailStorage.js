@@ -1,6 +1,7 @@
 import { SESSION_STORAGE_KEYS } from '../../../models/StorageService.js';
 import { addDaysIso, daysBetweenIso, parseIsoYmd } from '../../../utils/dateUtils.js';
 import { resolveAvailabilityState } from '../../../utils/roomUtils.js';
+import { tr } from '../../../i18n/localeStore.js';
 
 const SESSION_SELECTION_KEY = SESSION_STORAGE_KEYS.ROOM_DETAIL_SELECTION;
 
@@ -134,20 +135,20 @@ export function computeRoomAvailabilityFlags({
 export function resolveRoomStatusPillSpec(targetRoom, liveFlags = null) {
     if (liveFlags && !liveFlags.isMaintenance) {
         if (liveFlags.hasBookedConflicts || liveFlags.isRoomBlockedByInitialState) {
-            return { tone: 'occupied', label: 'Đã kín ngày đã chọn' };
+            return { tone: 'occupied', label: tr('Đã kín ngày đã chọn', 'Unavailable') };
         }
         if (liveFlags.isRoomHeldForCurrentRange) {
-            return { tone: 'pending', label: 'Đang giữ chỗ' };
+            return { tone: 'pending', label: tr('Đang giữ chỗ', 'Held') };
         }
         if (liveFlags.hasLoadedRange && liveFlags.isDateRangeValid) {
-            return { tone: 'available', label: 'Còn trống' };
+            return { tone: 'available', label: tr('Còn trống', 'Available') };
         }
     }
     const state = resolveAvailabilityState(targetRoom);
-    if (state === 'AVAILABLE') return { tone: 'available', label: 'Còn trống' };
-    if (state === 'HELD') return { tone: 'pending', label: 'Đang giữ chỗ' };
-    if (state === 'OCCUPIED') return { tone: 'occupied', label: 'Đang thuê' };
-    if (state === 'CLEANING') return { tone: 'info', label: 'Đang dọn' };
-    if (state === 'MAINTENANCE') return { tone: 'neutral', label: 'Bảo trì' };
-    return { tone: 'occupied', label: 'Đã kín ngày đã chọn' };
+    if (state === 'AVAILABLE') return { tone: 'available', label: tr('Còn trống', 'Available') };
+    if (state === 'HELD') return { tone: 'pending', label: tr('Đang giữ chỗ', 'Held') };
+    if (state === 'OCCUPIED') return { tone: 'occupied', label: tr('Đang thuê', 'Occupied') };
+    if (state === 'CLEANING') return { tone: 'info', label: tr('Đang dọn', 'Cleaning') };
+    if (state === 'MAINTENANCE') return { tone: 'neutral', label: tr('Bảo trì', 'Maintenance') };
+    return { tone: 'occupied', label: tr('Đã kín ngày đã chọn', 'Unavailable') };
 }
