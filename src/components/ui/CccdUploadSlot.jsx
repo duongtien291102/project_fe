@@ -5,6 +5,7 @@ import {
     Trash,
     WarningCircle,
 } from '@phosphor-icons/react';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export function CccdUploadSlot({
     id,
@@ -16,6 +17,7 @@ export function CccdUploadSlot({
     onFileChange,
     onRemove,
 }) {
+    const { tx } = useI18n();
     const triggerSelect = () => {
         inputRef.current?.click();
     };
@@ -58,16 +60,16 @@ export function CccdUploadSlot({
                                 className="min-h-[32px] px-2.5 rounded-[8px] border border-hairline bg-surface hover:bg-surface-recessed text-on-surface font-label text-[12px] inline-flex items-center gap-1 transition-colors cursor-pointer"
                             >
                                 <ArrowsClockwise size={14} weight="regular" aria-hidden="true" />
-                                <span>Đổi ảnh</span>
+                                <span>{tx('Đổi ảnh', 'Replace')}</span>
                             </button>
                             <button
                                 type="button"
                                 onClick={onRemove}
-                                aria-label={`Xóa ${label}`}
+                                aria-label={tx('Xóa {label}', 'Remove {label}', { label })}
                                 className="min-h-[32px] px-2 rounded-[8px] border border-hairline bg-surface hover:bg-status-occupied-bg text-status-occupied-text font-label text-[12px] inline-flex items-center gap-1 transition-colors cursor-pointer"
                             >
                                 <Trash size={14} weight="regular" aria-hidden="true" />
-                                <span>Xóa</span>
+                                <span>{tx('Xóa', 'Remove')}</span>
                             </button>
                         </div>
                     </div>
