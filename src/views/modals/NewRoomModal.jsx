@@ -15,6 +15,7 @@ import {
     isDuplicateRoomId,
     validateNewRoomForm,
 } from './new-room/newRoomValidation.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function NewRoomModal({
     isOpen = true,
@@ -24,6 +25,7 @@ export default function NewRoomModal({
     onCreateRoom,
     onUpdateRoom,
 }) {
+    const { tx } = useI18n();
     const formId = useId();
     const isEdit = Boolean(roomToEdit);
 
@@ -81,7 +83,11 @@ export default function NewRoomModal({
         if (!isEdit && trimmedNum && isDuplicateRoomId(trimmedNum, existingRooms, isEdit)) {
             setErrors((prev) => ({
                 ...prev,
-                num: `Phòng số ${trimmedNum} đã tồn tại trong hệ thống. Vui lòng nhập số phòng khác.`,
+                num: tx(
+                    'Phòng số {num} đã tồn tại trong hệ thống. Vui lòng nhập số phòng khác.',
+                    'Room {num} already exists. Please choose another room number.',
+                    { num: trimmedNum }
+                ),
             }));
         }
     };
@@ -122,7 +128,9 @@ export default function NewRoomModal({
             if (res && res.ok === false) {
                 const msg =
                     res.message ||
-                    (isEdit ? 'Không thể cập nhật thông tin phòng.' : 'Không thể tạo phòng mới.');
+                    (isEdit
+                        ? tx('Không thể cập nhật thông tin phòng.', 'Unable to update room details.')
+                        : tx('Không thể tạo phòng mới.', 'Unable to create new room.'));
                 if (/tồn tại|trùng/i.test(msg)) {
                     setErrors((prev) => ({ ...prev, num: msg }));
                 } else {
@@ -143,7 +151,7 @@ export default function NewRoomModal({
                 disabled={isSubmitting}
                 className="w-full sm:w-auto"
             >
-                Hủy
+                {tx('Hủy', 'Cancel')}
             </Button>
             <Button
                 type="submit"
@@ -160,7 +168,7 @@ export default function NewRoomModal({
                 }
                 className="w-full sm:w-auto"
             >
-                {isEdit ? 'Lưu thay đổi' : 'Thêm phòng vào hệ thống'}
+                {isEdit ? tx('Lưu thay đổi', 'Save changes') : tx('Thêm phòng vào hệ thống', 'Add room')}
             </Button>
         </div>
     );
@@ -170,11 +178,11 @@ export default function NewRoomModal({
             isOpen={isOpen}
             onClose={onClose}
             size="md"
-            title={isEdit ? `Chỉnh sửa phòng ${roomToEdit.id}` : 'Thêm phòng khách sạn mới'}
+            title={isEdit ? tx('Chỉnh sửa phòng {id}', 'Edit Room {id}', { id: roomToEdit.id }) : tx('Thêm phòng khách sạn mới', 'Add New Hotel Room')}
             subtitle={
                 isEdit
-                    ? 'DANH MỤC PHÒNG · CẬP NHẬT THÔNG TIN PHÒNG'
-                    : 'DANH MỤC PHÒNG · KHỞI TẠO PHÒNG MỚI'
+                    ? tx('DANH MỤC PHÒNG · CẬP NHẬT THÔNG TIN PHÒNG', 'ROOM INVENTORY · UPDATE ROOM DETAILS')
+                    : tx('DANH MỤC PHÒNG · KHỞI TẠO PHÒNG MỚI', 'ROOM INVENTORY · CREATE NEW ROOM')
             }
             headerBadge={
                 isEdit && roomToEdit?.status ? (
@@ -208,12 +216,12 @@ export default function NewRoomModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
-                        label="Số phòng"
+                        label={tx('Số phòng', 'Room number')}
                         required
                         mono
                         error={errors.num}
                         helperText={
-                            isEdit ? 'Mã số phòng không thể thay đổi khi chỉnh sửa.' : undefined
+                            isEdit ? tx('Mã số phòng không thể thay đổi khi chỉnh sửa.', 'Room number cannot be changed while editing.') : undefined
                         }
                     >
                         <FormInput
@@ -221,7 +229,7 @@ export default function NewRoomModal({
                             mono
                             disabled={isEdit}
                             data-autofocus={!isEdit ? 'true' : undefined}
-                            placeholder="VD: 501"
+                            placeholder={tx('VD: 501', 'e.g. 501')}
                             value={num}
                             onBlur={handleRoomNumBlur}
                             onChange={(e) => {
@@ -231,7 +239,7 @@ export default function NewRoomModal({
                         />
                     </FormField>
 
-                    <FormField label="Hạng phòng" required>
+                    <FormField label={tx('Hạng phòng', 'Room type')} required>
                         <FormSelect
                             value={type}
                             onChange={(e) => setType(e.target.value)}
@@ -247,14 +255,14 @@ export default function NewRoomModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
-                        label="Tên phòng hiển thị"
+                        label={tx('Tên phòng hiển thị', 'Display name')}
                         required
                         error={errors.name}
                     >
                         <FormInput
                             type="text"
                             data-autofocus={isEdit ? 'true' : undefined}
-                            placeholder="VD: Horizon Sunset Suite"
+                            placeholder={tx('VD: Horizon Sunset Suite', 'e.g. Horizon Sunset Suite')}
                             value={name}
                             onChange={(e) => {
                                 setName(e.target.value);
@@ -264,13 +272,13 @@ export default function NewRoomModal({
                     </FormField>
 
                     <FormField
-                        label="Giá mỗi đêm (VNĐ)"
+                        label={tx('Giá mỗi đêm (VNĐ)', 'Rate per night (VND)')}
                         required
                         mono
                         error={errors.price}
                         helperText={
                             Number.isFinite(parsedPrice) && parsedPrice > 0
-                                ? `Hiển thị: ${formatVND(parsedPrice)} / đêm`
+                                ? tx('Hiển thị: {price} / đêm', 'Display: {price} / night', { price: formatVND(parsedPrice) })
                                 : undefined
                         }
                     >
@@ -279,7 +287,7 @@ export default function NewRoomModal({
                             mono
                             min="0"
                             step="50000"
-                            placeholder="VD: 2500000"
+                            placeholder={tx('VD: 2500000', 'e.g. 2500000')}
                             value={price}
                             onChange={(e) => {
                                 setPrice(e.target.value);
@@ -291,7 +299,7 @@ export default function NewRoomModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
-                        label="Số khách tối đa"
+                        label={tx('Số khách tối đa', 'Max guests')}
                         required
                         mono
                         error={errors.maxGuests}
@@ -301,7 +309,7 @@ export default function NewRoomModal({
                             mono
                             min="1"
                             step="1"
-                            placeholder="VD: 2"
+                            placeholder={tx('VD: 2', 'e.g. 2')}
                             value={maxGuests}
                             onChange={(e) => {
                                 setMaxGuests(e.target.value);
@@ -310,10 +318,10 @@ export default function NewRoomModal({
                         />
                     </FormField>
 
-                    <FormField label="Diện tích phòng">
+                    <FormField label={tx('Diện tích phòng', 'Room size')}>
                         <FormInput
                             type="text"
-                            placeholder="VD: 45 m²"
+                            placeholder={tx('VD: 45 m²', 'e.g. 45 m²')}
                             value={size}
                             onChange={(e) => setSize(e.target.value)}
                         />
@@ -321,19 +329,19 @@ export default function NewRoomModal({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField label="Loại giường">
+                    <FormField label={tx('Loại giường', 'Bed configuration')}>
                         <FormInput
                             type="text"
-                            placeholder="VD: 1 Giường King / 2 Giường Đơn"
+                            placeholder={tx('VD: 1 Giường King / 2 Giường Đơn', 'e.g. 1 King Bed / 2 Twin Beds')}
                             value={beds}
                             onChange={(e) => setBeds(e.target.value)}
                         />
                     </FormField>
 
-                    <FormField label="Hướng nhìn (View)">
+                    <FormField label={tx('Hướng nhìn (View)', 'View')}>
                         <FormInput
                             type="text"
-                            placeholder="VD: Hướng biển / Hướng thành phố"
+                            placeholder={tx('VD: Hướng biển / Hướng thành phố', 'e.g. Ocean view / City view')}
                             value={view}
                             onChange={(e) => setView(e.target.value)}
                         />
@@ -341,9 +349,9 @@ export default function NewRoomModal({
                 </div>
 
                 <FormField
-                    label="URL ảnh"
+                    label={tx('URL ảnh', 'Image URL')}
                     error={errors.img}
-                    helperText="Không bắt buộc. Để trống nếu chưa có ảnh đại diện phòng."
+                    helperText={tx('Không bắt buộc. Để trống nếu chưa có ảnh đại diện phòng.', 'Optional. Leave blank if no cover photo is ready yet.')}
                 >
                     <FormInput
                         type="url"
@@ -361,12 +369,12 @@ export default function NewRoomModal({
                     <div className="border border-hairline rounded-control p-3 bg-canvas flex flex-col gap-2">
                         <div className="flex items-center gap-1.5 font-mono text-mono-xs uppercase tracking-wider text-on-surface-subtle">
                             <ImageIcon size={14} weight="regular" aria-hidden="true" />
-                            <span>Xem trước ảnh phòng</span>
+                            <span>{tx('Xem trước ảnh phòng', 'Room image preview')}</span>
                         </div>
                         <div className="aspect-[16/9] w-full rounded-control overflow-hidden border border-hairline bg-surface">
                             <img
                                 src={trimmedImg}
-                                alt={name.trim() || 'Xem trước ảnh phòng'}
+                                alt={name.trim() || tx('Xem trước ảnh phòng', 'Room image preview')}
                                 onError={() => setImgLoadError(true)}
                                 className="w-full h-full object-cover"
                             />
