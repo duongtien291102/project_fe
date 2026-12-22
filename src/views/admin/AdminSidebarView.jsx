@@ -32,7 +32,7 @@ const NAV_ITEMS = [
     { id: 'rooms-management', labelVi: 'Quản lý phòng', labelEn: 'Rooms', Icon: DoorOpen, perm: null },
     { id: 'bookings-management', labelVi: 'Quản lý đặt phòng', labelEn: 'Bookings', Icon: CalendarCheck, perm: 'manage_bookings' },
     { id: 'customers-management', labelVi: 'Khách hàng & CSKH', labelEn: 'Customers & CRM', Icon: AddressBook, perm: 'view_customers' },
-    { id: 'financial-ledger', labelVi: 'Sổ quỹ & VietQR', labelEn: 'Ledger & VietQR', Icon: Receipt, perm: 'manage_finances' },
+    { id: 'financial-ledger', labelVi: 'Sổ quỹ', labelEn: 'Ledger', Icon: Receipt, perm: 'manage_finances' },
     { id: 'users-management', labelVi: 'Nhân sự nội bộ', labelEn: 'Staff', Icon: UsersThree, perm: 'view_staff' },
     { id: 'permissions-config', labelVi: 'Phân quyền vai trò', labelEn: 'Permissions', Icon: ShieldCheck, perm: 'config_permissions' },
     { id: 'audit-logs', labelVi: 'Nhật ký hoạt động', labelEn: 'Audit Logs', Icon: ClockCounterClockwise, perm: null },
