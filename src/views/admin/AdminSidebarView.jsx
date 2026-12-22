@@ -28,9 +28,9 @@ import { useI18n } from '../../i18n/I18nContext.jsx';
 const DRAWER_SPRING = { type: 'spring', stiffness: 260, damping: 28 };
 
 const NAV_ITEMS = [
-    { id: 'dashboard', labelVi: 'Tổng quan 3 năm', labelEn: '3-Year Overview', Icon: ChartLineUp, perm: 'view_kpi' },
+    { id: 'dashboard', labelVi: 'Tổng quan', labelEn: 'Overview', Icon: ChartLineUp, perm: 'view_kpi' },
     { id: 'rooms-management', labelVi: 'Quản lý phòng', labelEn: 'Rooms', Icon: DoorOpen, perm: null },
-    { id: 'bookings-management', labelVi: 'Đặt phòng & CCCD', labelEn: 'Bookings & ID', Icon: CalendarCheck, perm: 'manage_bookings' },
+    { id: 'bookings-management', labelVi: 'Quản lý đặt phòng', labelEn: 'Bookings', Icon: CalendarCheck, perm: 'manage_bookings' },
     { id: 'customers-management', labelVi: 'Khách hàng & CSKH', labelEn: 'Customers & CRM', Icon: AddressBook, perm: 'view_customers' },
     { id: 'financial-ledger', labelVi: 'Sổ quỹ & VietQR', labelEn: 'Ledger & VietQR', Icon: Receipt, perm: 'manage_finances' },
     { id: 'users-management', labelVi: 'Nhân sự nội bộ', labelEn: 'Staff', Icon: UsersThree, perm: 'view_staff' },
