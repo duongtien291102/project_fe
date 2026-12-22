@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Checks, Printer } from '@phosphor-icons/react';
 import { formatVND, generateVietQRUrl } from '../../models/TransactionModel.js';
+import { MAX_MINIBAR_VND, MAX_TX_AMOUNT_VND, validateVndAmount } from '../../utils/validationUtils.js';
 import {
     Button,
     FormField,
@@ -42,13 +43,19 @@ export default function CheckoutModal({
     const nights = booking?.nights || 1;
     const roomTotal = (room?.price || 0) * nights;
     const initialMinibar = Math.max(0, Number(booking?.minibar) || 0);
-    const rawMinibar = Number(minibarInput);
-    const hasInvalidMinibar =
-        minibarInput !== '' && (!Number.isFinite(rawMinibar) || rawMinibar < 0);
-    const minibar =
-        !hasInvalidMinibar && Number.isFinite(rawMinibar) && rawMinibar > 0
-            ? Math.round(rawMinibar)
-            : 0;
+    const trimmedMinibar = String(minibarInput ?? '').trim();
+    const minibarError = trimmedMinibar
+        ? validateVndAmount(trimmedMinibar, {
+              required: false,
+              allowZero: true,
+              min: 0,
+              max: MAX_MINIBAR_VND,
+              labelVi: 'phí minibar',
+              labelEn: 'minibar charge',
+          })
+        : '';
+    const hasInvalidMinibar = Boolean(minibarError);
+    const minibar = !hasInvalidMinibar && trimmedMinibar ? Number(trimmedMinibar) : 0;
     const baseTotal =
         booking?.totalAmount !== undefined && booking?.totalAmount !== null
             ? Math.max(0, Number(booking.totalAmount) - initialMinibar)
@@ -91,10 +98,34 @@ export default function CheckoutModal({
 
     if (!room) return null;
 
-    const parsedCashGiven = parseFloat(cashGiven) || 0;
+    const trimmedCash = String(cashGiven ?? '').trim();
+    const cashAmountFormatError =
+        !isFullyPaid && method === 'Tiền mặt'
+            ? validateVndAmount(trimmedCash, {
+                  required: true,
+                  allowZero: true,
+                  min: 0,
+                  max: MAX_TX_AMOUNT_VND,
+                  labelVi: 'tiền khách đưa',
+                  labelEn: 'cash received',
+              })
+            : '';
+    const parsedCashGiven = !cashAmountFormatError && trimmedCash ? Number(trimmedCash) : 0;
     const change = Math.max(0, parsedCashGiven - remaining);
     const hasCashShortfall =
-        !isFullyPaid && method === 'Tiền mặt' && cashGiven !== '' && parsedCashGiven < remaining;
+        !isFullyPaid &&
+        method === 'Tiền mặt' &&
+        (Boolean(cashAmountFormatError) || parsedCashGiven < remaining);
+    const cashErrorMessage =
+        !isFullyPaid && method === 'Tiền mặt'
+            ? cashAmountFormatError ||
+              (parsedCashGiven < remaining
+                  ? tx(
+                        `Còn thiếu ${formatVND(remaining - parsedCashGiven)}`,
+                        `Short by ${formatVND(remaining - parsedCashGiven)}`
+                    )
+                  : '')
+            : '';
 
     const qrContent = `QUYET TOAN ${booking?.id || 'BILL'}`;
     const qrUrl = !isFullyPaid ? generateVietQRUrl(remaining, qrContent) : null;
@@ -189,11 +220,7 @@ export default function CheckoutModal({
                         <FormField
                             label={tx('Phí Minibar / Phụ thu phát sinh (VNĐ)', 'Minibar / Extra Charges (VND)')}
                             mono
-                            error={
-                                hasInvalidMinibar
-                                    ? tx('Vui lòng nhập số tiền hợp lệ không âm.', 'Please enter a valid non-negative amount.')
-                                    : undefined
-                            }
+                            error={minibarError || undefined}
                             helperText={
                                 minibar > 0
                                     ? tx(
@@ -210,6 +237,7 @@ export default function CheckoutModal({
                                 type="number"
                                 mono
                                 min="0"
+                                max={MAX_MINIBAR_VND}
                                 step="10000"
                                 placeholder="0"
                                 value={minibarInput}
@@ -251,6 +279,7 @@ export default function CheckoutModal({
                     parsedCashGiven={parsedCashGiven}
                     change={change}
                     hasCashShortfall={hasCashShortfall}
+                    cashErrorMessage={cashErrorMessage}
                     qrUrl={qrUrl}
                     qrContent={qrContent}
                     qrLoadError={qrLoadError}

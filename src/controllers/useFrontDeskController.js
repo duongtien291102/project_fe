@@ -435,7 +435,7 @@ export function useFrontDeskController({
     };
 
     const handleCreateRoom = async roomPayload => {
-        if (rooms.some(r => r.id === roomPayload.id)) {
+        if (rooms.some(r => String(r?.id || '').trim().toLowerCase() === String(roomPayload?.id || '').trim().toLowerCase())) {
             addToast(
                 tr('Lỗi số phòng', 'Room number error'),
                 tr(`Phòng số ${roomPayload.id} đã tồn tại trong hệ thống.`, `Room ${roomPayload.id} already exists.`),

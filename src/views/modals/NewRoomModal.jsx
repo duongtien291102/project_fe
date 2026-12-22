@@ -1,6 +1,7 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { FloppyDisk, Image as ImageIcon, Plus, WarningCircle } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
+import { focusFirstInvalidField, MAX_GUESTS, MAX_ROOM_PRICE_VND } from '../../utils/validationUtils.js';
 import {
     Button,
     FormField,
@@ -27,6 +28,7 @@ export default function NewRoomModal({
 }) {
     const { tx } = useI18n();
     const formId = useId();
+    const formRef = useRef(null);
     const isEdit = Boolean(roomToEdit);
 
     const [num, setNum] = useState(roomToEdit?.id || '');
@@ -64,7 +66,7 @@ export default function NewRoomModal({
         setImgLoadError(false);
     }, [isOpen, roomToEdit?.id]);
 
-    const parsedPrice = parseInt(price, 10);
+    const parsedPrice = /^\d+$/.test(String(price || '').trim()) ? Number(String(price).trim()) : Number.NaN;
     const trimmedImg = img.trim();
     const showPreview = /^https?:\/\//i.test(trimmedImg) && !imgLoadError;
 
@@ -97,16 +99,22 @@ export default function NewRoomModal({
         if (isSubmitting) return;
         const { errors: nextErrors, normalized } = validateNewRoomForm({
             num,
+            type,
             name,
             price,
             maxGuests,
+            beds,
+            view,
+            size,
             img,
+            imgLoadError,
             existingRooms,
             isEdit,
         });
 
         if (Object.keys(nextErrors).length > 0) {
             setErrors(nextErrors);
+            focusFirstInvalidField(formRef.current);
             return;
         }
 
@@ -194,6 +202,7 @@ export default function NewRoomModal({
             footer={footer}
         >
             <form
+                ref={formRef}
                 id={formId}
                 onSubmit={handleSubmit}
                 noValidate
@@ -227,6 +236,7 @@ export default function NewRoomModal({
                         <FormInput
                             type="text"
                             mono
+                            maxLength={64}
                             disabled={isEdit}
                             data-autofocus={!isEdit ? 'true' : undefined}
                             placeholder={tx('VD: 501', 'e.g. 501')}
@@ -261,6 +271,7 @@ export default function NewRoomModal({
                     >
                         <FormInput
                             type="text"
+                            maxLength={150}
                             data-autofocus={isEdit ? 'true' : undefined}
                             placeholder={tx('VD: Horizon Sunset Suite', 'e.g. Horizon Sunset Suite')}
                             value={name}
@@ -285,7 +296,8 @@ export default function NewRoomModal({
                         <FormInput
                             type="number"
                             mono
-                            min="0"
+                            min="1"
+                            max={MAX_ROOM_PRICE_VND}
                             step="50000"
                             placeholder={tx('VD: 2500000', 'e.g. 2500000')}
                             value={price}
@@ -308,6 +320,7 @@ export default function NewRoomModal({
                             type="number"
                             mono
                             min="1"
+                            max={MAX_GUESTS}
                             step="1"
                             placeholder={tx('VD: 2', 'e.g. 2')}
                             value={maxGuests}
@@ -318,32 +331,44 @@ export default function NewRoomModal({
                         />
                     </FormField>
 
-                    <FormField label={tx('Diện tích phòng', 'Room size')}>
+                    <FormField label={tx('Diện tích phòng', 'Room size')} error={errors.size}>
                         <FormInput
                             type="text"
+                            maxLength={64}
                             placeholder={tx('VD: 45 m²', 'e.g. 45 m²')}
                             value={size}
-                            onChange={(e) => setSize(e.target.value)}
+                            onChange={(e) => {
+                                setSize(e.target.value);
+                                clearError('size');
+                            }}
                         />
                     </FormField>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField label={tx('Loại giường', 'Bed configuration')}>
+                    <FormField label={tx('Loại giường', 'Bed configuration')} error={errors.beds}>
                         <FormInput
                             type="text"
+                            maxLength={150}
                             placeholder={tx('VD: 1 Giường King / 2 Giường Đơn', 'e.g. 1 King Bed / 2 Twin Beds')}
                             value={beds}
-                            onChange={(e) => setBeds(e.target.value)}
+                            onChange={(e) => {
+                                setBeds(e.target.value);
+                                clearError('beds');
+                            }}
                         />
                     </FormField>
 
-                    <FormField label={tx('Hướng nhìn (View)', 'View')}>
+                    <FormField label={tx('Hướng nhìn (View)', 'View')} error={errors.view}>
                         <FormInput
                             type="text"
+                            maxLength={150}
                             placeholder={tx('VD: Hướng biển / Hướng thành phố', 'e.g. Ocean view / City view')}
                             value={view}
-                            onChange={(e) => setView(e.target.value)}
+                            onChange={(e) => {
+                                setView(e.target.value);
+                                clearError('view');
+                            }}
                         />
                     </FormField>
                 </div>
@@ -355,6 +380,7 @@ export default function NewRoomModal({
                 >
                     <FormInput
                         type="url"
+                        maxLength={2048}
                         placeholder="https://..."
                         value={img}
                         onChange={(e) => {

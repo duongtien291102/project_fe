@@ -122,9 +122,10 @@ export function RoomDetailBookingSidebar({
                             id={`${formId}-checkin`}
                             type="date"
                             min={todayIso}
+                            aria-invalid={!isDateRangeValid ? 'true' : 'false'}
                             value={checkIn}
                             onChange={(e) => onCheckInChange(e.target.value)}
-                            className="min-h-[44px] px-3 rounded-control bg-surface border border-hairline font-mono text-mono-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1"
+                            className={`min-h-[44px] px-3 rounded-control bg-surface border font-mono text-mono-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 ${!isDateRangeValid ? 'border-status-occupied-dot' : 'border-hairline'}`}
                         />
                     </div>
 
@@ -139,9 +140,10 @@ export function RoomDetailBookingSidebar({
                             id={`${formId}-checkout`}
                             type="date"
                             min={checkIn ? addDaysIso(checkIn, 1) : tomorrowIso}
+                            aria-invalid={!isDateRangeValid ? 'true' : 'false'}
                             value={checkOut}
                             onChange={(e) => onCheckOutChange(e.target.value)}
-                            className="min-h-[44px] px-3 rounded-control bg-surface border border-hairline font-mono text-mono-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1"
+                            className={`min-h-[44px] px-3 rounded-control bg-surface border font-mono text-mono-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 ${!isDateRangeValid ? 'border-status-occupied-dot' : 'border-hairline'}`}
                         />
                     </div>
                 </div>

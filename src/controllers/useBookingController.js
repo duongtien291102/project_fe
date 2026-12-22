@@ -8,6 +8,7 @@ import { formatVND } from '../models/TransactionModel.js';
 import { formatDateVi, getLocalTodayIso } from '../utils/dateUtils.js';
 import { buildTransactionRecord, generateUniqueId } from './controllerUtils.js';
 import { tr } from '../i18n/localeStore.js';
+import { validateBookingDates } from '../utils/validationUtils.js';
 
 export function useBookingController({
     currentUser,
@@ -66,6 +67,15 @@ export function useBookingController({
                 'info'
             );
             openModal('auth');
+            return { ok: false };
+        }
+        const dateCheck = validateBookingDates(checkIn, checkOut, { allowPast: false });
+        if (dateCheck.hasError) {
+            addToast(
+                tr('Ngày không hợp lệ', 'Invalid dates'),
+                dateCheck.checkInError || dateCheck.checkOutError,
+                'warning'
+            );
             return { ok: false };
         }
         const res = await ApiService.registerWaitlist({ roomId, checkIn, checkOut });

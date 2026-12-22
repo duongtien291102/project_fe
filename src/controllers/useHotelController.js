@@ -10,7 +10,10 @@ import { ApiService } from '../models/ApiService.js';
 import {
     ADMIN_TAB_TITLES,
     DEFAULT_TRANSACTIONS_PAGE,
-    checkIsSysAdmin
+    checkIsSysAdmin,
+    parseAdminTabFromHash,
+    parsePolicySlugFromHash,
+    parseRoomIdFromHash
 } from './controllerUtils.js';
 import { useNavigationController } from './useNavigationController.js';
 import { useRealtimeSync } from './useRealtimeSync.js';
@@ -53,6 +56,14 @@ export function useHotelController() {
     const [historicalRevenue, setHistoricalRevenue] = useState(() => generateDefaultHistoricalRevenue());
     const [authToken, setAuthToken] = useState(null);
     const [currentUser, setCurrentUser] = useState(null);
+    const [isAuthResolved, setIsAuthResolved] = useState(false);
+    const [hasAdminBootIntent] = useState(() => {
+        if (typeof window === 'undefined') return false;
+        if (parseAdminTabFromHash()) return true;
+        const hasStaffHint = Boolean(StorageService.get(STORAGE_KEYS.ACTIVE_STAFF_ID, ''));
+        const hasLandingSubpageHash = Boolean(parseRoomIdFromHash() || parsePolicySlugFromHash());
+        return hasStaffHint && !hasLandingSubpageHash;
+    });
     const [lastSyncedAt, setLastSyncedAt] = useState(null);
     const [isSyncing, setIsSyncing] = useState(false);
     const [activeModal, setActiveModal] = useState(null);
@@ -73,6 +84,11 @@ export function useHotelController() {
     const authTokenRef = useRef(authToken);
     const savedRolesSnapshotRef = useRef(new Map());
     const authResolvedRef = useRef(false);
+    const markAuthResolved = () => {
+        authResolvedRef.current = true;
+        setIsAuthResolved(true);
+    };
+    const isAdminAuthPending = !isAuthResolved && hasAdminBootIntent;
     const roomsRef = useRef(rooms);
     const activeModalRef = useRef(activeModal);
     const pendingBookingPaymentRef = useRef(pendingBookingPayment);
@@ -207,7 +223,7 @@ export function useHotelController() {
 
     const auth = useAuthController({
         authTokenRef, setAuthToken, currentUserRef, setCurrentUser, setActiveStaffId,
-        authResolvedRef, activeModalRef, adminTabRef: nav.adminTabRef,
+        authResolvedRef, markAuthResolved, activeModalRef, adminTabRef: nav.adminTabRef,
         setViewMode: nav.setViewMode, setAdminTab: nav.setAdminTab,
         setSelectedRoomId: nav.setSelectedRoomId, setSelectedPolicySlug: nav.setSelectedPolicySlug,
         setLastSyncedAt, resetScopedUserData, resetRealtimeState: realtime.resetRealtimeState,
@@ -222,7 +238,7 @@ export function useHotelController() {
     });
 
     const atlas = useAtlasSync({
-        authToken, authTokenRef, currentUserRef, isSysAdminUser, authResolvedRef,
+        authToken, authTokenRef, currentUserRef, isSysAdminUser, authResolvedRef, markAuthResolved,
         setCurrentUser, setActiveStaffId, setRooms, setRoomsError, setBookings, setBookingsError,
         setRolesConfig, setRolesError, savedRolesSnapshotRef, setStaffUsers, setStaffError,
         setTransactions, setHistoricalRevenue, setFinancialSummary, setFinancialSummaryError,
@@ -316,7 +332,7 @@ export function useHotelController() {
         staffUsers, staffError, rolesConfig, rolesError, confirmDialog, isConfirmLoading, activeStaffId,
         transactions, financialSummary, financialSummaryError, transactionsPage, isLoadingTransactionsPage,
         isSavingPermissions: rbac.isSavingPermissions, dirtyRolesCount: rbac.dirtyRolesCount, historicalRevenue,
-        currentUser, isSysAdminUser, lastSyncedAt, isSyncing,
+        currentUser, isSysAdminUser, isAuthResolved, isAdminAuthPending, lastSyncedAt, isSyncing,
         notifications: realtime.notifications, unreadNotificationsCount: realtime.unreadNotificationsCount,
         isRealtimeConnected: realtime.isRealtimeConnected, bellShakeTick: realtime.bellShakeTick,
         viewMode: nav.viewMode, selectedRoomId: nav.selectedRoomId, selectedPolicySlug: nav.selectedPolicySlug,

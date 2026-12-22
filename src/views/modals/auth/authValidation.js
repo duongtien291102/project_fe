@@ -1,9 +1,18 @@
 import { validatePhone } from '../../../utils/phoneUtils.js';
+import {
+    EMAIL_REGEX,
+    CCCD_REGEX,
+    validateEmail,
+    validateHumanName,
+    validateCccd,
+    validateDob,
+    validateCccdDate,
+    validatePassword,
+} from '../../../utils/validationUtils.js';
 import { getAvatarInitials } from '../../../utils/avatarUtils.js';
 import { tr } from '../../../i18n/localeStore.js';
 
-export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-export const CCCD_REGEX = /^(\d{9}|\d{12})$/;
+export { EMAIL_REGEX, CCCD_REGEX };
 
 export function validateRegistrationFields(values) {
     const cleanName = values.fullName.trim();
@@ -16,36 +25,34 @@ export function validateRegistrationFields(values) {
     const cleanCccdPlace = values.cccdPlace.trim();
 
     const errors = {};
-    if (!cleanName) {
-        errors.fullName = tr('Vui lòng nhập họ và tên.', 'Please enter your full name.');
-    }
-    if (!phoneCheck.valid) {
-        errors.phone = phoneCheck.error;
-    }
-    if (!EMAIL_REGEX.test(cleanEmail)) {
-        errors.email = tr('Email không hợp lệ (VD: ten@domain.com).', 'Invalid email address (e.g. name@domain.com).');
-    }
-    if (!values.dob) {
-        errors.dob = tr('Vui lòng chọn ngày sinh.', 'Please select your date of birth.');
-    }
+    const nameErr = validateHumanName(cleanName, { required: true, min: 2, max: 100 });
+    if (nameErr) errors.fullName = nameErr;
+    if (!phoneCheck.valid) errors.phone = phoneCheck.error;
+    const emailErr = validateEmail(cleanEmail, { required: true });
+    if (emailErr) errors.email = emailErr;
+    const dobErr = validateDob(values.dob, { required: true, minAge: 14, maxAge: 120 });
+    if (dobErr) errors.dob = dobErr;
     if (!cleanNationality) {
         errors.nationality = tr('Vui lòng nhập quốc tịch.', 'Please enter your nationality.');
+    } else if (cleanNationality.length > 80) {
+        errors.nationality = tr('Quốc tịch tối đa 80 ký tự.', 'Nationality must be at most 80 characters.');
     }
     if (!cleanAddress) {
         errors.address = tr('Vui lòng nhập địa chỉ thường trú.', 'Please enter your address.');
+    } else if (cleanAddress.length > 255) {
+        errors.address = tr('Địa chỉ tối đa 255 ký tự.', 'Address must be at most 255 characters.');
     }
-    if (!CCCD_REGEX.test(cleanCccd)) {
-        errors.cccd = tr('Số CCCD/CMND phải gồm đúng 9 hoặc 12 chữ số.', 'ID number must be 9 or 12 digits.');
-    }
-    if (!values.cccdDate) {
-        errors.cccdDate = tr('Vui lòng chọn ngày cấp CCCD.', 'Please select the ID issue date.');
-    }
+    const cccdErr = validateCccd(cleanCccd, { required: true });
+    if (cccdErr) errors.cccd = cccdErr;
+    const cccdDateErr = validateCccdDate(values.cccdDate, { required: true, dob: values.dob });
+    if (cccdDateErr) errors.cccdDate = cccdDateErr;
     if (!cleanCccdPlace) {
         errors.cccdPlace = tr('Vui lòng nhập nơi cấp CCCD.', 'Please enter the place of issue.');
+    } else if (cleanCccdPlace.length > 150) {
+        errors.cccdPlace = tr('Nơi cấp CCCD tối đa 150 ký tự.', 'Place of issue must be at most 150 characters.');
     }
-    if (values.password.length < 8) {
-        errors.password = tr('Mật khẩu phải có tối thiểu 8 ký tự.', 'Password must be at least 8 characters.');
-    }
+    const passErr = validatePassword(values.password, { required: true, min: 8, max: 100 });
+    if (passErr) errors.password = passErr;
 
     return {
         errors,

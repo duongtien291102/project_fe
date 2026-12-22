@@ -7,10 +7,14 @@ import { MagnifyingGlass, WarningCircle } from '@phosphor-icons/react';
 import { Button } from '../../components/ui/index.js';
 import {
     addDaysIso,
-    formatDateVi,
     getLocalTodayIso,
     parseIsoYmd,
 } from '../../utils/dateUtils.js';
+import {
+    MAX_ADVANCE_DAYS,
+    MAX_BOOKING_NIGHTS,
+    validateBookingDates,
+} from '../../utils/validationUtils.js';
 import { useI18n } from '../../i18n/I18nContext.jsx';
 
 function isValidIsoYmd(isoStr) {
@@ -44,25 +48,13 @@ export default function HeroView({
     }, [searchParams.checkIn, searchParams.checkOut]);
 
     const validateDates = (inVal, outVal) => {
-        if (!inVal || !isValidIsoYmd(inVal)) {
-            return tx('Vui lòng chọn ngày nhận phòng hợp lệ.', 'Please select a valid check-in date.');
-        }
-        if (inVal < todayIso) {
-            return tx(
-                `Ngày nhận phòng không được ở trong quá khứ (tối thiểu từ ${formatDateVi(todayIso)}).`,
-                `Check-in date cannot be in the past (earliest: ${formatDateVi(todayIso)}).`
-            );
-        }
-        if (!outVal || !isValidIsoYmd(outVal)) {
-            return tx('Vui lòng chọn ngày trả phòng hợp lệ.', 'Please select a valid check-out date.');
-        }
-        if (outVal <= inVal) {
-            return tx(
-                'Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm.',
-                'Check-out date must be at least 1 night after check-in.'
-            );
-        }
-        return '';
+        const res = validateBookingDates(inVal, outVal, {
+            allowPast: false,
+            maxNights: MAX_BOOKING_NIGHTS,
+            maxAdvanceDays: MAX_ADVANCE_DAYS,
+            todayIso,
+        });
+        return res.checkInError || res.checkOutError || '';
     };
 
     const pushValidDates = (nextIn, nextOut) => {

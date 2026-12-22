@@ -62,6 +62,9 @@ export default function BookingModal({
     );
     const [customerNameError, setCustomerNameError] = useState('');
     const [phoneError, setPhoneError] = useState('');
+    const [cccdError, setCccdError] = useState('');
+    const [dobError, setDobError] = useState('');
+    const [roomError, setRoomError] = useState('');
     const [checkInError, setCheckInError] = useState('');
     const [dateError, setDateError] = useState('');
     const [conflictInfo, setConflictInfo] = useState(null);
@@ -123,6 +126,9 @@ export default function BookingModal({
         }
         setCustomerNameError('');
         setPhoneError('');
+        setCccdError('');
+        setDobError('');
+        setRoomError('');
         return () => {
             isSubmittingRef.current = false;
         };
@@ -232,21 +238,37 @@ export default function BookingModal({
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
         if (now - openedAtRef.current < 350 && !event.nativeEvent?.submitter) return;
 
+        const parsedGuests = Number(initialGuests);
+        const guestCount = Number.isFinite(parsedGuests) && parsedGuests > 0 ? parsedGuests : null;
+
+        let nextRoomError = '';
+        if (isWalkIn && (activeRoom.status === 'Bảo trì' || activeRoom.status === 'Đang thuê')) {
+            nextRoomError = tx(
+                'Không thể tạo đơn Walk-in cho phòng đang thuê hoặc đang bảo trì.',
+                'Cannot create a walk-in booking for an occupied or maintenance room.'
+            );
+        }
+
         const check = validateBookingSubmission({
             customerName,
             phone,
+            cccd,
+            dob,
             checkIn,
             checkOut,
-            isCheckInPast,
-            isCheckOutPast,
-            rawDiffDays,
+            todayStr,
+            guestCount,
+            maxGuests: activeRoom.maxGuests,
         });
         setCustomerNameError(check.customerNameError);
         setPhoneError(check.phoneError);
+        setCccdError(check.cccdError);
+        setDobError(check.dobError);
+        setRoomError(nextRoomError || check.guestCountError);
         setCheckInError(check.checkInError);
         setDateError(check.dateError);
 
-        if (check.hasError || !isDateRangeValid) {
+        if (check.hasError || nextRoomError || !isDateRangeValid) {
             window.requestAnimationFrame(() => {
                 formRef.current?.querySelector('[aria-invalid="true"]')?.focus();
             });
@@ -257,8 +279,6 @@ export default function BookingModal({
         if (breakfast) selectedAddons.push('Buffet Sáng Michelin');
         if (pickup) selectedAddons.push('Đưa Đón Sân Bay');
         if (spa) selectedAddons.push('Lotus Spa');
-        const parsedGuests = Number(initialGuests);
-        const guestCount = Number.isFinite(parsedGuests) && parsedGuests > 0 ? parsedGuests : null;
 
         isSubmittingRef.current = true;
         setIsSubmitting(true);
@@ -346,6 +366,7 @@ export default function BookingModal({
             <form
                 ref={formRef}
                 id={formId}
+                noValidate
                 onSubmit={handleSubmit}
                 onKeyDown={handleFormKeyDown}
                 className="flex flex-col gap-5 [@media(max-height:500px)]:gap-3.5"
@@ -403,7 +424,9 @@ export default function BookingModal({
                         setOverrideRoom(null);
                         setSelectedRoomId(id);
                         setConflictInfo(null);
+                        if (roomError) setRoomError('');
                     }}
+                    roomError={roomError}
                     initialGuests={initialGuests}
                     customerName={customerName}
                     onCustomerNameChange={(val) => {
@@ -418,9 +441,17 @@ export default function BookingModal({
                     }}
                     phoneError={phoneError}
                     cccd={cccd}
-                    onCccdChange={setCccd}
+                    onCccdChange={(val) => {
+                        setCccd(val);
+                        if (cccdError) setCccdError('');
+                    }}
+                    cccdError={cccdError}
                     dob={dob}
-                    onDobChange={setDob}
+                    onDobChange={(val) => {
+                        setDob(val);
+                        if (dobError) setDobError('');
+                    }}
+                    dobError={dobError}
                     todayStr={todayStr}
                     checkIn={checkIn}
                     onCheckInChange={(val) => handleDateFieldChange('checkIn', val)}

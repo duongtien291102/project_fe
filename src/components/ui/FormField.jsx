@@ -2,8 +2,12 @@ import React, { useId } from 'react';
 import { WarningCircle } from '@phosphor-icons/react';
 
 function getFieldControlClasses({ error = false, mono = false, className = '' } = {}) {
+    const hasCustomWidth = /\bw-(?:\[[^\]]+\]|\S+)/.test(className);
+    const hasCustomHorizontalPadding = /\b(?:px-|pl-|pr-)/.test(className);
     return [
-        'min-h-[44px] w-full rounded-control bg-surface border px-3.5 py-2.5 text-on-surface placeholder:text-on-surface-subtle',
+        'min-h-[44px] rounded-control bg-surface border py-2.5 text-on-surface placeholder:text-on-surface-subtle',
+        hasCustomWidth ? '' : 'w-full',
+        hasCustomHorizontalPadding ? '' : 'px-3.5',
         'transition-[border-color,box-shadow] duration-150 ease-state-change',
         'focus:outline-none focus:ring-2 focus:ring-offset-0',
         'disabled:bg-surface-recessed disabled:text-on-surface-subtle disabled:cursor-not-allowed',
@@ -119,6 +123,7 @@ export function FormField({
 
                 const nextProps = {
                     id: children.props.id || fieldId,
+                    required: children.props.required ?? required,
                     'aria-invalid': children.props['aria-invalid'] ?? (hasError ? 'true' : 'false'),
                     'aria-describedby': mergeDescribedBy(children.props['aria-describedby'], describedBy),
                 };

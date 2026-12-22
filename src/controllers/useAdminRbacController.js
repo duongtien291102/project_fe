@@ -87,22 +87,40 @@ export function useAdminRbacController({
         const resolvedRoleName = matchedRole ? matchedRole.name : canonicalRoleId;
 
         if (staffPayload.editId) {
-            setStaffUsers(prev => prev.map(s => (
-                s.id === staffPayload.editId
-                    ? {
-                        ...s,
-                        username: staffPayload.username || s.username,
-                        name: staffPayload.name,
-                        fullName: staffPayload.name,
-                        email: staffPayload.email,
-                        phone: staffPayload.phone,
-                        roleId: canonicalRoleId,
-                        roleName: resolvedRoleName,
-                        status: staffPayload.status,
-                        active: staffPayload.status === 'active'
-                    }
-                    : s
-            )));
+            const saved = await ApiService.saveStaff({
+                id: staffPayload.editId,
+                username: staffPayload.username,
+                name: staffPayload.name,
+                fullName: staffPayload.name,
+                email: staffPayload.email,
+                phone: staffPayload.phone,
+                roleId: canonicalRoleId,
+                roleName: resolvedRoleName,
+                status: staffPayload.status,
+                active: staffPayload.status === 'active',
+                ...(staffPayload.password ? { password: staffPayload.password } : {})
+            });
+            if (!saved) {
+                addToast(
+                    tr('Cập nhật nhân sự thất bại', 'Staff update failed'),
+                    tr('Không thể cập nhật thông tin nhân sự trên máy chủ. Vui lòng kiểm tra lại dữ liệu.', 'Could not update staff account on the server. Please check the details.'),
+                    'danger'
+                );
+                return { ok: false };
+            }
+            const nextStaffRecord = saved.id ? saved : {
+                id: staffPayload.editId,
+                username: staffPayload.username,
+                name: staffPayload.name,
+                fullName: staffPayload.name,
+                email: staffPayload.email,
+                phone: staffPayload.phone,
+                roleId: canonicalRoleId,
+                roleName: resolvedRoleName,
+                status: staffPayload.status,
+                active: staffPayload.status === 'active'
+            };
+            setStaffUsers(prev => prev.map(s => (s.id === staffPayload.editId ? { ...s, ...nextStaffRecord } : s)));
             if (currentUser && (currentUser.staffId === staffPayload.editId || currentUser.id === staffPayload.editId || currentUser.email === staffPayload.email)) {
                 if (staffPayload.status === 'locked') {
                     clearLocalAuthState();
@@ -123,27 +141,13 @@ export function useAdminRbacController({
                     }));
                 }
             }
-            const saved = await ApiService.saveStaff({
-                id: staffPayload.editId,
-                username: staffPayload.username,
-                name: staffPayload.name,
-                fullName: staffPayload.name,
-                email: staffPayload.email,
-                phone: staffPayload.phone,
-                roleId: canonicalRoleId,
-                roleName: resolvedRoleName,
-                status: staffPayload.status,
-                active: staffPayload.status === 'active',
-                ...(staffPayload.password ? { password: staffPayload.password } : {})
-            });
-            if (saved && saved.id) {
-                setStaffUsers(prev => prev.map(s => (s.id === saved.id ? saved : s)));
-            }
             addToast(
                 tr('Cập nhật nhân sự', 'Staff updated'),
                 tr(`Đã cập nhật thông tin cho ${staffPayload.name}.`, `Updated details for ${staffPayload.name}.`),
                 'success'
             );
+            closeModal();
+            return { ok: true, data: nextStaffRecord };
         } else {
             const saved = await ApiService.saveStaff({
                 id: generateUniqueId('NV'),

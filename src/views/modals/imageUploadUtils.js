@@ -17,6 +17,12 @@ function validateImageFile(file) {
     if (!file) {
         return { ok: false, error: tr('Chưa chọn tệp ảnh.', 'No image file selected.') };
     }
+    if (file.size === 0) {
+        return {
+            ok: false,
+            error: tr('Tệp ảnh rỗng hoặc bị lỗi. Vui lòng chọn tệp khác.', 'Image file is empty or corrupted. Please choose another file.'),
+        };
+    }
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
         return {
             ok: false,

@@ -4,6 +4,7 @@ import {
     CccdUploadSlot,
     FormField,
     FormSelect,
+    PhoneInputField,
 } from '../../../components/ui/index.js';
 import { useI18n } from '../../../i18n/I18nContext.jsx';
 
@@ -64,6 +65,7 @@ export function ProfileFormSections({
                         error={fieldErrors.name}
                         inputProps={{
                             type: 'text',
+                            maxLength: 100,
                             value: name,
                             onChange: (e) => {
                                 onNameChange(e.target.value);
@@ -71,20 +73,16 @@ export function ProfileFormSections({
                             },
                         }}
                     />
-                    <FormField
+                    <PhoneInputField
                         label={tx('Số điện thoại', 'Phone number')}
                         required
-                        mono
                         error={fieldErrors.phone}
-                        inputProps={{
-                            type: 'tel',
-                            placeholder: '0901234567 / +84 912 345 678',
-                            autoComplete: 'tel',
-                            value: phone,
-                            onChange: (e) => {
-                                onPhoneChange(e.target.value);
-                                clearFieldError('phone');
-                            },
+                        value={phone}
+                        autoComplete="tel-national"
+                        placeholder="0987612345"
+                        onChange={(nextVal) => {
+                            onPhoneChange(nextVal);
+                            clearFieldError('phone');
                         }}
                     />
                 </div>
@@ -104,10 +102,15 @@ export function ProfileFormSections({
                     <FormField
                         label={tx('Ngày sinh', 'Date of birth')}
                         mono
+                        error={fieldErrors.dob}
                         inputProps={{
                             type: 'date',
+                            max: new Date().toISOString().slice(0, 10),
                             value: dob,
-                            onChange: (e) => onDobChange(e.target.value),
+                            onChange: (e) => {
+                                onDobChange(e.target.value);
+                                clearFieldError('dob');
+                            },
                         }}
                     />
                     <FormField label={tx('Giới tính', 'Gender')}>
@@ -124,11 +127,16 @@ export function ProfileFormSections({
 
                 <FormField
                     label={tx('Địa chỉ thường trú', 'Permanent address')}
+                    error={fieldErrors.address}
                     inputProps={{
                         type: 'text',
+                        maxLength: 255,
                         placeholder: tx('Nhập địa chỉ thường trú', 'Enter address'),
                         value: address,
-                        onChange: (e) => onAddressChange(e.target.value),
+                        onChange: (e) => {
+                            onAddressChange(e.target.value);
+                            clearFieldError('address');
+                        },
                     }}
                 />
             </section>
@@ -149,14 +157,14 @@ export function ProfileFormSections({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <FormField
-                        label={tx('Số CCCD / CMND (9 hoặc 12 số)', 'ID / Passport No. (9 or 12 digits)')}
+                        label={tx('Số CCCD / CMND (9 hoặc 12 số)', 'National ID (9 or 12 digits)')}
                         required
                         mono
                         error={fieldErrors.cccd}
                         inputClassName="font-semibold tracking-[0.04em]"
                         inputProps={{
                             type: 'text',
-                            maxLength: 15,
+                            maxLength: 12,
                             value: cccd,
                             onChange: (e) => {
                                 onCccdChange(e.target.value);
@@ -171,6 +179,7 @@ export function ProfileFormSections({
                         error={fieldErrors.cccdDate}
                         inputProps={{
                             type: 'date',
+                            max: new Date().toISOString().slice(0, 10),
                             value: cccdDate,
                             onChange: (e) => {
                                 onCccdDateChange(e.target.value);
@@ -184,6 +193,7 @@ export function ProfileFormSections({
                         error={fieldErrors.cccdPlace}
                         inputProps={{
                             type: 'text',
+                            maxLength: 150,
                             value: cccdPlace,
                             onChange: (e) => {
                                 onCccdPlaceChange(e.target.value);

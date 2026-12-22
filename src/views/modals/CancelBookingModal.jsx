@@ -1,8 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Bank, Info, WarningCircle, XCircle } from '@phosphor-icons/react';
 import { ApiService } from '../../models/ApiService.js';
 import { formatVND } from '../../models/TransactionModel.js';
 import { formatDateVi } from '../../utils/dateUtils.js';
+import {
+    validateVndAmount,
+    validateBankDetails,
+    focusFirstInvalidField,
+} from '../../utils/validationUtils.js';
 import {
     Button,
     FormField,
@@ -22,6 +27,7 @@ export default function CancelBookingModal({
     onConfirmCancel,
 }) {
     const { tx } = useI18n();
+    const formRef = useRef(null);
     const [preview, setPreview] = useState(null);
     const [isLoadingPreview, setIsLoadingPreview] = useState(true);
     const [reason, setReason] = useState('');
@@ -32,8 +38,18 @@ export default function CancelBookingModal({
     const [waiveFee, setWaiveFee] = useState(false);
     const [overrideFeeInput, setOverrideFeeInput] = useState('');
     const [overrideReason, setOverrideReason] = useState('');
+    const [fieldErrors, setFieldErrors] = useState({});
     const [errorMsg, setErrorMsg] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const clearFieldError = (field) => {
+        if (!fieldErrors[field]) return;
+        setFieldErrors((prev) => {
+            const next = { ...prev };
+            delete next[field];
+            return next;
+        });
+    };
 
     useEffect(() => {
         if (!booking?.id) return undefined;
@@ -75,16 +91,44 @@ export default function CancelBookingModal({
         e.preventDefault();
         if (isSubmitting) return;
         setErrorMsg('');
+        const nextErrors = {};
 
-        if (needsBankDetails && (!bankName.trim() || !bankAccountNo.trim() || !bankAccountName.trim())) {
-            setErrorMsg(tx('Vui lòng điền đầy đủ thông tin tài khoản ngân hàng nhận hoàn tiền.', 'Please complete the refund bank account details.'));
-            return;
-        }
         const hasOverride = canOverrideFee && isStaff && (waiveFee || overrideFeeInput !== '');
-        if (hasOverride && !overrideReason.trim()) {
-            setErrorMsg(tx('Vui lòng nhập lý do miễn/điều chỉnh phí hủy.', 'Please provide a reason for the fee override.'));
+        if (canOverrideFee && isStaff && !waiveFee && overrideFeeInput !== '') {
+            const feeErr = validateVndAmount(overrideFeeInput, {
+                required: true,
+                allowZero: true,
+                min: 0,
+                max: Math.max(0, Math.round(paidAmount)),
+                labelVi: 'phí hủy tùy chỉnh',
+                labelEn: 'custom cancellation fee',
+            });
+            if (feeErr) nextErrors.overrideFeeInput = feeErr;
+        }
+        if (hasOverride) {
+            const trimmedOverride = overrideReason.trim();
+            if (!trimmedOverride) {
+                nextErrors.overrideReason = tx('Vui lòng nhập lý do miễn/điều chỉnh phí hủy.', 'Please provide a reason for the fee override.');
+            } else if (trimmedOverride.length < 3 || trimmedOverride.length > 500) {
+                nextErrors.overrideReason = tx('Lý do điều chỉnh phí phải từ 3 đến 500 ký tự.', 'Override reason must be between 3 and 500 characters.');
+            }
+        }
+        if (needsBankDetails) {
+            Object.assign(
+                nextErrors,
+                validateBankDetails({ bankName, bankAccountNo, bankAccountName }, { required: true })
+            );
+        }
+        if (reason.trim().length > 500) {
+            nextErrors.reason = tx('Lý do hủy đơn tối đa 500 ký tự.', 'Cancellation reason must be at most 500 characters.');
+        }
+
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            focusFirstInvalidField(formRef.current);
             return;
         }
+        setFieldErrors({});
 
         setIsSubmitting(true);
         try {
@@ -138,7 +182,7 @@ export default function CancelBookingModal({
                 </div>
             }
         >
-            <form id="cancelBookingPolicyForm" onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form ref={formRef} id="cancelBookingPolicyForm" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
                 <div className="bg-canvas border border-hairline rounded-card p-3.5 flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <p className="font-body text-body-sm font-medium text-on-surface">
@@ -200,22 +244,36 @@ export default function CancelBookingModal({
                             <span>{tx('Miễn 100% phí hủy (Ngoại lệ / Force Majeure)', 'Waive 100% fee (Force Majeure / VIP)')}</span>
                         </label>
                         {!waiveFee && (
-                            <FormField label={tx('Hoặc nhập phí phạt tùy chỉnh (VND)', 'Or custom penalty fee (VND)')}>
+                            <FormField
+                                label={tx('Hoặc nhập phí phạt tùy chỉnh (VND)', 'Or custom penalty fee (VND)')}
+                                error={fieldErrors.overrideFeeInput}
+                            >
                                 <FormInput
                                     type="number"
                                     min="0"
                                     max={paidAmount}
                                     value={overrideFeeInput}
-                                    onChange={(e) => setOverrideFeeInput(e.target.value)}
+                                    onChange={(e) => {
+                                        setOverrideFeeInput(e.target.value);
+                                        clearFieldError('overrideFeeInput');
+                                    }}
                                     placeholder={String(basePenalty)}
                                 />
                             </FormField>
                         )}
                         {(waiveFee || overrideFeeInput !== '') && (
-                            <FormField label={tx('Lý do điều chỉnh phí (bắt buộc lưu Audit)', 'Override reason (required)')} required>
+                            <FormField
+                                label={tx('Lý do điều chỉnh phí (bắt buộc lưu Audit)', 'Override reason (required)')}
+                                required
+                                error={fieldErrors.overrideReason}
+                            >
                                 <FormInput
+                                    maxLength={500}
                                     value={overrideReason}
-                                    onChange={(e) => setOverrideReason(e.target.value)}
+                                    onChange={(e) => {
+                                        setOverrideReason(e.target.value);
+                                        clearFieldError('overrideReason');
+                                    }}
                                     placeholder={tx('VD: Khách nhập viện có giấy xác nhận...', 'e.g. Medical emergency verified...')}
                                 />
                             </FormField>
@@ -264,25 +322,37 @@ export default function CancelBookingModal({
                             <Bank size={16} weight="regular" className="text-primary" aria-hidden="true" />
                             <span>{tx('Tài khoản ngân hàng nhận hoàn tiền', 'Destination bank account')}</span>
                         </div>
-                        <FormField label={tx('Ngân hàng', 'Bank name')} required>
+                        <FormField label={tx('Ngân hàng', 'Bank name')} required error={fieldErrors.bankName}>
                             <FormInput
+                                maxLength={100}
                                 value={bankName}
-                                onChange={(e) => setBankName(e.target.value)}
+                                onChange={(e) => {
+                                    setBankName(e.target.value);
+                                    clearFieldError('bankName');
+                                }}
                                 placeholder="VD: MB Bank, Vietcombank, Techcombank..."
                             />
                         </FormField>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <FormField label={tx('Số tài khoản', 'Account number')} required>
+                            <FormField label={tx('Số tài khoản', 'Account number')} required error={fieldErrors.bankAccountNo}>
                                 <FormInput
+                                    maxLength={30}
                                     value={bankAccountNo}
-                                    onChange={(e) => setBankAccountNo(e.target.value)}
+                                    onChange={(e) => {
+                                        setBankAccountNo(e.target.value);
+                                        clearFieldError('bankAccountNo');
+                                    }}
                                     placeholder="0123456789"
                                 />
                             </FormField>
-                            <FormField label={tx('Tên chủ tài khoản', 'Account holder')} required>
+                            <FormField label={tx('Tên chủ tài khoản', 'Account holder')} required error={fieldErrors.bankAccountName}>
                                 <FormInput
+                                    maxLength={100}
                                     value={bankAccountName}
-                                    onChange={(e) => setBankAccountName(e.target.value)}
+                                    onChange={(e) => {
+                                        setBankAccountName(e.target.value);
+                                        clearFieldError('bankAccountName');
+                                    }}
                                     placeholder="NGUYEN VAN A"
                                 />
                             </FormField>
@@ -290,10 +360,14 @@ export default function CancelBookingModal({
                     </div>
                 )}
 
-                <FormField label={tx('Lý do hủy đơn', 'Cancellation reason')}>
+                <FormField label={tx('Lý do hủy đơn', 'Cancellation reason')} error={fieldErrors.reason}>
                     <FormInput
+                        maxLength={500}
                         value={reason}
-                        onChange={(e) => setReason(e.target.value)}
+                        onChange={(e) => {
+                            setReason(e.target.value);
+                            clearFieldError('reason');
+                        }}
                         placeholder={tx('VD: Thay đổi lịch trình công tác...', 'e.g. Travel plans changed...')}
                     />
                 </FormField>

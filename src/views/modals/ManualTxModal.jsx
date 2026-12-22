@@ -1,6 +1,12 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import { Receipt } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
+import {
+    MAX_TX_AMOUNT_VND,
+    validateHumanName,
+    validateVndAmount,
+    focusFirstInvalidField,
+} from '../../utils/validationUtils.js';
 import {
     Button,
     FormField,
@@ -27,6 +33,7 @@ export default function ManualTxModal({
 }) {
     const { locale, tx } = useI18n();
     const formId = useId();
+    const formRef = useRef(null);
     const [customer, setCustomer] = useState('');
     const [amount, setAmount] = useState('');
     const [method, setMethod] = useState('VietQR');
@@ -55,8 +62,8 @@ export default function ManualTxModal({
     }, [bookings]);
 
     const trimmedAmount = String(amount || '').trim();
-    const parsedAmount = trimmedAmount ? Number(trimmedAmount) : Number.NaN;
-    const isValidAmount = Number.isFinite(parsedAmount) && parsedAmount > 0 && Number.isInteger(parsedAmount);
+    const parsedAmount = /^\d+$/.test(trimmedAmount) ? Number(trimmedAmount) : Number.NaN;
+    const isValidAmount = Number.isFinite(parsedAmount) && parsedAmount > 0 && parsedAmount <= MAX_TX_AMOUNT_VND && Number.isInteger(parsedAmount);
 
     const clearError = (field) => {
         if (!errors[field]) return;
@@ -87,19 +94,32 @@ export default function ManualTxModal({
         e.preventDefault();
         if (isSubmitting) return;
         const nextErrors = {};
-
-        if (!customer.trim()) {
-            nextErrors.customer = tx('Vui lòng nhập tên khách hàng.', 'Please enter the guest name.');
-        }
-        if (!isValidAmount) {
-            nextErrors.amount = tx('Vui lòng nhập số tiền thu nguyên dương hợp lệ lớn hơn 0.', 'Please enter a valid positive whole amount.');
-        }
-        if (!reason.trim()) {
+        const customerErr = validateHumanName(customer, {
+            required: true,
+            min: 2,
+            max: 120,
+            labelVi: 'tên khách hàng',
+            labelEn: 'guest name',
+        });
+        if (customerErr) nextErrors.customer = customerErr;
+        const amountErr = validateVndAmount(trimmedAmount, {
+            required: true,
+            min: 1,
+            max: MAX_TX_AMOUNT_VND,
+            labelVi: 'số tiền thu',
+            labelEn: 'amount',
+        });
+        if (amountErr) nextErrors.amount = amountErr;
+        const trimmedReason = reason.trim();
+        if (!trimmedReason) {
             nextErrors.reason = tx('Vui lòng nhập lý do hoặc nội dung thu tiền.', 'Please enter a reason or description.');
+        } else if (trimmedReason.length < 3 || trimmedReason.length > 300) {
+            nextErrors.reason = tx('Nội dung thu tiền phải từ 3 đến 300 ký tự.', 'Description must be between 3 and 300 characters.');
         }
 
         if (Object.keys(nextErrors).length > 0) {
             setErrors(nextErrors);
+            focusFirstInvalidField(formRef.current);
             return;
         }
 
@@ -153,6 +173,7 @@ export default function ManualTxModal({
             footer={footer}
         >
             <form
+                ref={formRef}
                 id={formId}
                 onSubmit={handleSubmit}
                 noValidate
@@ -200,6 +221,7 @@ export default function ManualTxModal({
                 >
                     <FormInput
                         type="text"
+                        maxLength={120}
                         data-autofocus="true"
                         placeholder={tx('VD: Khách VIP Trịnh Thăng Bình', 'e.g. Alex Nguyen')}
                         value={customer}
@@ -231,6 +253,7 @@ export default function ManualTxModal({
                             type="number"
                             mono
                             min="1"
+                            max={MAX_TX_AMOUNT_VND}
                             step="50000"
                             placeholder={tx('VD: 1500000', 'e.g. 1500000')}
                             value={amount}
@@ -260,6 +283,7 @@ export default function ManualTxModal({
                 >
                     <FormInput
                         type="text"
+                        maxLength={300}
                         placeholder={
                             category === 'SERVICE'
                                 ? tx('VD: Minibar nước uống, giặt ủi, Spa...', 'e.g. Minibar drinks, laundry, Spa...')

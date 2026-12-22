@@ -15,12 +15,16 @@ import {
 } from '../../components/ui/index.js';
 import { handleImageInputChange } from './imageUploadUtils.js';
 import { validatePhone } from '../../utils/phoneUtils.js';
+import {
+    validateHumanName,
+    validateCccd,
+    validateDob,
+    validateCccdDate,
+    focusFirstInvalidField,
+} from '../../utils/validationUtils.js';
 import { getAvatarInitials } from '../../utils/avatarUtils.js';
 import { ProfileFormSections } from './profile/ProfileFormSections.jsx';
 import { useI18n } from '../../i18n/I18nContext.jsx';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const CCCD_REGEX = /^(\d{9}|\d{12})$/;
 
 export default function CustomerProfileModal({
     isOpen = true,
@@ -185,36 +189,32 @@ export default function CustomerProfileModal({
         const cleanName = name.trim();
         const phoneCheck = validatePhone(phone);
         const cleanPhone = phoneCheck.normalized;
-        const cleanEmail = String(email || '').trim();
         const cleanCccd = cccd.trim();
         const cleanCccdPlace = cccdPlace.trim();
+        const cleanAddress = address.trim();
 
         const nextErrors = {};
-        if (!cleanName) {
-            nextErrors.name = tx('Vui lòng nhập họ và tên.', 'Please enter your full name.');
+        const nameErr = validateHumanName(cleanName, { required: true, min: 2, max: 100 });
+        if (nameErr) nextErrors.name = nameErr;
+        if (!phoneCheck.valid) nextErrors.phone = phoneCheck.error;
+        const dobErr = validateDob(dob, { required: false, minAge: 14, maxAge: 120 });
+        if (dobErr) nextErrors.dob = dobErr;
+        if (cleanAddress.length > 255) {
+            nextErrors.address = tx('Địa chỉ tối đa 255 ký tự.', 'Address must be at most 255 characters.');
         }
-        if (!phoneCheck.valid) {
-            nextErrors.phone = phoneCheck.error;
-        }
-        if (cleanEmail && !EMAIL_REGEX.test(cleanEmail)) {
-            nextErrors.email = tx('Email không hợp lệ.', 'Invalid email address.');
-        }
-        if (!CCCD_REGEX.test(cleanCccd)) {
-            nextErrors.cccd = tx('Số CCCD/CMND phải gồm đúng 9 hoặc 12 chữ số.', 'ID number must be 9 or 12 digits.');
-        }
-        if (!cccdDate) {
-            nextErrors.cccdDate = tx('Vui lòng chọn ngày cấp CCCD.', 'Please select ID issue date.');
-        }
+        const cccdErr = validateCccd(cleanCccd, { required: true });
+        if (cccdErr) nextErrors.cccd = cccdErr;
+        const cccdDateErr = validateCccdDate(cccdDate, { required: true, dob });
+        if (cccdDateErr) nextErrors.cccdDate = cccdDateErr;
         if (!cleanCccdPlace) {
             nextErrors.cccdPlace = tx('Vui lòng nhập nơi cấp CCCD.', 'Please enter place of issue.');
+        } else if (cleanCccdPlace.length > 150) {
+            nextErrors.cccdPlace = tx('Nơi cấp CCCD tối đa 150 ký tự.', 'Place of issue must be at most 150 characters.');
         }
 
         if (Object.keys(nextErrors).length > 0) {
             setFieldErrors(nextErrors);
-            window.requestAnimationFrame(() => {
-                const firstInvalid = formRef.current?.querySelector('[aria-invalid="true"]');
-                firstInvalid?.focus();
-            });
+            focusFirstInvalidField(formRef.current);
             return;
         }
         setFieldErrors({});
@@ -227,7 +227,7 @@ export default function CustomerProfileModal({
                 phone: cleanPhone,
                 dob,
                 gender,
-                address: address.trim(),
+                address: cleanAddress,
                 cccd: cleanCccd,
                 cccdDate,
                 cccdPlace: cleanCccdPlace,

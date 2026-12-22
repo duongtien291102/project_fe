@@ -14,6 +14,7 @@ import {
     FormField,
     FormInput,
     FormSelect,
+    PhoneInputField,
 } from '../../../components/ui/index.js';
 import { handleImageInputChange } from '../imageUploadUtils.js';
 import { buildRegistrationPayload, validateRegistrationFields } from './authValidation.js';
@@ -135,6 +136,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         error={fieldErrors.fullName}
                         inputProps={{
                             type: 'text',
+                            maxLength: 100,
                             placeholder: tx('Nguyễn Văn An', 'John Doe'),
                             autoComplete: 'name',
                             value: regFullName,
@@ -145,20 +147,16 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                             'data-autofocus': true,
                         }}
                     />
-                    <FormField
+                    <PhoneInputField
                         label={tx('Số điện thoại', 'Phone number')}
                         required
-                        mono
                         error={fieldErrors.phone}
-                        inputProps={{
-                            type: 'tel',
-                            placeholder: tx('0901234567 hoặc +84 912 345 678', '0901234567 or +84 912 345 678'),
-                            autoComplete: 'tel',
-                            value: regPhone,
-                            onChange: (e) => {
-                                setRegPhone(e.target.value);
-                                clearFieldError('phone');
-                            },
+                        value={regPhone}
+                        autoComplete="tel-national"
+                        placeholder="0987612345"
+                        onChange={(nextVal) => {
+                            setRegPhone(nextVal);
+                            clearFieldError('phone');
                         }}
                     />
                 </div>
@@ -170,6 +168,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         error={fieldErrors.email}
                         inputProps={{
                             type: 'email',
+                            maxLength: 150,
                             placeholder: 'an.nguyen@email.com',
                             autoComplete: 'email',
                             value: regEmail,
@@ -186,6 +185,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         error={fieldErrors.dob}
                         inputProps={{
                             type: 'date',
+                            max: new Date().toISOString().slice(0, 10),
                             value: regDob,
                             onChange: (e) => {
                                 setRegDob(e.target.value);
@@ -212,6 +212,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         error={fieldErrors.nationality}
                         inputProps={{
                             type: 'text',
+                            maxLength: 80,
                             value: regNationality,
                             onChange: (e) => {
                                 setRegNationality(e.target.value);
@@ -225,6 +226,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         error={fieldErrors.address}
                         inputProps={{
                             type: 'text',
+                            maxLength: 255,
                             placeholder: tx('Quận 1, TP. Hồ Chí Minh', 'District 1, Ho Chi Minh City'),
                             autoComplete: 'street-address',
                             value: regAddress,
@@ -253,7 +255,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <FormField
-                        label={tx('Số CCCD / CMND (9 hoặc 12 số)', 'ID / Passport No. (9 or 12 digits)')}
+                        label={tx('Số CCCD / CMND (9 hoặc 12 số)', 'National ID (9 or 12 digits)')}
                         required
                         mono
                         error={fieldErrors.cccd}
@@ -261,7 +263,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         inputProps={{
                             type: 'text',
                             placeholder: '079095001234',
-                            maxLength: 15,
+                            maxLength: 12,
                             value: regCccdNumber,
                             onChange: (e) => {
                                 setRegCccdNumber(e.target.value);
@@ -276,6 +278,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         error={fieldErrors.cccdDate}
                         inputProps={{
                             type: 'date',
+                            max: new Date().toISOString().slice(0, 10),
                             value: regCccdDate,
                             onChange: (e) => {
                                 setRegCccdDate(e.target.value);
@@ -289,6 +292,7 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                         error={fieldErrors.cccdPlace}
                         inputProps={{
                             type: 'text',
+                            maxLength: 150,
                             placeholder: tx('Cục CS QLHC về TTXH', 'Issuing Authority'),
                             value: regCccdPlace,
                             onChange: (e) => {
@@ -361,14 +365,17 @@ export function RegisterForm({ isSubmitting, onSubmit }) {
                             type={showRegPassword ? 'text' : 'password'}
                             required
                             minLength={8}
+                            maxLength={100}
                             autoComplete="new-password"
                             placeholder={tx('Nhập mật khẩu an toàn (tối thiểu 8 ký tự)', 'Enter a strong password (min 8 characters)')}
                             error={Boolean(fieldErrors.password)}
+                            aria-invalid={fieldErrors.password ? 'true' : 'false'}
+                            aria-describedby={fieldErrors.password ? `${regPassId}-error` : undefined}
                             value={regPassword}
                             onChange={(e) => {
                                 const val = e.target.value;
                                 setRegPassword(val);
-                                if (fieldErrors.password && val.length >= 8) {
+                                if (fieldErrors.password && val.trim().length >= 8) {
                                     clearFieldError('password');
                                 }
                             }}

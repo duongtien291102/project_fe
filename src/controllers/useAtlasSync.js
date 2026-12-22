@@ -26,6 +26,7 @@ export function useAtlasSync({
     currentUserRef,
     isSysAdminUser,
     authResolvedRef,
+    markAuthResolved,
     setCurrentUser,
     setActiveStaffId,
     setRooms,
@@ -67,6 +68,14 @@ export function useAtlasSync({
     const pendingSyncAfterFlightRef = useRef(false);
     const txPageAbortRef = useRef(null);
 
+    const resolveAuth = () => {
+        if (typeof markAuthResolved === 'function') {
+            markAuthResolved();
+        } else {
+            authResolvedRef.current = true;
+        }
+    };
+
     useEffect(() => () => {
         if (txPageAbortRef.current) txPageAbortRef.current.abort();
     }, []);
@@ -101,7 +110,7 @@ export function useAtlasSync({
                     StorageService.get(STORAGE_KEYS.ACTIVE_STAFF_ID, '')
                 );
                 if (!token && !hasSessionHint) {
-                    authResolvedRef.current = true;
+                    resolveAuth();
                     if (typeof window !== 'undefined' && parseAdminTabFromHash()) {
                         window.history.replaceState(null, '', getCleanLandingUrl());
                     }
@@ -111,7 +120,6 @@ export function useAtlasSync({
                 const meRes = await ApiService.getMe(token, { skipUnauthorized: !currentUserRef.current });
                 if (meRes) {
                     if (meRes.ok && meRes.data) {
-                        authResolvedRef.current = true;
                         StorageService.set(SESSION_HINT_KEY, true);
                         effectiveUser = normalizeAuthUser(meRes.data);
                         setCurrentUser(effectiveUser);
@@ -137,8 +145,9 @@ export function useAtlasSync({
                             setViewMode('landing');
                             window.history.replaceState(null, '', getCleanLandingUrl());
                         }
+                        resolveAuth();
                     } else if (meRes.status === 401 || meRes.status === 403) {
-                        authResolvedRef.current = true;
+                        resolveAuth();
                         clearLocalAuthState();
                         await loadPublicRooms(dbRoomsPromise);
                         return;
@@ -147,7 +156,7 @@ export function useAtlasSync({
             }
 
             if (!effectiveUser) {
-                authResolvedRef.current = true;
+                resolveAuth();
                 if (typeof window !== 'undefined' && parseAdminTabFromHash()) {
                     window.history.replaceState(null, '', getCleanLandingUrl());
                 }
@@ -228,6 +237,9 @@ export function useAtlasSync({
             if (currentUserRef.current) setBookingsError(true);
             if (import.meta.env.DEV) console.warn('[useHotelController] Lỗi nạp dữ liệu:', err);
         } finally {
+            if (!authResolvedRef.current) {
+                resolveAuth();
+            }
             setIsSyncing(false);
             isSyncInFlightRef.current = false;
             if (pendingSyncAfterFlightRef.current) {

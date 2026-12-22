@@ -25,6 +25,7 @@ import FooterView from './views/landing/FooterView.jsx';
 
 import AdminSidebarView from './views/admin/AdminSidebarView.jsx';
 import AdminTopbarView from './views/admin/AdminTopbarView.jsx';
+import AdminBootSkeletonView from './views/admin/AdminBootSkeletonView.jsx';
 import DashboardView from './views/admin/DashboardView.jsx';
 import RoomsView from './views/admin/RoomsView.jsx';
 import BookingsView from './views/admin/BookingsView.jsx';
@@ -98,7 +99,9 @@ export default function App() {
         <div className="grand-hotel-react-app min-h-[100dvh] bg-canvas text-on-surface">
             <ToastView toasts={ctrl.toasts} />
 
-            {!isAdminView ? (
+            {ctrl.isAdminAuthPending && !isAdminView ? (
+                <AdminBootSkeletonView title={translateAdminTabTitle(ctrl.adminTab, locale)} />
+            ) : !isAdminView ? (
                 <div id="landing-view" className="min-h-[100dvh] flex flex-col bg-canvas text-on-surface">
                     <NavbarView
                         currentUser={ctrl.currentUser}
@@ -380,6 +383,7 @@ export default function App() {
                 transactions={ctrl.transactions}
                 rooms={ctrl.rooms}
                 rolesConfig={ctrl.rolesConfig}
+                staffUsers={ctrl.staffUsers}
                 checkPermission={ctrl.checkPermission}
                 isSysAdminUser={ctrl.isSysAdminUser}
                 addToast={ctrl.addToast}

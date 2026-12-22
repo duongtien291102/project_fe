@@ -28,6 +28,7 @@ export function useAuthController({
     setCurrentUser,
     setActiveStaffId,
     authResolvedRef,
+    markAuthResolved,
     activeModalRef,
     adminTabRef,
     setViewMode,
@@ -46,6 +47,14 @@ export function useAuthController({
     const authSyncChannelRef = useRef(null);
     const processedSyncEventsRef = useRef(new Set());
     const lastUnauthorizedAtRef = useRef(0);
+
+    const resolveAuth = () => {
+        if (typeof markAuthResolved === 'function') {
+            markAuthResolved();
+        } else {
+            authResolvedRef.current = true;
+        }
+    };
 
     const clearLocalAuthState = () => {
         currentUserRef.current = null;
@@ -137,6 +146,7 @@ export function useAuthController({
                     StorageService.set(SESSION_HINT_KEY, true);
                     currentUserRef.current = nextUser;
                     setCurrentUser(nextUser);
+                    resolveAuth();
 
                     if (prevUser && prevUser.id !== nextUser.id) {
                         resetScopedUserData({ includeRoomsAndDialog: false });
@@ -280,7 +290,7 @@ export function useAuthController({
         }
 
         const userObj = normalizeAuthUser(res.data);
-        authResolvedRef.current = true;
+        resolveAuth();
         StorageService.set(SESSION_HINT_KEY, true);
         setAuthToken(res.data.token);
         setCurrentUser(userObj);
@@ -360,6 +370,7 @@ export function useAuthController({
 
         const userObj = normalizeAuthUser(res.data);
         StorageService.set(SESSION_HINT_KEY, true);
+        resolveAuth();
         setAuthToken(res.data.token);
         setCurrentUser(userObj);
         setActiveStaffId('');

@@ -14,3 +14,4 @@ export { ConfirmDialog } from './ConfirmDialog.jsx';
 export { RoomAvailabilityCalendar } from './RoomAvailabilityCalendar.jsx';
 export { CccdUploadSlot } from './CccdUploadSlot.jsx';
 export { LanguageSwitcher } from './LanguageSwitcher.jsx';
+export { PhoneInputField } from './PhoneInputField.jsx';

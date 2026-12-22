@@ -7,6 +7,7 @@ import {
     QrCode,
 } from '@phosphor-icons/react';
 import { HOTEL_BANK_CONFIG, formatVND } from '../../../models/TransactionModel.js';
+import { MAX_TX_AMOUNT_VND } from '../../../utils/validationUtils.js';
 import { FormField, FormInput } from '../../../components/ui/index.js';
 import { useI18n } from '../../../i18n/I18nContext.jsx';
 
@@ -41,6 +42,7 @@ export function CheckoutPaymentSection({
     parsedCashGiven,
     change,
     hasCashShortfall,
+    cashErrorMessage = '',
     qrUrl,
     qrContent,
     qrLoadError,
@@ -141,19 +143,22 @@ export function CheckoutPaymentSection({
                     <FormField
                         label={tx('Tiền khách đưa (VNĐ)', 'Cash received (VND)')}
                         mono
+                        required
                         error={
-                            hasCashShortfall
+                            cashErrorMessage ||
+                            (hasCashShortfall
                                 ? tx(
                                       `Còn thiếu ${formatVND(remaining - parsedCashGiven)}`,
                                       `Short by ${formatVND(remaining - parsedCashGiven)}`
                                   )
-                                : undefined
+                                : undefined)
                         }
                     >
                         <FormInput
                             type="number"
                             mono
                             min="0"
+                            max={MAX_TX_AMOUNT_VND}
                             step="10000"
                             placeholder={String(remaining)}
                             value={cashGiven}

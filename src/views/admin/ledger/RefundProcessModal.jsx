@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Check, WarningCircle, X } from '@phosphor-icons/react';
 import { formatVND } from '../../../models/TransactionModel.js';
+import { validateVndAmount, focusFirstInvalidField } from '../../../utils/validationUtils.js';
 import {
     Button,
     FormField,
@@ -17,14 +18,25 @@ export default function RefundProcessModal({
     onSubmit,
 }) {
     const { tx } = useI18n();
+    const formRef = useRef(null);
     const [note, setNote] = useState('');
     const [overrideFeeInput, setOverrideFeeInput] = useState('');
     const [overrideReason, setOverrideReason] = useState('');
     const [refundMethod, setRefundMethod] = useState(refund?.refundMethod || 'VietQR');
     const [bankTransferRef, setBankTransferRef] = useState('');
     const [rejectReason, setRejectReason] = useState('');
+    const [fieldErrors, setFieldErrors] = useState({});
     const [errorMsg, setErrorMsg] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const clearFieldError = (field) => {
+        if (!fieldErrors[field]) return;
+        setFieldErrors((prev) => {
+            const next = { ...prev };
+            delete next[field];
+            return next;
+        });
+    };
 
     if (!refund || !mode) return null;
 
@@ -45,19 +57,51 @@ export default function RefundProcessModal({
         e.preventDefault();
         if (isSubmitting) return;
         setErrorMsg('');
+        const nextErrors = {};
 
-        if (mode === 'approve' && overrideFeeInput !== '' && !overrideReason.trim()) {
-            setErrorMsg(tx('Vui lòng nhập lý do điều chỉnh phí phạt.', 'Please provide an override reason.'));
+        if (mode === 'approve' && overrideFeeInput !== '') {
+            const feeErr = validateVndAmount(overrideFeeInput, {
+                required: true,
+                allowZero: true,
+                min: 0,
+                max: Math.max(0, Math.round(originalPaid)),
+                labelVi: 'phí phạt điều chỉnh',
+                labelEn: 'adjusted penalty fee',
+            });
+            if (feeErr) nextErrors.overrideFeeInput = feeErr;
+            const trimmedOverride = overrideReason.trim();
+            if (!trimmedOverride) {
+                nextErrors.overrideReason = tx('Vui lòng nhập lý do điều chỉnh phí phạt.', 'Please provide an override reason.');
+            } else if (trimmedOverride.length < 3 || trimmedOverride.length > 500) {
+                nextErrors.overrideReason = tx('Lý do điều chỉnh phí phải từ 3 đến 500 ký tự.', 'Override reason must be between 3 and 500 characters.');
+            }
+        }
+        if (mode === 'reject') {
+            const trimmedReject = rejectReason.trim();
+            if (!trimmedReject) {
+                nextErrors.rejectReason = tx('Vui lòng nhập lý do từ chối hoàn tiền.', 'Please provide a rejection reason.');
+            } else if (trimmedReject.length < 3 || trimmedReject.length > 500) {
+                nextErrors.rejectReason = tx('Lý do từ chối phải từ 3 đến 500 ký tự.', 'Rejection reason must be between 3 and 500 characters.');
+            }
+        }
+        if (mode === 'complete' && (refundMethod === 'VietQR' || refundMethod === 'Chuyển khoản')) {
+            const trimmedRef = bankTransferRef.trim();
+            if (!trimmedRef) {
+                nextErrors.bankTransferRef = tx('Vui lòng nhập mã giao dịch ngân hàng (UNC / Ref) để đối soát.', 'Please enter bank transfer reference (UNC).');
+            } else if (trimmedRef.length < 3 || trimmedRef.length > 100) {
+                nextErrors.bankTransferRef = tx('Mã giao dịch/UNC phải từ 3 đến 100 ký tự.', 'Reference code must be between 3 and 100 characters.');
+            }
+        }
+        if (note.trim().length > 500) {
+            nextErrors.note = tx('Ghi chú tối đa 500 ký tự.', 'Note must be at most 500 characters.');
+        }
+
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            focusFirstInvalidField(formRef.current);
             return;
         }
-        if (mode === 'reject' && !rejectReason.trim()) {
-            setErrorMsg(tx('Vui lòng nhập lý do từ chối hoàn tiền.', 'Please provide a rejection reason.'));
-            return;
-        }
-        if (mode === 'complete' && refundMethod !== 'CREDIT_VOUCHER' && !bankTransferRef.trim()) {
-            setErrorMsg(tx('Vui lòng nhập mã giao dịch ngân hàng (UNC / Ref) để đối soát.', 'Please enter bank transfer reference (UNC).'));
-            return;
-        }
+        setFieldErrors({});
 
         setIsSubmitting(true);
         try {
@@ -117,7 +161,7 @@ export default function RefundProcessModal({
                 </div>
             }
         >
-            <form id="refundProcessForm" onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+            <form ref={formRef} id="refundProcessForm" noValidate onSubmit={handleSubmit} className="flex flex-col gap-3.5">
                 <div className="bg-canvas border border-hairline rounded-card p-3 flex flex-col gap-1.5 text-body-sm">
                     <div className="flex justify-between">
                         <span className="text-on-surface-muted">{tx('Đã thu gốc', 'Original paid')}</span>
@@ -140,23 +184,47 @@ export default function RefundProcessModal({
 
                 {mode === 'approve' && (
                     <>
-                        <FormField label={tx('Điều chỉnh phí phạt (tùy chọn, VND)', 'Adjust penalty fee (optional, VND)')}>
+                        <FormField
+                            label={tx('Điều chỉnh phí phạt (tùy chọn, VND)', 'Adjust penalty fee (optional, VND)')}
+                            error={fieldErrors.overrideFeeInput}
+                        >
                             <FormInput
                                 type="number"
                                 min="0"
                                 max={originalPaid}
                                 value={overrideFeeInput}
-                                onChange={(e) => setOverrideFeeInput(e.target.value)}
+                                onChange={(e) => {
+                                    setOverrideFeeInput(e.target.value);
+                                    clearFieldError('overrideFeeInput');
+                                }}
                                 placeholder={String(basePenalty)}
                             />
                         </FormField>
                         {overrideFeeInput !== '' && (
-                            <FormField label={tx('Lý do điều chỉnh phí', 'Override reason')} required>
-                                <FormInput value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />
+                            <FormField
+                                label={tx('Lý do điều chỉnh phí', 'Override reason')}
+                                required
+                                error={fieldErrors.overrideReason}
+                            >
+                                <FormInput
+                                    maxLength={500}
+                                    value={overrideReason}
+                                    onChange={(e) => {
+                                        setOverrideReason(e.target.value);
+                                        clearFieldError('overrideReason');
+                                    }}
+                                />
                             </FormField>
                         )}
-                        <FormField label={tx('Ghi chú duyệt', 'Approval note')}>
-                            <FormInput value={note} onChange={(e) => setNote(e.target.value)} />
+                        <FormField label={tx('Ghi chú duyệt', 'Approval note')} error={fieldErrors.note}>
+                            <FormInput
+                                maxLength={500}
+                                value={note}
+                                onChange={(e) => {
+                                    setNote(e.target.value);
+                                    clearFieldError('note');
+                                }}
+                            />
                         </FormField>
                     </>
                 )}
@@ -172,25 +240,48 @@ export default function RefundProcessModal({
                             </FormSelect>
                         </FormField>
                         {refundMethod !== 'CREDIT_VOUCHER' && (
-                            <FormField label={tx('Mã giao dịch ngân hàng / UNC', 'Bank Transfer Ref / UNC')} required>
+                            <FormField
+                                label={tx('Mã giao dịch ngân hàng / UNC', 'Bank Transfer Ref / UNC')}
+                                required={refundMethod === 'VietQR' || refundMethod === 'Chuyển khoản'}
+                                error={fieldErrors.bankTransferRef}
+                            >
                                 <FormInput
+                                    maxLength={100}
                                     value={bankTransferRef}
-                                    onChange={(e) => setBankTransferRef(e.target.value)}
+                                    onChange={(e) => {
+                                        setBankTransferRef(e.target.value);
+                                        clearFieldError('bankTransferRef');
+                                    }}
                                     placeholder="VD: UNC-MB-20261221-01"
                                 />
                             </FormField>
                         )}
-                        <FormField label={tx('Ghi chú chi hoàn', 'Payout note')}>
-                            <FormInput value={note} onChange={(e) => setNote(e.target.value)} />
+                        <FormField label={tx('Ghi chú chi hoàn', 'Payout note')} error={fieldErrors.note}>
+                            <FormInput
+                                maxLength={500}
+                                value={note}
+                                onChange={(e) => {
+                                    setNote(e.target.value);
+                                    clearFieldError('note');
+                                }}
+                            />
                         </FormField>
                     </>
                 )}
 
                 {mode === 'reject' && (
-                    <FormField label={tx('Lý do từ chối', 'Rejection reason')} required>
+                    <FormField
+                        label={tx('Lý do từ chối', 'Rejection reason')}
+                        required
+                        error={fieldErrors.rejectReason}
+                    >
                         <FormInput
+                            maxLength={500}
                             value={rejectReason}
-                            onChange={(e) => setRejectReason(e.target.value)}
+                            onChange={(e) => {
+                                setRejectReason(e.target.value);
+                                clearFieldError('rejectReason');
+                            }}
                             placeholder={tx('VD: Chưa nhận được tiền gốc trên sao kê ngân hàng', 'e.g. Original transfer not found in statement')}
                         />
                     </FormField>

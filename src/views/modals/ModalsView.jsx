@@ -54,6 +54,7 @@ export default function ModalsView({
     transactions = [],
     rooms,
     rolesConfig,
+    staffUsers = [],
     checkPermission,
     isSysAdminUser = false,
     addToast,
@@ -186,6 +187,8 @@ export default function ModalsView({
                     isOpen
                     staffToEdit={modalData?.staff}
                     rolesConfig={rolesConfig}
+                    staffUsers={staffUsers}
+                    currentUser={currentUser}
                     onClose={onCloseModal}
                     onSaveStaff={onSaveStaff}
                 />
@@ -194,6 +197,7 @@ export default function ModalsView({
             {activeModal === 'newRole' && (
                 <NewRoleModal
                     isOpen
+                    rolesConfig={rolesConfig}
                     onClose={onCloseModal}
                     onCreateRole={onCreateRole}
                 />

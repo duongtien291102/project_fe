@@ -1,6 +1,14 @@
 import { ADDON_PRICES } from '../../../models/BookingModel.js';
-import { daysBetweenIso } from '../../../utils/dateUtils.js';
+import { addDaysIso, daysBetweenIso, getLocalTodayIso } from '../../../utils/dateUtils.js';
 import { validatePhone } from '../../../utils/phoneUtils.js';
+import {
+    MAX_ADVANCE_DAYS,
+    MAX_BOOKING_NIGHTS,
+    validateBookingDates,
+    validateCccd,
+    validateDob,
+    validateHumanName,
+} from '../../../utils/validationUtils.js';
 import { tr } from '../../../i18n/localeStore.js';
 
 export function createIdempotencyKey() {
@@ -87,68 +95,74 @@ export function computeBookingTotals({
 export function validateBookingDateChange({ field, value, checkIn, checkOut, todayStr }) {
     const nextCheckIn = field === 'checkIn' ? value : checkIn;
     const nextCheckOut = field === 'checkOut' ? value : checkOut;
-
-    const checkInError =
-        field === 'checkIn'
-            ? value && value < todayStr
-                ? tr('Ngày nhận phòng không được ở trong quá khứ.', 'Check-in date cannot be in the past.')
-                : ''
-            : undefined;
-
-    let dateError = '';
-    if (nextCheckOut && nextCheckOut < todayStr) {
-        dateError = tr('Ngày trả phòng không được ở trong quá khứ.', 'Check-out date cannot be in the past.');
-    } else if (nextCheckIn && nextCheckOut) {
-        const diff = daysBetweenIso(nextCheckIn, nextCheckOut, { fallback: null });
-        if (diff === null || diff <= 0) {
-            dateError = tr('Ngày trả phòng phải sau ngày nhận phòng.', 'Check-out date must be after check-in date.');
-        }
-    }
-
-    return { checkInError, dateError };
+    const { checkInError, checkOutError } = validateBookingDates(nextCheckIn, nextCheckOut, {
+        todayIso: todayStr || getLocalTodayIso(),
+        maxNights: MAX_BOOKING_NIGHTS,
+        maxAdvanceDays: MAX_ADVANCE_DAYS,
+    });
+    return {
+        checkInError: field === 'checkIn' ? checkInError : undefined,
+        dateError: checkOutError,
+    };
 }
 
 export function validateBookingSubmission({
     customerName,
     phone,
+    cccd,
+    dob,
     checkIn,
     checkOut,
-    isCheckInPast,
-    isCheckOutPast,
-    rawDiffDays,
+    todayStr,
+    guestCount,
+    maxGuests,
 }) {
-    const cleanCustomerName = customerName.trim();
+    const cleanCustomerName = String(customerName ?? '').trim();
     const phoneCheck = validatePhone(phone);
 
-    const customerNameError = cleanCustomerName
-        ? ''
-        : tr('Vui lòng nhập tên quý khách.', 'Please enter the guest name.');
+    const customerNameError = validateHumanName(cleanCustomerName, {
+        required: true,
+        min: 2,
+        max: 120,
+        labelVi: 'tên quý khách',
+        labelEn: 'guest name',
+    });
     const phoneError = phoneCheck.valid ? '' : phoneCheck.error;
+    const cccdError = validateCccd(cccd, { required: true });
+    const dobError = validateDob(dob, { required: true, minAge: 14, maxAge: 120 });
 
-    let checkInError = '';
-    if (!checkIn) {
-        checkInError = tr('Vui lòng chọn ngày nhận phòng.', 'Please select a check-in date.');
-    } else if (isCheckInPast) {
-        checkInError = tr('Ngày nhận phòng không được ở trong quá khứ.', 'Check-in date cannot be in the past.');
+    const dateCheck = validateBookingDates(checkIn, checkOut, {
+        todayIso: todayStr || getLocalTodayIso(),
+        maxNights: MAX_BOOKING_NIGHTS,
+        maxAdvanceDays: MAX_ADVANCE_DAYS,
+    });
+    let guestCountError = '';
+    if (guestCount && maxGuests && guestCount > maxGuests) {
+        guestCountError = tr(
+            `Số lượng khách (${guestCount}) vượt quá sức chứa tối đa của phòng (${maxGuests} khách).`,
+            `Guest count (${guestCount}) exceeds room capacity (${maxGuests} guests).`
+        );
     }
 
-    let dateError = '';
-    if (!checkOut) {
-        dateError = tr('Vui lòng chọn ngày trả phòng.', 'Please select a check-out date.');
-    } else if (isCheckOutPast) {
-        dateError = tr('Ngày trả phòng không được ở trong quá khứ.', 'Check-out date cannot be in the past.');
-    } else if (rawDiffDays === null || rawDiffDays <= 0) {
-        dateError = tr('Ngày trả phòng phải sau ngày nhận phòng.', 'Check-out date must be after check-in date.');
-    }
-
-    const hasError = Boolean(customerNameError || phoneError || checkInError || dateError);
+    const hasError = Boolean(
+        customerNameError ||
+            phoneError ||
+            cccdError ||
+            dobError ||
+            dateCheck.checkInError ||
+            dateCheck.checkOutError ||
+            guestCountError
+    );
     return {
         hasError,
         cleanCustomerName,
         normalizedPhone: phoneCheck.normalized,
         customerNameError,
         phoneError,
-        checkInError,
-        dateError,
+        cccdError,
+        dobError,
+        checkInError: dateCheck.checkInError,
+        dateError: dateCheck.checkOutError,
+        guestCountError,
     };
 }

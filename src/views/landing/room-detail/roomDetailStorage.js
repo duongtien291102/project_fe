@@ -87,11 +87,14 @@ export function computeRoomAvailabilityFlags({
     calendarMeta,
 }) {
     const rawNights = daysBetweenIso(checkIn, checkOut);
+    const maxAdvanceIso = addDaysIso(todayIso, 730);
     const isDateRangeValid = Boolean(
         parseIsoYmd(checkIn) &&
         parseIsoYmd(checkOut) &&
         checkIn >= todayIso &&
-        rawNights > 0
+        (!maxAdvanceIso || checkIn <= maxAdvanceIso) &&
+        rawNights > 0 &&
+        rawNights <= 90
     );
     const nights = Math.max(1, rawNights || 1);
 

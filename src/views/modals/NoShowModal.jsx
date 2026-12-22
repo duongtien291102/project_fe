@@ -1,7 +1,12 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { UserMinus, WarningCircle } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
 import { formatDateVi } from '../../utils/dateUtils.js';
+import {
+    validateVndAmount,
+    validateBankDetails,
+    focusFirstInvalidField,
+} from '../../utils/validationUtils.js';
 import {
     Button,
     FormField,
@@ -18,6 +23,7 @@ export default function NoShowModal({
     onConfirmNoShow,
 }) {
     const { tx } = useI18n();
+    const formRef = useRef(null);
     const [note, setNote] = useState('');
     const [waiveFee, setWaiveFee] = useState(false);
     const [overrideFeeInput, setOverrideFeeInput] = useState('');
@@ -25,8 +31,18 @@ export default function NoShowModal({
     const [bankName, setBankName] = useState('');
     const [bankAccountNo, setBankAccountNo] = useState('');
     const [bankAccountName, setBankAccountName] = useState('');
+    const [fieldErrors, setFieldErrors] = useState({});
     const [errorMsg, setErrorMsg] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const clearFieldError = (field) => {
+        if (!fieldErrors[field]) return;
+        setFieldErrors((prev) => {
+            const next = { ...prev };
+            delete next[field];
+            return next;
+        });
+    };
 
     if (!booking) return null;
 
@@ -49,11 +65,45 @@ export default function NoShowModal({
         e.preventDefault();
         if (isSubmitting) return;
         setErrorMsg('');
+        const nextErrors = {};
         const hasOverride = canOverrideFee && (waiveFee || overrideFeeInput !== '');
-        if (hasOverride && !overrideReason.trim()) {
-            setErrorMsg(tx('Vui lòng nhập lý do điều chỉnh phí No-Show.', 'Please enter a fee override reason.'));
+        if (canOverrideFee && !waiveFee && overrideFeeInput !== '') {
+            const feeErr = validateVndAmount(overrideFeeInput, {
+                required: true,
+                allowZero: true,
+                min: 0,
+                max: Math.max(0, Math.round(paidAmount)),
+                labelVi: 'phí giữ lại tùy chỉnh',
+                labelEn: 'custom retained fee',
+            });
+            if (feeErr) nextErrors.overrideFeeInput = feeErr;
+        }
+        if (hasOverride) {
+            const trimmedOverride = overrideReason.trim();
+            if (!trimmedOverride) {
+                nextErrors.overrideReason = tx('Vui lòng nhập lý do điều chỉnh phí No-Show.', 'Please enter a fee override reason.');
+            } else if (trimmedOverride.length < 3 || trimmedOverride.length > 500) {
+                nextErrors.overrideReason = tx('Lý do điều chỉnh phí phải từ 3 đến 500 ký tự.', 'Override reason must be between 3 and 500 characters.');
+            }
+        }
+        if (estRefund > 0) {
+            Object.assign(
+                nextErrors,
+                validateBankDetails(
+                    { bankName, bankAccountNo, bankAccountName },
+                    { required: false, requireAllIfAny: true }
+                )
+            );
+        }
+        if (note.trim().length > 500) {
+            nextErrors.note = tx('Ghi chú liên hệ tối đa 500 ký tự.', 'Note must be at most 500 characters.');
+        }
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            focusFirstInvalidField(formRef.current);
             return;
         }
+        setFieldErrors({});
         setIsSubmitting(true);
         try {
             const payload = {
@@ -104,7 +154,7 @@ export default function NoShowModal({
                 </div>
             }
         >
-            <form id="markNoShowForm" onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form ref={formRef} id="markNoShowForm" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
                 <div className="bg-canvas border border-hairline rounded-card p-3.5 text-body-sm flex flex-col gap-1">
                     <p className="font-medium text-on-surface">
                         {tx('Phòng', 'Room')} {booking.roomId} · {formatDateVi(booking.checkIn)} → {formatDateVi(booking.checkOut)} ({nights} {tx('đêm', 'nights')})
@@ -137,13 +187,37 @@ export default function NoShowModal({
                             <span>{tx('Miễn phí No-Show (hoàn 100%)', 'Waive No-Show fee (100% refund)')}</span>
                         </label>
                         {!waiveFee && (
-                            <FormField label={tx('Hoặc nhập phí giữ lại tùy chỉnh (VND)', 'Custom retained fee (VND)')}>
-                                <FormInput type="number" min="0" max={paidAmount} value={overrideFeeInput} onChange={(e) => setOverrideFeeInput(e.target.value)} placeholder={String(basePenalty)} />
+                            <FormField
+                                label={tx('Hoặc nhập phí giữ lại tùy chỉnh (VND)', 'Custom retained fee (VND)')}
+                                error={fieldErrors.overrideFeeInput}
+                            >
+                                <FormInput
+                                    type="number"
+                                    min="0"
+                                    max={paidAmount}
+                                    value={overrideFeeInput}
+                                    onChange={(e) => {
+                                        setOverrideFeeInput(e.target.value);
+                                        clearFieldError('overrideFeeInput');
+                                    }}
+                                    placeholder={String(basePenalty)}
+                                />
                             </FormField>
                         )}
                         {(waiveFee || overrideFeeInput !== '') && (
-                            <FormField label={tx('Lý do điều chỉnh phí', 'Override reason')} required>
-                                <FormInput value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />
+                            <FormField
+                                label={tx('Lý do điều chỉnh phí', 'Override reason')}
+                                required
+                                error={fieldErrors.overrideReason}
+                            >
+                                <FormInput
+                                    maxLength={500}
+                                    value={overrideReason}
+                                    onChange={(e) => {
+                                        setOverrideReason(e.target.value);
+                                        clearFieldError('overrideReason');
+                                    }}
+                                />
                             </FormField>
                         )}
                     </div>
@@ -154,18 +228,52 @@ export default function NoShowModal({
                         <span className="font-label text-label-md text-on-surface">
                             {tx('Thông tin hoàn tiền phần dư (có thể bổ sung sau khi duyệt)', 'Bank details for excess refund (optional now)')}
                         </span>
-                        <FormInput placeholder={tx('Ngân hàng', 'Bank name')} value={bankName} onChange={(e) => setBankName(e.target.value)} />
+                        <FormField label={tx('Ngân hàng', 'Bank name')} error={fieldErrors.bankName}>
+                            <FormInput
+                                maxLength={100}
+                                placeholder={tx('Ngân hàng', 'Bank name')}
+                                value={bankName}
+                                onChange={(e) => {
+                                    setBankName(e.target.value);
+                                    clearFieldError('bankName');
+                                }}
+                            />
+                        </FormField>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <FormInput placeholder={tx('Số tài khoản', 'Account number')} value={bankAccountNo} onChange={(e) => setBankAccountNo(e.target.value)} />
-                            <FormInput placeholder={tx('Chủ tài khoản', 'Account holder')} value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} />
+                            <FormField label={tx('Số tài khoản', 'Account number')} error={fieldErrors.bankAccountNo}>
+                                <FormInput
+                                    maxLength={30}
+                                    placeholder={tx('Số tài khoản', 'Account number')}
+                                    value={bankAccountNo}
+                                    onChange={(e) => {
+                                        setBankAccountNo(e.target.value);
+                                        clearFieldError('bankAccountNo');
+                                    }}
+                                />
+                            </FormField>
+                            <FormField label={tx('Chủ tài khoản', 'Account holder')} error={fieldErrors.bankAccountName}>
+                                <FormInput
+                                    maxLength={100}
+                                    placeholder={tx('Chủ tài khoản', 'Account holder')}
+                                    value={bankAccountName}
+                                    onChange={(e) => {
+                                        setBankAccountName(e.target.value);
+                                        clearFieldError('bankAccountName');
+                                    }}
+                                />
+                            </FormField>
                         </div>
                     </div>
                 )}
 
-                <FormField label={tx('Ghi chú liên hệ khách', 'Contact attempt note')}>
+                <FormField label={tx('Ghi chú liên hệ khách', 'Contact attempt note')} error={fieldErrors.note}>
                     <FormInput
+                        maxLength={500}
                         value={note}
-                        onChange={(e) => setNote(e.target.value)}
+                        onChange={(e) => {
+                            setNote(e.target.value);
+                            clearFieldError('note');
+                        }}
                         placeholder={tx('VD: Đã gọi 3 lần lúc 18:15, 19:00, 20:00 không nghe máy', 'e.g. Called 3 times with no answer')}
                     />
                 </FormField>

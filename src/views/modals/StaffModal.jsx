@@ -2,6 +2,13 @@ import React, { useId, useRef, useState } from 'react';
 import { Eye, EyeSlash, UserCheck, UserPlus } from '@phosphor-icons/react';
 import { normalizeRoleId } from '../../models/UserModel.js';
 import { validatePhone } from '../../utils/phoneUtils.js';
+import {
+    validateHumanName,
+    validateUsername,
+    validatePassword,
+    validateEmail,
+    focusFirstInvalidField,
+} from '../../utils/validationUtils.js';
 import { getRoleDisplayName, isMongoObjectId } from '../../utils/displayLabels.js';
 import {
     Button,
@@ -9,6 +16,7 @@ import {
     FormInput,
     FormSelect,
     ModalShell,
+    PhoneInputField,
 } from '../../components/ui/index.js';
 import { useI18n } from '../../i18n/I18nContext.jsx';
 
@@ -16,13 +24,21 @@ export default function StaffModal({
     isOpen = true,
     staffToEdit = null,
     rolesConfig = [],
+    staffUsers = [],
+    currentUser = null,
     onClose,
     onSaveStaff,
 }) {
     const { locale, isEn, tx } = useI18n();
     const formId = useId();
+    const formRef = useRef(null);
     const passwordInputId = useId();
     const isEdit = Boolean(staffToEdit);
+    const isEditingSelf = Boolean(
+        isEdit &&
+            currentUser &&
+            (currentUser.id === staffToEdit?.id || currentUser.staffId === staffToEdit?.id)
+    );
 
     const initialRoleId = normalizeRoleId(
         staffToEdit?.roleId ||
@@ -80,28 +96,58 @@ export default function StaffModal({
         const trimmedEmail = email.trim();
         const phoneValidation = validatePhone(phone, { required: true });
 
-        if (!trimmedName) {
-            nextErrors.name = tx('Vui lòng nhập họ và tên nhân viên.', 'Please enter the staff member\'s full name.');
+        const nameErr = validateHumanName(trimmedName, {
+            required: true,
+            min: 2,
+            max: 100,
+            labelVi: 'họ và tên nhân viên',
+            labelEn: "staff member's full name",
+        });
+        if (nameErr) nextErrors.name = nameErr;
+
+        const usernameErr = validateUsername(trimmedUsername, { required: true });
+        if (usernameErr) {
+            nextErrors.username = usernameErr;
+        } else if (
+            staffUsers.some(
+                (s) =>
+                    s.id !== staffToEdit?.id &&
+                    String(s.username || '').trim().toLowerCase() === trimmedUsername.toLowerCase()
+            )
+        ) {
+            nextErrors.username = tx('Tên đăng nhập đã tồn tại trong danh sách nhân sự.', 'This username is already taken.');
         }
-        if (!trimmedUsername) {
-            nextErrors.username = tx('Vui lòng nhập tên đăng nhập.', 'Please enter a username.');
+
+        const passErr = validatePassword(password, { required: !isEdit, min: 8, max: 100 });
+        if (passErr) nextErrors.password = passErr;
+
+        const emailErr = validateEmail(trimmedEmail, { required: true });
+        if (emailErr) {
+            nextErrors.email = emailErr;
+        } else if (
+            staffUsers.some(
+                (s) =>
+                    s.id !== staffToEdit?.id &&
+                    String(s.email || '').trim().toLowerCase() === trimmedEmail.toLowerCase()
+            )
+        ) {
+            nextErrors.email = tx('Email này đã được sử dụng bởi nhân sự khác.', 'This email is already in use by another staff member.');
         }
-        if (!isEdit) {
-            if (!password || password.length < 8) {
-                nextErrors.password = tx('Mật khẩu khởi tạo phải có tối thiểu 8 ký tự.', 'Initial password must be at least 8 characters.');
-            }
-        } else if (password && password.length < 8) {
-            nextErrors.password = tx('Mật khẩu mới phải có tối thiểu 8 ký tự.', 'New password must be at least 8 characters.');
-        }
-        if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-            nextErrors.email = tx('Vui lòng nhập địa chỉ email nội bộ hợp lệ.', 'Please enter a valid internal email address.');
-        }
+
         if (!phoneValidation.valid) {
             nextErrors.phone = phoneValidation.error;
+        }
+        const canonicalRoleId = normalizeRoleId(roleId);
+        if (!canonicalRoleId) {
+            nextErrors.roleId = tx('Vui lòng chọn vai trò cho nhân sự.', 'Please select a role.');
+        }
+        if (isEditingSelf && status === 'locked') {
+            nextErrors.status = tx('Không thể tự khóa tài khoản của chính mình.', 'You cannot lock your own account.');
         }
 
         if (Object.keys(nextErrors).length > 0) {
             setErrors(nextErrors);
+            focusFirstInvalidField(formRef.current);
             return;
         }
 
@@ -180,6 +226,7 @@ export default function StaffModal({
             footer={footer}
         >
             <form
+                ref={formRef}
                 id={formId}
                 onSubmit={handleSubmit}
                 noValidate
@@ -192,6 +239,7 @@ export default function StaffModal({
                 >
                     <FormInput
                         type="text"
+                        maxLength={100}
                         data-autofocus="true"
                         placeholder={tx('VD: Vũ Hoàng Long', 'e.g. Alex Tran')}
                         value={name}
@@ -212,6 +260,7 @@ export default function StaffModal({
                         <FormInput
                             type="text"
                             mono
+                            maxLength={100}
                             placeholder={tx('VD: long.vu', 'e.g. alex.tran')}
                             autoComplete="username"
                             value={username}
@@ -237,7 +286,10 @@ export default function StaffModal({
                             <FormInput
                                 id={passwordInputId}
                                 type={showPassword ? 'text' : 'password'}
+                                maxLength={100}
                                 error={Boolean(errors.password)}
+                                aria-invalid={errors.password ? 'true' : 'false'}
+                                aria-describedby={errors.password ? `${passwordInputId}-error` : undefined}
                                 autoComplete="new-password"
                                 placeholder={
                                     isEdit ? tx('Nhập nếu muốn thay đổi', 'Enter to change') : tx('Tối thiểu 8 ký tự', 'At least 8 characters')
@@ -273,6 +325,7 @@ export default function StaffModal({
                     >
                         <FormInput
                             type="email"
+                            maxLength={150}
                             placeholder="long.vu@grandhotel.vn"
                             value={email}
                             onChange={(e) => {
@@ -282,30 +335,27 @@ export default function StaffModal({
                         />
                     </FormField>
 
-                    <FormField
+                    <PhoneInputField
                         label={tx('Số điện thoại', 'Phone number')}
                         required
-                        mono
                         error={errors.phone}
-                    >
-                        <FormInput
-                            type="tel"
-                            mono
-                            placeholder="0912 345 678"
-                            value={phone}
-                            onChange={(e) => {
-                                setPhone(e.target.value);
-                                clearError('phone');
-                            }}
-                        />
-                    </FormField>
+                        value={phone}
+                        placeholder="0912345678"
+                        onChange={(nextVal) => {
+                            setPhone(nextVal);
+                            clearError('phone');
+                        }}
+                    />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField label={tx('Phân gán vai trò', 'Assigned role')} required>
+                    <FormField label={tx('Phân gán vai trò', 'Assigned role')} required error={errors.roleId}>
                         <FormSelect
                             value={roleId}
-                            onChange={(e) => setRoleId(normalizeRoleId(e.target.value))}
+                            onChange={(e) => {
+                                setRoleId(normalizeRoleId(e.target.value));
+                                clearError('roleId');
+                            }}
                         >
                             {!hasSelectedRoleOption && roleId && (
                                 <option value={roleId}>{getRoleDisplayName(roleId, rolesConfig, locale)}</option>
@@ -318,10 +368,14 @@ export default function StaffModal({
                         </FormSelect>
                     </FormField>
 
-                    <FormField label={tx('Trạng thái tài khoản', 'Account status')} required>
+                    <FormField label={tx('Trạng thái tài khoản', 'Account status')} required error={errors.status}>
                         <FormSelect
                             value={status}
-                            onChange={(e) => setStatus(e.target.value)}
+                            disabled={isEditingSelf}
+                            onChange={(e) => {
+                                setStatus(e.target.value);
+                                clearError('status');
+                            }}
                         >
                             <option value="active">{tx('Đang hoạt động', 'Active')}</option>
                             <option value="locked">{tx('Tạm khóa', 'Locked')}</option>

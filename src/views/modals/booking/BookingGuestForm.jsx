@@ -6,10 +6,12 @@ import {
     Users,
     WarningCircle,
 } from '@phosphor-icons/react';
+import { addDaysIso } from '../../../utils/dateUtils.js';
 import { formatVND } from '../../../models/TransactionModel.js';
 import {
     FormField,
     FormSelect,
+    PhoneInputField,
     RoomAvailabilityCalendar,
 } from '../../../components/ui/index.js';
 import { useI18n } from '../../../i18n/I18nContext.jsx';
@@ -31,8 +33,10 @@ export function BookingGuestForm({
     phoneError,
     cccd,
     onCccdChange,
+    cccdError,
     dob,
     onDobChange,
+    dobError,
     todayStr,
     checkIn,
     onCheckInChange,
@@ -40,6 +44,7 @@ export function BookingGuestForm({
     checkOut,
     onCheckOutChange,
     dateError,
+    roomError,
     calendarConflictDates,
     onRangeConflictChange,
     conflictInfo,
@@ -52,6 +57,7 @@ export function BookingGuestForm({
                 <FormField
                     label={tx('Chọn phòng trống cho khách', 'Select available room')}
                     required
+                    error={roomError}
                     labelAction={
                         <span className="inline-flex items-center gap-1 font-mono text-mono-xs text-primary">
                             <DoorOpen size={14} weight="regular" aria-hidden="true" />
@@ -119,32 +125,31 @@ export function BookingGuestForm({
                     error={customerNameError}
                     inputProps={{
                         type: 'text',
+                        maxLength: 120,
                         placeholder: tx('Nguyễn Văn An', 'John Doe'),
                         value: customerName,
                         onChange: (e) => onCustomerNameChange(e.target.value),
                         'data-autofocus': true,
                     }}
                 />
-                <FormField
+                <PhoneInputField
                     label={tx('Số điện thoại', 'Phone number')}
                     required
-                    mono
                     error={phoneError}
-                    inputProps={{
-                        type: 'tel',
-                        placeholder: tx('0901234567 hoặc +84 912 345 678', '0901234567 or +84 912 345 678'),
-                        autoComplete: 'tel',
-                        value: phone,
-                        onChange: (e) => onPhoneChange(e.target.value),
-                    }}
+                    value={phone}
+                    autoComplete="tel-national"
+                    placeholder="0987612345"
+                    onChange={(nextVal) => onPhoneChange(nextVal)}
                 />
                 <FormField
-                    label={tx('Số CCCD / Hộ chiếu', 'Citizen ID / Passport No.')}
+                    label={tx('Số CCCD / CMND (9 hoặc 12 số)', 'National ID (9 or 12 digits)')}
                     required
                     mono
+                    error={cccdError}
                     helperText={tx('Dùng cho đăng ký tạm trú', 'Required for stay registration')}
                     inputProps={{
                         type: 'text',
+                        maxLength: 12,
                         placeholder: '079095001234',
                         value: cccd,
                         onChange: (e) => onCccdChange(e.target.value),
@@ -154,8 +159,10 @@ export function BookingGuestForm({
                     label={tx('Ngày sinh', 'Date of birth')}
                     required
                     mono
+                    error={dobError}
                     inputProps={{
                         type: 'date',
+                        max: todayStr,
                         value: dob,
                         onChange: (e) => onDobChange(e.target.value),
                     }}
@@ -179,7 +186,7 @@ export function BookingGuestForm({
                     error={dateError}
                     inputProps={{
                         type: 'date',
-                        min: todayStr,
+                        min: checkIn ? addDaysIso(checkIn, 1) : todayStr,
                         value: checkOut,
                         onChange: (e) => onCheckOutChange(e.target.value),
                     }}

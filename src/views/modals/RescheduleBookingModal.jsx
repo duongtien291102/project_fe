@@ -1,7 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { CalendarPlus, WarningCircle } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
-import { daysBetweenIso, formatDateVi, getLocalTodayIso } from '../../utils/dateUtils.js';
+import { addDaysIso, daysBetweenIso, formatDateVi, getLocalTodayIso } from '../../utils/dateUtils.js';
+import {
+    MAX_ADVANCE_DAYS,
+    MAX_BOOKING_NIGHTS,
+    validateBookingDates,
+    validateBankDetails,
+    focusFirstInvalidField,
+} from '../../utils/validationUtils.js';
 import {
     Button,
     FormField,
@@ -21,6 +28,7 @@ export default function RescheduleBookingModal({
     onConfirmReschedule,
 }) {
     const { tx } = useI18n();
+    const formRef = useRef(null);
     const [newCheckIn, setNewCheckIn] = useState(booking?.checkIn || getLocalTodayIso());
     const [newCheckOut, setNewCheckOut] = useState(booking?.checkOut || getLocalTodayIso());
     const [targetRoomId, setTargetRoomId] = useState(booking?.roomId || '');
@@ -29,8 +37,18 @@ export default function RescheduleBookingModal({
     const [bankAccountNo, setBankAccountNo] = useState('');
     const [bankAccountName, setBankAccountName] = useState('');
     const [note, setNote] = useState('');
+    const [fieldErrors, setFieldErrors] = useState({});
     const [errorMsg, setErrorMsg] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const clearFieldError = (field) => {
+        if (!fieldErrors[field]) return;
+        setFieldErrors((prev) => {
+            const next = { ...prev };
+            delete next[field];
+            return next;
+        });
+    };
 
     const eligibleRooms = useMemo(
         () => rooms.filter((r) => r && r.status !== 'Bảo trì'),
@@ -62,15 +80,49 @@ export default function RescheduleBookingModal({
         e.preventDefault();
         if (isSubmitting) return;
         setErrorMsg('');
+        const nextErrors = {};
 
-        if (!newCheckIn || !newCheckOut || newNights < 1) {
-            setErrorMsg(tx('Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm.', 'Check-out must be at least 1 night after check-in.'));
+        const dateCheck = validateBookingDates(newCheckIn, newCheckOut, {
+            allowPast: Boolean(isStaff),
+            maxNights: MAX_BOOKING_NIGHTS,
+            maxAdvanceDays: MAX_ADVANCE_DAYS,
+        });
+        if (dateCheck.checkInError) nextErrors.newCheckIn = dateCheck.checkInError;
+        if (dateCheck.checkOutError) nextErrors.newCheckOut = dateCheck.checkOutError;
+
+        const isSameDatesAndRoom =
+            newCheckIn === booking.checkIn &&
+            newCheckOut === booking.checkOut &&
+            String(targetRoomId) === String(booking.roomId);
+        if (!dateCheck.hasError && isSameDatesAndRoom) {
+            nextErrors.newCheckIn = tx(
+                'Vui lòng chọn ngày lưu trú mới hoặc phòng mới khác với hiện tại.',
+                'Please choose new dates or a different room than the current booking.'
+            );
+        }
+        const bookingGuests = Number(booking.guestCount) || 0;
+        if (selectedRoom?.maxGuests && bookingGuests > selectedRoom.maxGuests) {
+            nextErrors.targetRoomId = tx(
+                `Phòng ${selectedRoom.id} chỉ chứa tối đa ${selectedRoom.maxGuests} khách (đơn có ${bookingGuests} khách).`,
+                `Room ${selectedRoom.id} allows at most ${selectedRoom.maxGuests} guests (booking has ${bookingGuests}).`
+            );
+        }
+        if (needsBank) {
+            Object.assign(
+                nextErrors,
+                validateBankDetails({ bankName, bankAccountNo, bankAccountName }, { required: true })
+            );
+        }
+        if (note.trim().length > 500) {
+            nextErrors.note = tx('Ghi chú đổi lịch tối đa 500 ký tự.', 'Note must be at most 500 characters.');
+        }
+
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            focusFirstInvalidField(formRef.current);
             return;
         }
-        if (needsBank && (!bankName.trim() || !bankAccountNo.trim() || !bankAccountName.trim())) {
-            setErrorMsg(tx('Vui lòng nhập đầy đủ thông tin ngân hàng để hoàn phần chênh lệch.', 'Please provide bank details to refund the difference.'));
-            return;
-        }
+        setFieldErrors({});
 
         setIsSubmitting(true);
         try {
@@ -119,28 +171,42 @@ export default function RescheduleBookingModal({
                 </div>
             }
         >
-            <form id="rescheduleBookingForm" onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form ref={formRef} id="rescheduleBookingForm" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <FormField label={tx('Ngày nhận phòng mới', 'New check-in')} required>
+                    <FormField label={tx('Ngày nhận phòng mới', 'New check-in')} required error={fieldErrors.newCheckIn}>
                         <FormInput
                             type="date"
                             value={newCheckIn}
                             min={isStaff ? undefined : getLocalTodayIso()}
-                            onChange={(e) => { setNewCheckIn(e.target.value); setErrorMsg(''); }}
+                            onChange={(e) => {
+                                setNewCheckIn(e.target.value);
+                                clearFieldError('newCheckIn');
+                                setErrorMsg('');
+                            }}
                         />
                     </FormField>
-                    <FormField label={tx('Ngày trả phòng mới', 'New check-out')} required>
+                    <FormField label={tx('Ngày trả phòng mới', 'New check-out')} required error={fieldErrors.newCheckOut}>
                         <FormInput
                             type="date"
                             value={newCheckOut}
-                            min={newCheckIn || getLocalTodayIso()}
-                            onChange={(e) => { setNewCheckOut(e.target.value); setErrorMsg(''); }}
+                            min={newCheckIn ? addDaysIso(newCheckIn, 1) : getLocalTodayIso()}
+                            onChange={(e) => {
+                                setNewCheckOut(e.target.value);
+                                clearFieldError('newCheckOut');
+                                setErrorMsg('');
+                            }}
                         />
                     </FormField>
                 </div>
 
-                <FormField label={tx('Phòng lưu trú (tùy chọn đổi kết hợp)', 'Room (optional combined change)')}>
-                    <FormSelect value={targetRoomId} onChange={(e) => setTargetRoomId(e.target.value)}>
+                <FormField label={tx('Phòng lưu trú (tùy chọn đổi kết hợp)', 'Room (optional combined change)')} error={fieldErrors.targetRoomId}>
+                    <FormSelect
+                        value={targetRoomId}
+                        onChange={(e) => {
+                            setTargetRoomId(e.target.value);
+                            clearFieldError('targetRoomId');
+                        }}
+                    >
                         {eligibleRooms.map((r) => (
                             <option key={r.id} value={r.id}>
                                 {tx('Phòng', 'Room')} {r.id} · {r.name} — {formatVND(r.price)}/{tx('đêm', 'night')}
@@ -214,15 +280,37 @@ export default function RescheduleBookingModal({
                         </div>
                         {needsBank && (
                             <div className="bg-canvas border border-hairline rounded-card p-3 flex flex-col gap-2.5 mt-1">
-                                <FormField label={tx('Ngân hàng', 'Bank')} required>
-                                    <FormInput value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="MB Bank, Vietcombank..." />
+                                <FormField label={tx('Ngân hàng', 'Bank')} required error={fieldErrors.bankName}>
+                                    <FormInput
+                                        maxLength={100}
+                                        value={bankName}
+                                        onChange={(e) => {
+                                            setBankName(e.target.value);
+                                            clearFieldError('bankName');
+                                        }}
+                                        placeholder="MB Bank, Vietcombank..."
+                                    />
                                 </FormField>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                    <FormField label={tx('Số tài khoản', 'Account no.')} required>
-                                        <FormInput value={bankAccountNo} onChange={(e) => setBankAccountNo(e.target.value)} />
+                                    <FormField label={tx('Số tài khoản', 'Account no.')} required error={fieldErrors.bankAccountNo}>
+                                        <FormInput
+                                            maxLength={30}
+                                            value={bankAccountNo}
+                                            onChange={(e) => {
+                                                setBankAccountNo(e.target.value);
+                                                clearFieldError('bankAccountNo');
+                                            }}
+                                        />
                                     </FormField>
-                                    <FormField label={tx('Chủ tài khoản', 'Account holder')} required>
-                                        <FormInput value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} />
+                                    <FormField label={tx('Chủ tài khoản', 'Account holder')} required error={fieldErrors.bankAccountName}>
+                                        <FormInput
+                                            maxLength={100}
+                                            value={bankAccountName}
+                                            onChange={(e) => {
+                                                setBankAccountName(e.target.value);
+                                                clearFieldError('bankAccountName');
+                                            }}
+                                        />
                                     </FormField>
                                 </div>
                             </div>
@@ -230,10 +318,14 @@ export default function RescheduleBookingModal({
                     </div>
                 )}
 
-                <FormField label={tx('Ghi chú đổi lịch', 'Reschedule note')}>
+                <FormField label={tx('Ghi chú đổi lịch', 'Reschedule note')} error={fieldErrors.note}>
                     <FormInput
+                        maxLength={500}
                         value={note}
-                        onChange={(e) => setNote(e.target.value)}
+                        onChange={(e) => {
+                            setNote(e.target.value);
+                            clearFieldError('note');
+                        }}
                         placeholder={tx('VD: Khách lùi lịch bay 2 ngày...', 'e.g. Flight shifted by 2 days...')}
                     />
                 </FormField>

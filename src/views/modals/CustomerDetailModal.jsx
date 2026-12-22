@@ -36,6 +36,10 @@ import {
 } from '../../utils/loyaltyUtils.js';
 import { Button, ModalShell, SkeletonBlock, StatusPill } from '../../components/ui/index.js';
 import { CustomerFlagBadge, LoyaltyTierBadge } from '../common/LoyaltyTierBadge.jsx';
+import {
+    validateTaxCode,
+    MAX_TX_AMOUNT_VND,
+} from '../../utils/validationUtils.js';
 import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function CustomerDetailModal({
@@ -64,7 +68,19 @@ export default function CustomerDetailModal({
     const [flagReason, setFlagReason] = useState('');
     const [tierOverrideSelect, setTierOverrideSelect] = useState('AUTO');
     const [tierOverrideReason, setTierOverrideReason] = useState('');
+    const [crmErrors, setCrmErrors] = useState({});
+    const [tagError, setTagError] = useState('');
+    const [noteError, setNoteError] = useState('');
     const [isSavingCrm, setIsSavingCrm] = useState(false);
+
+    const clearCrmError = (field) => {
+        if (!crmErrors[field]) return;
+        setCrmErrors((prev) => {
+            const next = { ...prev };
+            delete next[field];
+            return next;
+        });
+    };
 
     // Note creation
     const [noteCategory, setNoteCategory] = useState('CARE');
@@ -152,25 +168,73 @@ export default function CustomerDetailModal({
 
     const handleAddCustomTag = () => {
         const clean = customTag.trim();
-        if (!clean || !canManageNotes) return;
-        if (!preferences.some((t) => t.toLowerCase() === clean.toLowerCase())) {
-            setPreferences((prev) => [...prev, clean]);
+        if (!canManageNotes) return;
+        if (!clean) {
+            setTagError(tx('Vui lòng nhập nội dung thẻ sở thích.', 'Please enter a preference tag.'));
+            return;
         }
+        if (clean.length > 60) {
+            setTagError(tx('Mỗi thẻ sở thích tối đa 60 ký tự.', 'Each tag must be at most 60 characters.'));
+            return;
+        }
+        if (preferences.length >= 30) {
+            setTagError(tx('Tối đa 30 thẻ sở thích cho mỗi khách hàng.', 'Maximum 30 tags per guest.'));
+            return;
+        }
+        if (preferences.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+            setTagError(tx('Thẻ sở thích này đã tồn tại.', 'This tag already exists.'));
+            return;
+        }
+        setPreferences((prev) => [...prev, clean]);
         setCustomTag('');
+        setTagError('');
     };
 
     const handleSaveCrm = async () => {
         if (!profile?.id || isSavingCrm) return;
+        const nextErrors = {};
+        const cleanCompany = companyName.trim();
+        const cleanTax = taxCode.trim();
+        const cleanFlagReason = flagReason.trim();
+        const cleanTierReason = tierOverrideReason.trim();
+
+        if (canManageNotes) {
+            if (cleanCompany.length > 150) {
+                nextErrors.companyName = tx('Tên công ty tối đa 150 ký tự.', 'Company name must be at most 150 characters.');
+            }
+            const taxErr = validateTaxCode(cleanTax, { required: false });
+            if (taxErr) nextErrors.taxCode = taxErr;
+        }
+        if (canManageCustomers && flagStatus !== 'NORMAL') {
+            if (!cleanFlagReason) {
+                nextErrors.flagReason = tx('Vui lòng nhập lý do khi gắn cờ chăm sóc/cảnh báo.', 'Please provide a reason for the attention flag.');
+            } else if (cleanFlagReason.length < 3 || cleanFlagReason.length > 500) {
+                nextErrors.flagReason = tx('Lý do gắn cờ phải từ 3 đến 500 ký tự.', 'Flag reason must be between 3 and 500 characters.');
+            }
+        }
+        if (canManageTier && tierOverrideSelect !== 'AUTO') {
+            if (!cleanTierReason) {
+                nextErrors.tierOverrideReason = tx('Vui lòng nhập lý do điều chỉnh hạng thành viên.', 'Please provide a reason for the tier override.');
+            } else if (cleanTierReason.length < 3 || cleanTierReason.length > 500) {
+                nextErrors.tierOverrideReason = tx('Lý do điều chỉnh hạng phải từ 3 đến 500 ký tự.', 'Override reason must be between 3 and 500 characters.');
+            }
+        }
+        if (Object.keys(nextErrors).length > 0) {
+            setCrmErrors(nextErrors);
+            return;
+        }
+        setCrmErrors({});
+
         const payload = {};
         if (canManageNotes) {
             payload.preferredChannel = preferredChannel;
-            payload.companyName = companyName;
-            payload.taxCode = taxCode;
+            payload.companyName = cleanCompany;
+            payload.taxCode = cleanTax;
             payload.preferences = preferences;
         }
         if (canManageCustomers) {
             payload.flagStatus = flagStatus;
-            payload.flagReason = flagReason;
+            payload.flagReason = flagStatus === 'NORMAL' ? '' : cleanFlagReason;
         }
         if (canManageTier) {
             if (tierOverrideSelect === 'AUTO') {
@@ -179,7 +243,7 @@ export default function CustomerDetailModal({
                 }
             } else {
                 payload.tierOverride = tierOverrideSelect;
-                payload.tierOverrideReason = tierOverrideReason;
+                payload.tierOverrideReason = cleanTierReason;
             }
         }
         setIsSavingCrm(true);
@@ -211,12 +275,22 @@ export default function CustomerDetailModal({
 
     const handleAddNote = async (event) => {
         event.preventDefault();
-        if (!profile?.id || !noteContent.trim() || isAddingNote || !canManageNotes) return;
+        if (!profile?.id || isAddingNote || !canManageNotes) return;
+        const cleanNote = noteContent.trim();
+        if (!cleanNote) {
+            setNoteError(tx('Vui lòng nhập nội dung ghi chú CSKH.', 'Please enter a care note.'));
+            return;
+        }
+        if (cleanNote.length > 1000) {
+            setNoteError(tx('Nội dung ghi chú tối đa 1000 ký tự.', 'Note must be at most 1000 characters.'));
+            return;
+        }
+        setNoteError('');
         setIsAddingNote(true);
         try {
             const res = await ApiService.addCustomerNote(profile.id, {
                 category: noteCategory,
-                content: noteContent.trim(),
+                content: cleanNote,
             });
             if (res?.ok && res.data) {
                 applyDetailState(res.data);
@@ -471,14 +545,24 @@ export default function CustomerDetailModal({
                                         })}
                                     </select>
                                     {tierOverrideSelect !== 'AUTO' && (
-                                        <input
-                                            type="text"
-                                            disabled={!canManageTier}
-                                            value={tierOverrideReason}
-                                            onChange={(e) => setTierOverrideReason(e.target.value)}
-                                            placeholder={tx('Lý do điều chỉnh (VD: Đối tác doanh nghiệp, KOL, khách đoàn)...', 'Override reason (e.g., corporate partner, VIP referral, group)...')}
-                                            className="min-h-[40px] rounded-control border border-hairline bg-surface px-3 font-body text-body-sm text-on-surface disabled:opacity-60"
-                                        />
+                                        <div className="flex flex-col gap-1">
+                                            <input
+                                                type="text"
+                                                maxLength={500}
+                                                aria-invalid={crmErrors.tierOverrideReason ? 'true' : 'false'}
+                                                disabled={!canManageTier}
+                                                value={tierOverrideReason}
+                                                onChange={(e) => {
+                                                    setTierOverrideReason(e.target.value);
+                                                    clearCrmError('tierOverrideReason');
+                                                }}
+                                                placeholder={tx('Lý do điều chỉnh (VD: Đối tác doanh nghiệp, KOL, khách đoàn)...', 'Override reason (e.g., corporate partner, VIP referral, group)...')}
+                                                className={`min-h-[40px] rounded-control border bg-surface px-3 font-body text-body-sm text-on-surface disabled:opacity-60 ${crmErrors.tierOverrideReason ? 'border-status-occupied-dot' : 'border-hairline'}`}
+                                            />
+                                            {crmErrors.tierOverrideReason && (
+                                                <p className="text-[12px] text-status-occupied-text">{crmErrors.tierOverrideReason}</p>
+                                            )}
+                                        </div>
                                     )}
                                 </div>
 
@@ -509,14 +593,24 @@ export default function CustomerDetailModal({
                                         ))}
                                     </select>
                                     {flagStatus !== 'NORMAL' && (
-                                        <input
-                                            type="text"
-                                            disabled={!canManageCustomers}
-                                            value={flagReason}
-                                            onChange={(e) => setFlagReason(e.target.value)}
-                                            placeholder={tx('Ghi chú lý do gắn cờ để lễ tân lưu ý...', 'Reason for flag so reception can take note...')}
-                                            className="min-h-[40px] rounded-control border border-hairline bg-surface px-3 font-body text-body-sm text-on-surface disabled:opacity-60"
-                                        />
+                                        <div className="flex flex-col gap-1">
+                                            <input
+                                                type="text"
+                                                maxLength={500}
+                                                aria-invalid={crmErrors.flagReason ? 'true' : 'false'}
+                                                disabled={!canManageCustomers}
+                                                value={flagReason}
+                                                onChange={(e) => {
+                                                    setFlagReason(e.target.value);
+                                                    clearCrmError('flagReason');
+                                                }}
+                                                placeholder={tx('Ghi chú lý do gắn cờ để lễ tân lưu ý...', 'Reason for flag so reception can take note...')}
+                                                className={`min-h-[40px] rounded-control border bg-surface px-3 font-body text-body-sm text-on-surface disabled:opacity-60 ${crmErrors.flagReason ? 'border-status-occupied-dot' : 'border-hairline'}`}
+                                            />
+                                            {crmErrors.flagReason && (
+                                                <p className="text-[12px] text-status-occupied-text">{crmErrors.flagReason}</p>
+                                            )}
+                                        </div>
                                     )}
                                 </div>
                             </div>
@@ -561,29 +655,37 @@ export default function CustomerDetailModal({
                                         ))}
                                 </div>
                                 {canManageNotes && (
-                                    <div className="flex gap-2">
-                                        <input
-                                            type="text"
-                                            value={customTag}
-                                            onChange={(e) => setCustomTag(e.target.value)}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'Enter') {
-                                                    e.preventDefault();
-                                                    handleAddCustomTag();
-                                                }
-                                            }}
-                                            placeholder={tx('Thêm thẻ sở thích tùy chỉnh (VD: Thích trà sen, Dị ứng hải sản)...', 'Add a custom preference tag (e.g., Lotus tea, Seafood allergy)...')}
-                                            className="flex-1 min-h-[38px] rounded-control border border-hairline bg-surface px-3 font-body text-body-sm"
-                                        />
-                                        <Button
-                                            type="button"
-                                            variant="secondary"
-                                            size="sm"
-                                            leftIcon={<Plus size={14} aria-hidden="true" />}
-                                            onClick={handleAddCustomTag}
-                                        >
-                                            {tx('Thêm thẻ', 'Add tag')}
-                                        </Button>
+                                    <div className="flex flex-col gap-1">
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="text"
+                                                maxLength={60}
+                                                aria-invalid={tagError ? 'true' : 'false'}
+                                                value={customTag}
+                                                onChange={(e) => {
+                                                    setCustomTag(e.target.value);
+                                                    if (tagError) setTagError('');
+                                                }}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter') {
+                                                        e.preventDefault();
+                                                        handleAddCustomTag();
+                                                    }
+                                                }}
+                                                placeholder={tx('Thêm thẻ sở thích tùy chỉnh (VD: Thích trà sen, Dị ứng hải sản)...', 'Add a custom preference tag (e.g., Lotus tea, Seafood allergy)...')}
+                                                className={`flex-1 min-h-[38px] rounded-control border bg-surface px-3 font-body text-body-sm ${tagError ? 'border-status-occupied-dot' : 'border-hairline'}`}
+                                            />
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                size="sm"
+                                                leftIcon={<Plus size={14} aria-hidden="true" />}
+                                                onClick={handleAddCustomTag}
+                                            >
+                                                {tx('Thêm thẻ', 'Add tag')}
+                                            </Button>
+                                        </div>
+                                        {tagError && <p className="text-[12px] text-status-occupied-text">{tagError}</p>}
                                     </div>
                                 )}
 
@@ -611,12 +713,20 @@ export default function CustomerDetailModal({
                                         </label>
                                         <input
                                             type="text"
+                                            maxLength={150}
+                                            aria-invalid={crmErrors.companyName ? 'true' : 'false'}
                                             disabled={!canManageNotes}
                                             value={companyName}
-                                            onChange={(e) => setCompanyName(e.target.value)}
+                                            onChange={(e) => {
+                                                setCompanyName(e.target.value);
+                                                clearCrmError('companyName');
+                                            }}
                                             placeholder={tx('Nếu khách công tác', 'For corporate stays')}
-                                            className="w-full min-h-[38px] rounded-control border border-hairline bg-surface px-3 font-body text-body-sm disabled:opacity-60"
+                                            className={`w-full min-h-[38px] rounded-control border bg-surface px-3 font-body text-body-sm disabled:opacity-60 ${crmErrors.companyName ? 'border-status-occupied-dot' : 'border-hairline'}`}
                                         />
+                                        {crmErrors.companyName && (
+                                            <p className="text-[12px] text-status-occupied-text mt-1">{crmErrors.companyName}</p>
+                                        )}
                                     </div>
                                     <div>
                                         <label className="block font-mono text-[10px] uppercase text-on-surface-subtle mb-1">
@@ -624,12 +734,20 @@ export default function CustomerDetailModal({
                                         </label>
                                         <input
                                             type="text"
+                                            maxLength={30}
+                                            aria-invalid={crmErrors.taxCode ? 'true' : 'false'}
                                             disabled={!canManageNotes}
                                             value={taxCode}
-                                            onChange={(e) => setTaxCode(e.target.value)}
-                                            placeholder={tx('MST xuất hóa đơn', 'Invoice tax code')}
-                                            className="w-full min-h-[38px] rounded-control border border-hairline bg-surface px-3 font-mono text-mono-xs disabled:opacity-60"
+                                            onChange={(e) => {
+                                                setTaxCode(e.target.value);
+                                                clearCrmError('taxCode');
+                                            }}
+                                            placeholder={tx('MST 10 hoặc 10-3 số', '10 or 10-3 digit Tax ID')}
+                                            className={`w-full min-h-[38px] rounded-control border bg-surface px-3 font-mono text-mono-xs disabled:opacity-60 ${crmErrors.taxCode ? 'border-status-occupied-dot' : 'border-hairline'}`}
                                         />
+                                        {crmErrors.taxCode && (
+                                            <p className="text-[12px] text-status-occupied-text mt-1">{crmErrors.taxCode}</p>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -782,12 +900,20 @@ export default function CustomerDetailModal({
                                     </div>
                                     <textarea
                                         rows={3}
+                                        maxLength={1000}
+                                        aria-invalid={noteError ? 'true' : 'false'}
                                         value={noteContent}
-                                        onChange={(e) => setNoteContent(e.target.value)}
+                                        onChange={(e) => {
+                                            setNoteContent(e.target.value);
+                                            if (noteError) setNoteError('');
+                                        }}
                                         placeholder={tx('Ví dụ: Khách thích gối mềm, uống trà nóng buổi sáng, lần trước khen view phòng 203...', 'Example: Prefers soft pillows, morning hot tea, complimented the view from Room 203...')}
-                                        className="w-full rounded-control border border-hairline bg-surface px-3 py-2 font-body text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                                        className={`w-full rounded-control border bg-surface px-3 py-2 font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 ${noteError ? 'border-status-occupied-dot focus:ring-status-occupied-dot/20' : 'border-hairline focus:border-primary focus:ring-primary/20'}`}
                                     />
-                                    <div className="flex justify-end">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className={`text-[12px] ${noteError ? 'text-status-occupied-text' : 'text-on-surface-subtle font-mono'}`}>
+                                            {noteError || `${noteContent.length}/1000`}
+                                        </span>
                                         <Button
                                             type="submit"
                                             variant="primary"
