@@ -17,7 +17,7 @@ import { ADDON_PRICES } from '../../models/BookingModel.js';
 import { formatVND } from '../../models/TransactionModel.js';
 import {
     addDaysIso,
-    getLocalTodayIso,
+    getHotelTodayIso,
     parseIsoYmd,
 } from '../../utils/dateUtils.js';
 import { getRoomAmenities } from '../../utils/roomUtils.js';
@@ -57,7 +57,7 @@ export default function RoomDetailView({
     const { locale, tx } = useI18n();
     const shouldReduceMotion = useReducedMotion();
     const formId = useId();
-    const todayIso = getLocalTodayIso();
+    const todayIso = getHotelTodayIso();
     const tomorrowIso = addDaysIso(todayIso, 1);
     const activeRoomId = String(room?.id || roomId || '');
 

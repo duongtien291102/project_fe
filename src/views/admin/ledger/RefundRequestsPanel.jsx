@@ -54,6 +54,7 @@ export default function RefundRequestsPanel({
                     <option value="ALL">{tx('Tất cả yêu cầu ({n})', 'All requests ({n})', { n: refundRequests.length })}</option>
                     <option value="PENDING_APPROVAL">{tx('Chờ duyệt hoàn', 'Pending approval')}</option>
                     <option value="APPROVED">{tx('Đã duyệt hoàn (chờ chi)', 'Approved (awaiting payout)')}</option>
+                    <option value="PROCESSING">{tx('Đang ghi nhận hoàn tiền', 'Recording payout')}</option>
                     <option value="COMPLETED">{tx('Đã chi hoàn tiền', 'Completed')}</option>
                     <option value="REJECTED">{tx('Đã từ chối', 'Rejected')}</option>
                     <option value="CANCELLED">{tx('Đã hủy (khôi phục đơn)', 'Cancelled')}</option>
@@ -106,6 +107,7 @@ export default function RefundRequestsPanel({
                                 {filtered.map((rf) => {
                                     const isPending = rf.status === 'PENDING_APPROVAL';
                                     const isApproved = rf.status === 'APPROVED';
+                                    const isProcessing = rf.status === 'PROCESSING';
                                     return (
                                         <tr key={rf.id} className="hover:bg-canvas transition-colors">
                                             <td className="px-3.5 py-3 align-top whitespace-nowrap">
@@ -171,7 +173,13 @@ export default function RefundRequestsPanel({
                                                             {tx('Từ chối', 'Reject')}
                                                         </Button>
                                                     )}
-                                                    {!isPending && !isApproved && (
+                                                    {isProcessing && canProcessRefund && (
+                                                        <Button variant="secondary" size="sm"
+                                                            onClick={() => onCompleteRefund?.(rf.id, {})}>
+                                                            {tx('Tiếp tục ghi nhận', 'Resume recording')}
+                                                        </Button>
+                                                    )}
+                                                    {!isPending && !isApproved && !isProcessing && (
                                                         <span className="font-mono text-mono-xs text-on-surface-subtle">—</span>
                                                     )}
                                                 </div>

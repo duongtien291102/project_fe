@@ -7,7 +7,7 @@ import { MagnifyingGlass, WarningCircle } from '@phosphor-icons/react';
 import { Button } from '../../components/ui/index.js';
 import {
     addDaysIso,
-    getLocalTodayIso,
+    getHotelTodayIso,
     parseIsoYmd,
 } from '../../utils/dateUtils.js';
 import {
@@ -35,7 +35,7 @@ export default function HeroView({
     const guestsId = `${baseId}-guests`;
     const errorId = `${baseId}-date-error`;
 
-    const todayIso = getLocalTodayIso();
+    const todayIso = getHotelTodayIso();
 
     const [draftCheckIn, setDraftCheckIn] = useState(searchParams.checkIn || '');
     const [draftCheckOut, setDraftCheckOut] = useState(searchParams.checkOut || '');

@@ -1,5 +1,5 @@
 import { ADDON_PRICES } from '../../../models/BookingModel.js';
-import { addDaysIso, daysBetweenIso, getLocalTodayIso } from '../../../utils/dateUtils.js';
+import { addDaysIso, daysBetweenIso, getHotelTodayIso } from '../../../utils/dateUtils.js';
 import { validatePhone } from '../../../utils/phoneUtils.js';
 import {
     MAX_ADVANCE_DAYS,
@@ -96,7 +96,7 @@ export function validateBookingDateChange({ field, value, checkIn, checkOut, tod
     const nextCheckIn = field === 'checkIn' ? value : checkIn;
     const nextCheckOut = field === 'checkOut' ? value : checkOut;
     const { checkInError, checkOutError } = validateBookingDates(nextCheckIn, nextCheckOut, {
-        todayIso: todayStr || getLocalTodayIso(),
+        todayIso: todayStr || getHotelTodayIso(),
         maxNights: MAX_BOOKING_NIGHTS,
         maxAdvanceDays: MAX_ADVANCE_DAYS,
     });
@@ -132,7 +132,7 @@ export function validateBookingSubmission({
     const dobError = validateDob(dob, { required: true, minAge: 14, maxAge: 120 });
 
     const dateCheck = validateBookingDates(checkIn, checkOut, {
-        todayIso: todayStr || getLocalTodayIso(),
+        todayIso: todayStr || getHotelTodayIso(),
         maxNights: MAX_BOOKING_NIGHTS,
         maxAdvanceDays: MAX_ADVANCE_DAYS,
     });

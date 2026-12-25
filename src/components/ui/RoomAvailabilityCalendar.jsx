@@ -11,7 +11,7 @@ import {
     buildMonthCalendarCells,
     formatDateVi,
     formatIsoYmd,
-    getLocalTodayIso,
+    getHotelTodayIso,
     getNextMonthYearMonth,
     getPrevMonthYearMonth,
     getWeekdayLabels,
@@ -31,7 +31,7 @@ export function RoomAvailabilityCalendar({
 }) {
     const { locale, tx } = useI18n();
     const weekdayLabels = getWeekdayLabels(locale);
-    const todayIso = getLocalTodayIso();
+    const todayIso = getHotelTodayIso();
     const effectiveMinDate = parseIsoYmd(minDate) ? minDate : todayIso;
 
     const initialAnchor = parseIsoYmd(checkIn) || parseIsoYmd(effectiveMinDate) || parseIsoYmd(todayIso);

@@ -55,6 +55,7 @@ export default function CancelBookingModal({
         if (!booking?.id) return undefined;
         let cancelled = false;
         setIsLoadingPreview(true);
+        setPreview(null);
         setErrorMsg('');
         ApiService.getCancellationPreview(booking.id)
             .then((res) => {
@@ -89,7 +90,7 @@ export default function CancelBookingModal({
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (isSubmitting) return;
+        if (isSubmitting || isLoadingPreview || !preview) return;
         setErrorMsg('');
         const nextErrors = {};
 
@@ -174,7 +175,7 @@ export default function CancelBookingModal({
                         form="cancelBookingPolicyForm"
                         variant="danger"
                         loading={isSubmitting}
-                        disabled={isLoadingPreview}
+                        disabled={isLoadingPreview || !preview}
                         leftIcon={<XCircle size={16} weight="bold" aria-hidden="true" />}
                     >
                         {tx('Xác nhận hủy đơn', 'Confirm cancellation')}

@@ -5,7 +5,7 @@
 import React, { useMemo, useRef } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { Bed, CalendarBlank } from '@phosphor-icons/react';
-import { daysBetweenIso, formatDateVi, getLocalTodayIso } from '../../utils/dateUtils.js';
+import { daysBetweenIso, formatDateVi, getHotelTodayIso } from '../../utils/dateUtils.js';
 import { resolveAvailabilityState } from '../../utils/roomUtils.js';
 import { EmptyState, RoomCardSkeleton, StatusPill } from '../../components/ui/index.js';
 import { RoomCard } from './rooms/RoomCard.jsx';
@@ -60,7 +60,7 @@ export default function LandingRoomsView({
 
     const normalizedFilter = currentFilter === 'Tất cả' ? 'ALL' : currentFilter;
 
-    const todayIso = getLocalTodayIso();
+    const todayIso = getHotelTodayIso();
     const searchIncludesToday = Boolean(
         searchParams?.checkIn &&
         searchParams?.checkOut &&

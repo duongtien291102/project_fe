@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { CalendarPlus, WarningCircle } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
-import { addDaysIso, daysBetweenIso, formatDateVi, getLocalTodayIso } from '../../utils/dateUtils.js';
+import { addDaysIso, daysBetweenIso, formatDateVi, getHotelTodayIso } from '../../utils/dateUtils.js';
 import {
     MAX_ADVANCE_DAYS,
     MAX_BOOKING_NIGHTS,
@@ -29,8 +29,8 @@ export default function RescheduleBookingModal({
 }) {
     const { tx } = useI18n();
     const formRef = useRef(null);
-    const [newCheckIn, setNewCheckIn] = useState(booking?.checkIn || getLocalTodayIso());
-    const [newCheckOut, setNewCheckOut] = useState(booking?.checkOut || getLocalTodayIso());
+    const [newCheckIn, setNewCheckIn] = useState(booking?.checkIn || getHotelTodayIso());
+    const [newCheckOut, setNewCheckOut] = useState(booking?.checkOut || getHotelTodayIso());
     const [targetRoomId, setTargetRoomId] = useState(booking?.roomId || '');
     const [overpaymentAction, setOverpaymentAction] = useState('KEEP_CREDIT');
     const [bankName, setBankName] = useState('');
@@ -177,7 +177,7 @@ export default function RescheduleBookingModal({
                         <FormInput
                             type="date"
                             value={newCheckIn}
-                            min={isStaff ? undefined : getLocalTodayIso()}
+                            min={isStaff ? undefined : getHotelTodayIso()}
                             onChange={(e) => {
                                 setNewCheckIn(e.target.value);
                                 clearFieldError('newCheckIn');
@@ -189,7 +189,7 @@ export default function RescheduleBookingModal({
                         <FormInput
                             type="date"
                             value={newCheckOut}
-                            min={newCheckIn ? addDaysIso(newCheckIn, 1) : getLocalTodayIso()}
+                            min={newCheckIn ? addDaysIso(newCheckIn, 1) : getHotelTodayIso()}
                             onChange={(e) => {
                                 setNewCheckOut(e.target.value);
                                 clearFieldError('newCheckOut');

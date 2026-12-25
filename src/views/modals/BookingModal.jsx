@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { CheckCircle, Crown, QrCode } from '@phosphor-icons/react';
 import { formatVND } from '../../models/TransactionModel.js';
-import { addDaysIso, getLocalTodayIso } from '../../utils/dateUtils.js';
+import { addDaysIso, getHotelTodayIso } from '../../utils/dateUtils.js';
 import { getLoyaltyTierMeta } from '../../utils/loyaltyUtils.js';
 import { Button, ModalShell } from '../../components/ui/index.js';
 import { LoyaltyTierBadge } from '../common/LoyaltyTierBadge.jsx';
@@ -49,7 +49,7 @@ export default function BookingModal({
             ? rooms.find((r) => r.id === selectedRoomId) || initialRoom
             : initialRoom;
 
-    const todayStr = getLocalTodayIso();
+    const todayStr = getHotelTodayIso();
     const tomorrowStr = addDaysIso(todayStr, 1);
 
     const [customerName, setCustomerName] = useState(isWalkIn ? '' : currentUser?.name || '');

@@ -15,7 +15,7 @@ import {
 import {
     addDaysIso,
     formatDdMmYyyy,
-    getLocalTodayIso,
+    getHotelTodayIso,
 } from '../../utils/dateUtils.js';
 import { Button, EmptyState } from '../../components/ui/index.js';
 import TimelineGrid, {
@@ -38,7 +38,7 @@ export default function RoomTimelineView({
     checkPermission,
 }) {
     const { locale, tx } = useI18n();
-    const todayIso = getLocalTodayIso();
+    const todayIso = getHotelTodayIso();
     const [startDate, setStartDate] = useState(todayIso);
     const [selectedBookingId, setSelectedBookingId] = useState(null);
     const [isRetrying, setIsRetrying] = useState(false);

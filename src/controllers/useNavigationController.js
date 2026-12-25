@@ -5,7 +5,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { ApiService } from '../models/ApiService.js';
-import { addDaysIso, getLocalTodayIso } from '../utils/dateUtils.js';
+import { addDaysIso, getHotelTodayIso } from '../utils/dateUtils.js';
 import { tr } from '../i18n/localeStore.js';
 import {
     ADMIN_TAB_ORDER,
@@ -37,7 +37,7 @@ export function useNavigationController({
     const [adminTab, setAdminTab] = useState(() => parseAdminTabFromHash() || 'dashboard');
     const [currentFilter, setCurrentFilter] = useState('ALL');
 
-    const todayStr = getLocalTodayIso();
+    const todayStr = getHotelTodayIso();
     const tomorrowStr = addDaysIso(todayStr, 1);
     const [searchParams, setSearchParams] = useState({
         checkIn: todayStr,
@@ -206,7 +206,7 @@ export function useNavigationController({
     }, [rooms]);
 
     const handleSearch = async () => {
-        const currentToday = getLocalTodayIso();
+        const currentToday = getHotelTodayIso();
         if (!searchParams.checkIn || !searchParams.checkOut || searchParams.checkIn >= searchParams.checkOut) {
             addToast(
                 tr('Ngày không hợp lệ', 'Invalid dates'),

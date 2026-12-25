@@ -3,6 +3,15 @@
  * Giữ nguyên YYYY-MM-DD chỉ ở payload gửi API.
  */
 
+export const HOTEL_TIMEZONE = 'Asia/Ho_Chi_Minh';
+
+const HOTEL_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+    timeZone: HOTEL_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+});
+
 export function pad2(num) {
     return String(num).padStart(2, '0');
 }
@@ -33,6 +42,13 @@ export function parseIsoYmd(isoStr, { allowPrefix = false } = {}) {
 
 export function getLocalTodayIso(date = new Date()) {
     return formatIsoYmd(date.getFullYear(), date.getMonth() + 1, date.getDate());
+}
+
+export function getHotelTodayIso(date = new Date()) {
+    const parts = Object.fromEntries(
+        HOTEL_DATE_FORMATTER.formatToParts(date).map(({ type, value }) => [type, value])
+    );
+    return formatIsoYmd(parts.year, parts.month, parts.day);
 }
 
 export function addDaysIso(isoStr, days, options) {

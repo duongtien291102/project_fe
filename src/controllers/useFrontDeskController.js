@@ -6,7 +6,7 @@
 import { ApiService } from '../models/ApiService.js';
 import { createRoomInstance } from '../models/RoomModel.js';
 import { formatVND } from '../models/TransactionModel.js';
-import { daysBetweenIso, getLocalTodayIso } from '../utils/dateUtils.js';
+import { daysBetweenIso, getHotelTodayIso } from '../utils/dateUtils.js';
 import { buildSagaSimBookingPayload, buildTransactionRecord, generateUniqueId } from './controllerUtils.js';
 import { tr } from '../i18n/localeStore.js';
 import { translatePaymentMethod } from '../i18n/domainTranslations.js';
@@ -77,7 +77,7 @@ export function useFrontDeskController({
 
         if (!targetBooking) {
             targetRoomId = maybeRoomId || bookingIdOrRoomId;
-            const today = getLocalTodayIso();
+            const today = getHotelTodayIso();
             const candidates = bookings.filter(b => b.roomId === targetRoomId && b.status === 'Chờ check-in');
             if (candidates.length > 0) {
                 candidates.sort((a, b) => {

@@ -1,5 +1,5 @@
 import { tr, getLocale } from '../i18n/localeStore.js';
-import { getLocalTodayIso, parseIsoYmd, daysBetweenIso, addDaysIso } from './dateUtils.js';
+import { getHotelTodayIso, getLocalTodayIso, parseIsoYmd, daysBetweenIso, addDaysIso } from './dateUtils.js';
 
 export const EMAIL_REGEX = /^(?!.*\.\.)[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)*\.[^\s@.]{2,}$/;
 export const CCCD_REGEX = /^(?:\d{9}|\d{12})$/;
@@ -330,7 +330,7 @@ export function validateBookingDates(
         allowPast = false,
         maxNights = MAX_BOOKING_NIGHTS,
         maxAdvanceDays = MAX_ADVANCE_DAYS,
-        todayIso = getLocalTodayIso(),
+        todayIso = getHotelTodayIso(),
         locale = getLocale(),
     } = {}
 ) {

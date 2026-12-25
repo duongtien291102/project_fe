@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ApiService } from '../../models/ApiService.js';
-import { getLocalTodayIso } from '../../utils/dateUtils.js';
+import { getHotelTodayIso } from '../../utils/dateUtils.js';
 import { ConfirmDialog } from '../../components/ui/index.js';
 import NewRoomModal from '../modals/NewRoomModal.jsx';
 import RoomTimelineView from './RoomTimelineView.jsx';
@@ -55,7 +55,7 @@ export default function RoomsView({
     const [localDeletedIds, setLocalDeletedIds] = useState(() => new Set());
     const sentinelRef = useRef(null);
 
-    const todayIso = getLocalTodayIso();
+    const todayIso = getHotelTodayIso();
 
     const effectiveRooms = useMemo(() => {
         return rooms

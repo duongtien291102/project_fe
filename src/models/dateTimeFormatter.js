@@ -2,9 +2,7 @@
  * Tiện ích phân tích và chuẩn hóa ngày giờ cho dữ liệu doanh thu & giao dịch (UTC+7).
  */
 
-import { pad2 } from '../utils/dateUtils.js';
-
-const HOTEL_TIMEZONE = 'Asia/Ho_Chi_Minh';
+import { HOTEL_TIMEZONE, pad2 } from '../utils/dateUtils.js';
 
 const VN_DATETIME_FORMATTER = new Intl.DateTimeFormat('en-GB', {
     timeZone: HOTEL_TIMEZONE,

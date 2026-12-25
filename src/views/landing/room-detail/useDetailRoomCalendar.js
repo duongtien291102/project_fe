@@ -4,7 +4,7 @@ import {
     addDaysIso,
     buildMonthCalendarCells,
     formatIsoYmd,
-    getLocalTodayIso,
+    getHotelTodayIso,
     getNextMonthYearMonth,
     getPrevMonthYearMonth,
     listMonthKeysBetween,
@@ -24,7 +24,7 @@ export function useDetailRoomCalendar({
     onSelectRange,
     onAvailabilityChange,
 }) {
-    const todayIso = getLocalTodayIso();
+    const todayIso = getHotelTodayIso();
     const effectiveMinDate = parseIsoYmd(minDate) ? minDate : todayIso;
 
     const initialAnchor =

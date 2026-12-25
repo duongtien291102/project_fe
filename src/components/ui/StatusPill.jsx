@@ -51,6 +51,7 @@ const STATUS_CONFIG = {
     'Không đến': { tone: 'occupied', label: 'Không đến' },
 
     // Refund statuses
+    'PROCESSING': { tone: 'pending', label: 'Đang ghi nhận hoàn tiền' },
     'PENDING_APPROVAL': { tone: 'pending', label: 'Chờ duyệt hoàn' },
     'APPROVED': { tone: 'info', label: 'Đã duyệt hoàn' },
     'REJECTED': { tone: 'occupied', label: 'Từ chối hoàn' },

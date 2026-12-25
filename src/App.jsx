@@ -88,6 +88,18 @@ export default function App() {
         );
     };
 
+    const handleAdminCancelBooking = bookingOrId => {
+        const booking = typeof bookingOrId === 'object'
+            ? bookingOrId
+            : ctrl.bookings.find(item => item.id === bookingOrId);
+        if (!booking) return;
+        if (booking.status === 'Đang giữ chỗ') {
+            ctrl.handleCancelBooking(booking.id);
+            return;
+        }
+        ctrl.handleOpenCancelModal(booking, { isStaff: true });
+    };
+
     const isOnSubpage = Boolean(ctrl.selectedRoomId || ctrl.selectedPolicySlug);
     const handleNavigateFromSubpage = ctrl.selectedPolicySlug
         ? href => ctrl.handleClosePolicy(href)
@@ -241,7 +253,7 @@ export default function App() {
                                     onConfirmCheckIn={ctrl.handleConfirmCheckIn}
                                     onOpenCheckoutModal={ctrl.handleOpenCheckoutModal}
                                     onCompleteCleaning={ctrl.handleCompleteCleaning}
-                                    onCancelBooking={ctrl.handleCancelBooking}
+                                    onCancelBooking={handleAdminCancelBooking}
                                 />
                             )}
 
@@ -260,14 +272,7 @@ export default function App() {
                                     onOpenRescheduleModal={b => ctrl.handleOpenRescheduleModal(b, { isStaff: true })}
                                     onOpenNoShowModal={ctrl.handleOpenNoShowModal}
                                     onReinstateNoShow={ctrl.handleReinstateNoShow}
-                                    onCancelBooking={b => {
-                                        const bookingObj = typeof b === 'object' ? b : ctrl.bookings.find(item => item.id === b);
-                                        if (bookingObj && bookingObj.status !== 'Đang giữ chỗ') {
-                                            ctrl.handleOpenCancelModal(bookingObj, { isStaff: true });
-                                        } else {
-                                            ctrl.handleCancelBooking(typeof b === 'object' ? b.id : b);
-                                        }
-                                    }}
+                                    onCancelBooking={handleAdminCancelBooking}
                                 />
                             )}
 
