@@ -187,7 +187,7 @@ export function useFrontDeskController({
             r.id === b.roomId && r.status === 'Đã đặt' ? { ...r, status: 'Trống', currentGuest: null } : r
         )));
 
-        const res = await ApiService.updateBookingStatus(bookingId, 'Đã hủy');
+        const res = await ApiService.cancelBookingWithPolicy(bookingId);
         if (!res.ok) {
             addToast(
                 tr('Hủy đơn thất bại', 'Cancellation failed'),

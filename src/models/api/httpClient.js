@@ -49,11 +49,8 @@ const getApiBaseUrl = () => {
     if (envUrl && String(envUrl).trim()) {
         return String(envUrl).trim().replace(/\/+$/, '');
     }
-    if (typeof window !== 'undefined' && window.location && window.location.hostname) {
-        const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
-        return `${protocol}//${window.location.hostname}:2402/api`;
-    }
-    return 'http://localhost:2402/api';
+    if (import.meta.env.DEV) return 'http://localhost:2402/api';
+    return `${import.meta.env.BASE_URL}api`;
 };
 
 export const API_BASE_URL = getApiBaseUrl();

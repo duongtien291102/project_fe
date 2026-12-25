@@ -284,7 +284,7 @@ export default function HeroView({
                 <div className="lg:col-span-5 flex">
                     <div className="w-full rounded-card overflow-hidden border border-hairline bg-surface-recessed">
                         <img
-                            src="/images/hero-resort-ocean.jpg"
+                            src={import.meta.env.BASE_URL + 'images/hero-resort-ocean.jpg'}
                             alt={tx(
                                 'Khu nghỉ dưỡng Grand Hotel & Resorts hướng vịnh biển',
                                 'Grand Hotel & Resorts oceanfront sanctuary'

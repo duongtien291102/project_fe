@@ -363,7 +363,7 @@ export function useBookingController({
         const targetId = bookingId || currentPending?.bookingId || currentPending?.booking?.id;
         if (!targetId) return { ok: false };
 
-        const res = await ApiService.updateBookingStatus(targetId, 'Đã hủy');
+        const res = await ApiService.cancelBookingWithPolicy(targetId);
         if (!res.ok) {
             if (res.status === 409) {
                 addToast(
@@ -418,7 +418,7 @@ export function useBookingController({
 
     const handleCustomerCancelBooking = async bookingId => {
         if (!bookingId) return { ok: false };
-        const res = await ApiService.updateBookingStatus(bookingId, 'Đã hủy');
+        const res = await ApiService.cancelBookingWithPolicy(bookingId);
         if (!res.ok) {
             if (res.status === 409) {
                 addToast(

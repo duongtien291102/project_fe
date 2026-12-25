@@ -2,23 +2,23 @@
   "name": "Grand Hotel & Resorts",
   "short_name": "Grand Hotel",
   "description": "Grand Hotel & Resorts — Hệ thống Lưu trú 5 Sao",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "theme_color": "#0F5132",
   "background_color": "#F8F9FA",
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/icon-512.png",
+      "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
     },
     {
-      "src": "/icon-maskable-512.png",
+      "src": "icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

@@ -44,7 +44,7 @@ jobs:
                git checkout -- index.html 2>/dev/null || true
                git pull origin main
                npm ci --no-audit --no-fund
-               npm run build
+               HOTEL_WEB_BASE=/hotel/ npm run build
                systemctl restart hotel-frontend
                sleep 3
                systemctl is-active hotel-frontend
