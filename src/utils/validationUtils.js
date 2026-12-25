@@ -204,13 +204,24 @@ export function validateCccdDate(
         return tr('Ngày cấp CCCD phải từ năm 1950 trở về sau.', 'ID issue date must be in 1950 or later.', null, locale);
     }
     const cleanDob = String(dob ?? '').trim();
-    if (cleanDob && parseIsoYmd(cleanDob) && trimmed < cleanDob) {
-        return tr(
-            'Ngày cấp CCCD không được sớm hơn ngày sinh.',
-            'ID issue date cannot be earlier than date of birth.',
-            null,
-            locale
-        );
+    const parsedDob = cleanDob ? parseIsoYmd(cleanDob) : null;
+    if (parsedDob) {
+        if (trimmed < cleanDob) {
+            return tr(
+                'Ngày cấp CCCD không được sớm hơn ngày sinh.',
+                'ID issue date cannot be earlier than date of birth.',
+                null,
+                locale
+            );
+        }
+        if (calcAgeYears(parsedDob, parsed) < 14) {
+            return tr(
+                'Ngày cấp CCCD không hợp lệ (phải đủ 14 tuổi tại thời điểm cấp).',
+                'Invalid ID issue date (must be at least 14 years old on the issue date).',
+                null,
+                locale
+            );
+        }
     }
     return '';
 }
