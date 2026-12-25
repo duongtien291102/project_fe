@@ -15,7 +15,7 @@ export function BrandMark({
     const sizeClass = SIZE_CLASSES[size] || SIZE_CLASSES.md;
     return (
         <img
-            src={import.meta.env.BASE_URL + 'images/brand-logo.png'}
+            src="/images/brand-logo.png"
             alt={decorative ? '' : alt}
             aria-hidden={decorative ? 'true' : undefined}
             decoding="async"

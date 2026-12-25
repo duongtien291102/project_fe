@@ -27,7 +27,7 @@ export default function AmenitiesBentoView() {
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
                     <article className="md:col-span-7 bg-surface border border-hairline rounded-card overflow-hidden flex flex-col shadow-card">
                         <img
-                            src={import.meta.env.BASE_URL + 'images/amenities-dining-spa.jpg'}
+                            src="/images/amenities-dining-spa.jpg"
                             alt={tx(
                                 'Buffet sáng Michelin và Lotus Spa tại Grand Hotel',
                                 'Michelin breakfast buffet and Lotus Spa at Grand Hotel'
